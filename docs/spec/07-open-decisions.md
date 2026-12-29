@@ -3,7 +3,7 @@
 Status: every design question from before the headers is closed. Of the records of the first headers, D-38, D-39, D-40, D-41, D-43, D-44 and D-45 are
 closed in part, and D-37, D-42, D-46 and D-47 are still proposals. Of those of jumper-async, D-48 to D-52, D-54, D-56 and D-57 are closed in part,
 and D-53 and D-55 are still proposals. Of those of the web modules, D-58 to D-64 and D-66 are closed in part, and D-65 is still a proposal. Those
-of the data modules, D-67 to D-74, are proposals: see section 2. This file is the index.
+of the data modules, D-67 to D-74, and those of the operations and test modules, D-75 to D-82, are proposals: see section 2. This file is the index.
 Each decision has one record in `docs/adr/`, with the owner's words, the reason, what it rules out and what would reopen it. Only the owner closes or
 reopens a decision.
 
@@ -84,6 +84,21 @@ changed after that, under the word *Review*. `docs/research/08-data-access-facts
 | [D-72](../adr/D-72-what-does-the-author-of-a-driver-write.md) | What does the author of a driver write? | One function that must be written and six with a default body, in a header of its own. For PostgreSQL: `sslmode=prefer` by default, a plain password only to a server that was checked, and no variable of the environment decides a connection |
 | [D-73](../adr/D-73-how-do-migrations-run.md) | How do migrations run? | Flyway's versioned files, table, checksum and lock, with everything checked before anything is applied. Where the library differs from Flyway, it stops the start and says so |
 | [D-74](../adr/D-74-what-is-not-in-the-data-headers-and-what-do-they-need.md) | What is not in the data headers, and what do they need? | A time and bytes as kinds of field. A wait for a socket and a start that can see a stop are needs of signed headers. Eight needs of stage 2 are named |
+
+Stage 2 of issue #1 proposed D-75 to D-82 on 2026-12-29, with the headers of jumper-telemetry, jumper-ops and jumper-test. D-79 is about
+security, and recommends that the owner signs `ops.hpp` and `telemetry.hpp` (D-09). `docs/research/09-operations-and-test-facts.md` has the
+facts. All eight are proposals:
+
+| ID | Question | Recommended |
+|---|---|---|
+| [D-75](../adr/D-75-how-does-code-make-a-span-and-a-metric-of-its-own.md) | How does code make a span and a metric of its own? | A span is the scope of its code, with one form for plain code and one for a task. A counter and a histogram, and no timer. Names are texts in quotes that the compiler checks |
+| [D-76](../adr/D-76-which-names-and-settings-does-telemetry-use-and-what-does-it-send.md) | Which names and settings does telemetry use, and what does it send? | OpenTelemetry's stable names, and its environment variables as the settings. Its defaults too: every trace is sampled. No query, no caller's address, no text of a fault. A wrong value stops the start |
+| [D-77](../adr/D-77-what-does-telemetry-do-when-nobody-takes-its-data-and-whose-trace-does-it-trust.md) | What does telemetry do when nobody takes its data, and whose trace does it trust? | Drop at once and count. Send once at the stop. Obey the caller's "sampled" flag by default, and say what to set at an edge |
+| [D-78](../adr/D-78-what-is-a-health-check-and-what-do-liveness-and-readiness-answer.md) | What is a health check, and what do liveness and readiness answer? | The two states of the application. Liveness never runs a check. Readiness runs those that Spring Boot's setting names. A check has a time limit, and shows a code and never a text |
+| [D-79](../adr/D-79-what-is-open-on-the-management-endpoints-and-who-may-call-them.md) | What is open on the management endpoints, on which port, and who may call them? | Only `health`, on the port of the application. The log level is read-only until a setting allows the change. `*` is refused. The owner signs `ops.hpp` and `telemetry.hpp` |
+| [D-80](../adr/D-80-which-management-endpoints-does-0-1-have-and-what-do-they-answer.md) | Which management endpoints does 0.1 have, and what do they answer? | `health`, `info`, `loggers`, `metrics` and `conditions`, at Spring Boot's paths with its JSON. OpenTelemetry's metric names |
+| [D-81](../adr/D-81-what-does-a-test-get-from-jumper-test.md) | What does a test get from jumper-test? | `jumper::TestApplication`: an application with a free port, a client, and a record of log lines, spans and sums. A slice is a shorter list. No test framework |
+| [D-82](../adr/D-82-what-is-not-in-the-operations-and-test-headers-and-what-do-they-need.md) | What is not in the operations and test headers, and what do they need? | 25 things are left out, each with what a user does today. 12 needs from signed headers and 6 from stage 1, and none of those headers is changed |
 
 These records are closed in part. The owner decided these points on 2026-12-28, and those of D-58 to D-66 on
 2026-12-29. The record says what is still a proposal:

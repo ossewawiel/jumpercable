@@ -262,3 +262,70 @@ A row with † is still from the designer's memory. Check such a row before the 
 | PostgreSQL's JDBC driver uses `sslmode=prefer` unless the address says otherwise (08, P-1) | 3.9 | Keep | The same default | D-72 |
 | The password goes as plain text when the server asks for it: PostgreSQL's client library does so (08, P-2), and its JDBC driver too † | 3.9 | Change | Only with `sslmode=verify-full`, or to this computer. A question for the owner | D-72 |
 | The address, the user and the password of a connection come from the settings † | 3.9 | Keep | The same, and nothing beside them: no variable of the environment that PostgreSQL's client library reads decides a connection (08, P-3). `PGSERVICE` set is a fault | D-72 |
+
+Issue #1, stage 2, proposed these rows with the records D-75 to D-82, on 2026-12-29, with the headers of jumper-telemetry, jumper-ops
+and jumper-test. Every row is a proposal. Four fact checkers read the pages of OpenTelemetry, W3C and Spring Boot 4 the same day:
+`docs/research/09-operations-and-test-facts.md` has what was read, with its links. A row cites it as 09 with the number of a fact.
+A row with † is still from the designer's memory. Check such a row before the owner closes it.
+
+| Spring | Section | Verdict | Jumpercable | Record |
+|---|---|---|---|---|
+| `Observation` and `@Observed` around a method † | 3.13 | Change | `telemetry.span("name", code)`, and the same with a task. No mark on a method | D-75 |
+| A span that is started and ended by hand † | 3.13 | Drop | Not in 0.1. A span is the scope of its code | D-75 |
+| Micrometer's `Timer` † | 3.13 | Change | `jumper::Histogram` with the unit `s`, and `record` with a duration (09, SC-12) | D-75 |
+| Micrometer's `Counter.increment()` † | 3.13 | Change | `counter.add()` | D-75 |
+| Micrometer's `Gauge` † | 3.13 | Drop | Not in 0.1 | D-75 |
+| A tag with any text as its key and value † | 3.13 | Change | The name of an attribute is a text in quotes, checked by the compiler | D-75 |
+| `http.server.requests` as the metric of a request, and OpenTelemetry's names as an option since 4.2 (09, AC-33) | 3.13 | Change | `http.server.request.duration` and the other stable names, always | D-76 |
+| `management.tracing.sampling.probability`, a tenth by default (09, AC-39) | 3.13 | Change | `otel.traces.sampler` and `otel.traces.sampler.arg`. Everything is sampled unless the caller says no | D-76 |
+| `management.opentelemetry.*` and `management.otlp.*` (09, AC-41) | 3.13 | Change | OpenTelemetry's own names, as `otel.*` | D-76 |
+| A part of the `OTEL_` variables is mapped to Spring Boot's settings (09, AC-42) | 3.13 | Change | Each variable is the setting itself | D-76 |
+| A log line carries `traceId` and `spanId` (09, AC-40) | 3.13 | Change | `trace_id` and `span_id` (D-45; 09, SC-26) | D-76 |
+| B3 headers are read beside W3C (09, AC-43) | 3.13 | Drop | W3C only | D-76 |
+| Log lines over OTLP † | 3.13 | Drop | Not in 0.1 | D-76 |
+| Baggage † | 3.13 | Drop | Not in 0.1. `otel.propagators` with `baggage` stops the start | D-76 |
+| A span processor with a queue; what is dropped is not counted in a documented place † | 3.13 | Change | A counted drop, with a reason: `Telemetry::dropped_spans()` and `jumper.telemetry.span.dropped` | D-77 |
+| An exporter over TLS † | 3.13 | Drop | Not in 0.1. An address with `https` stops the start | D-77 |
+| W3C `traceparent` and `tracestate` are passed on (09, AC-43) | 3.13 | Keep | The same | D-77 |
+| The groups `liveness` and `readiness`, on by default, each with its own state (09, AC-16) | 3.12 | Keep | The same paths, the same statuses, the same codes | D-78 |
+| `management.endpoint.health.group.readiness.include` (09, AC-17) | 3.12 | Keep | The same key, the same meaning, the same default | D-78 |
+| `management.endpoint.health.group.liveness.include` (09, AC-17) | 3.12 | Drop | No such setting. Liveness never includes a check (OPS-01) | D-78 |
+| `HealthIndicator`, named by its component (09, AC-20) | 3.12 | Change | `jumper::HealthCheck`, named by its `name()` | D-78 |
+| An indicator that throws: `DOWN` only with the usual base class, and the message of the exception as a detail (09, AC-21) | 3.12 | Change | Always `DOWN`. The detail is a code or one word, never a text | D-78 |
+| Indicators run one after another, with no time limit and no cache (09, AC-22, AC-23, AC-24) | 3.12 | Change | Side by side, 2 s each, and an answer is used again for 1 s | D-78 |
+| The indicator `db` with no code (09, AC-19) | 3.12 | Drop | Not in 0.1, until jumper-sql gives it (D-82, S2). A program writes the check in six lines | D-78 |
+| Groups of the user's own, and a path for a group on the main port † | 3.12 | Drop | Not in 0.1 | D-78 |
+| `show-details: when-authorized` (09, AC-13) | 3.12 | Drop | Not in 0.1: there is no login. `never` and `always` | D-78 |
+| Only `health` is exposed by default (09, AC-1) | 3.12 | Keep | The same | D-79 |
+| `management.endpoints.web.exposure.include: "*"` exposes everything (09, AC-1) | 3.12 | Change | `*` stops the start. Name each endpoint | D-79 |
+| A list to exclude endpoints (09, AC-1) | 3.12 | Drop | Not in 0.1 | D-79 |
+| `management.endpoint.loggers.access` is `unrestricted` by default (09, AC-3) | 3.12 | Change | `read-only` by default. A POST answers 405 until the settings say `unrestricted` | D-79 |
+| An operation that the access forbids has no route; the status is not documented (09, AC-4) | 3.12 | Change | 405, with `allow: GET` | D-79 |
+| The endpoints are on the application's port by default (09, AC-8) | 3.12 | Keep | The same | D-79 |
+| `management.server.port` gives the endpoints a port of their own, and `-1` switches them off (09, AC-8) | 3.12 | Change | In 0.1 any value stops the start with JUMPER-OPS-0001, until jumper-web can serve a second port (D-82, 7a). The header says what the port does then | D-79 |
+| The Actuator passes the filters of the application (09, JU-7) | 3.12 | Keep | The endpoints pass the middleware of the application, on its port | D-79 |
+| With Spring Security, every endpoint but `health` needs a login (09, AC-10) | 3.12 | Drop | 0.1 has no login. SEC-07 comes with 0.3 | D-79 |
+| `/livez` and `/readyz` on the main port (09, AC-11) | 3.12 | Drop | Not in 0.1 | D-79 |
+| The Actuator's media type (09, AC-7) | 3.12 | Change | `application/json` | D-80 |
+| An unknown part of health, an unknown logger and an unknown metric answer 404 with no body (09, JU-3) | 3.12 | Change | A problem document (D-60) | D-80 |
+| `loggers`: read, set and clear a level (09, AC-25, AC-26, AC-28) | 3.12 | Keep | The same paths, bodies and codes | D-80 |
+| The level `FATAL` (09, AC-27) | 3.12 | Drop | 400. jumper-log has six levels | D-80 |
+| Logger groups (09, AC-25) | 3.12 | Drop | Not in 0.1. `groups` is left out of the answer | D-80 |
+| The top logger is `ROOT` (09, AC-28) | 3.12 | Change | `root`, and `ROOT` names it too | D-80 |
+| `metrics`: names, one metric, the `tag` filter (09, AC-29, AC-30) | 3.12 | Keep | The same JSON, with OpenTelemetry's names | D-80 |
+| The statistic `MAX` of a timer (09, AC-32) | 3.12 | Drop | A histogram has `COUNT` and `TOTAL`, or `TOTAL_TIME` | D-80 |
+| `info` shows every setting below `info.` when `management.info.env.enabled` is true, and the build and git facts (09, AC-34) | 3.12 | Change | Three settings under `info.app`, shown when set | D-80 |
+| `conditions`: the report of the auto-configuration † | 3.12 | Change | The same path, with the report of `jumper::Application::conditions()` | D-80 |
+| `env`, `configprops`, `beans`, `mappings`, `threaddump`, `heapdump`, `shutdown`, `prometheus`, the page at `/actuator` (09, AC-2, AC-35) | 3.12 | Drop | Not in 0.1. The command line has `--jumper-config`, `--jumper-graph` and `--jumper-schema` | D-80 |
+| `Content-Disposition` on an answer whose path ends in a part with a dot (09, JU-6) | 3.12 | Drop | Not sent | D-80 |
+| `@SpringBootTest` with a random port (09, TE-1, TE-2) | 3.14 | Change | `jumper::TestApplication`, a class and no annotation. The port is always free, also when the settings name one | D-81 |
+| The mock web environment without a server, the default (09, TE-1) | 3.14 | Drop | Not in 0.1. A test listens on a free port | D-81 |
+| `RestTestClient` with a path against the running server (09, TE-11) | 3.14 | Change | `app.get("/orders/7")` and `app.send(jumper::Request{...})`, which return a `jumper::Response`. No chain of expectations | D-81 |
+| `@MockitoBean` replaces a component by its type (09, TE-5) | 3.14 | Change | `app.replace<Store>(fake)`, with an object that the test wrote. No mock library | D-81 |
+| A test slice for each kind of test (09, TE-8) | 3.14 | Change | A shorter list of modules, and `app.provide<...>(...)` | D-81 |
+| The context cache keeps applications alive between tests (09, TE-19) | 3.14 | Drop | One test, one application | D-81 |
+| The capture of the standard output (09, TE-15) | 3.14 | Change | `app.log_lines()`: each line with its level, logger, message and values | D-81 |
+| Metrics in memory, and no trace sent, in a test (09, TE-17) | 3.14 | Keep | The same, and `app.spans()` and `app.metric(...)` read them | D-81 |
+| Annotations for JUnit (09, TE-21) | 3.14 | Change | No test framework. Values and exceptions | D-81 |
+| `@ServiceConnection` and Testcontainers (09, TE-14) | 3.14 | Drop | Not in 0.1 (D-82) | D-81 |
+| A transactional test that rolls back (09, TE-10, TE-13) | 3.14 | Drop | Not in 0.1 (D-82) | D-81 |

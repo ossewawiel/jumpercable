@@ -1,0 +1,89 @@
+# D-76. Which names and settings does telemetry use, and what does it send?
+
+Proposed 2026-12-29 by the designer of issue #1, stage 2.
+The facts behind it are in `docs/research/09-operations-and-test-facts.md`, cited here as 09 with the number of a row.
+Not closed: only the owner closes a decision.
+
+Contracts: OPS-02, OPS-04. Cloud rules: CN-16, CN-17, CN-18.
+
+## The names of what is recorded
+
+- **The proposal.** The names are those of OpenTelemetry's semantic conventions, version 1.46.0, and only what is stable there. Every
+  batch carries that version as its schema URL (09, SC-1). The version is a constant of the library, and a newer one is a release.
+- **A request** has a span of the kind SERVER, named by its route, and a point in `http.server.request.duration` (09, SC-2, SC-12).
+  **A call of another service** has a span of the kind CLIENT and a point in `http.client.request.duration` (09, SC-11, SC-13).
+- **The reason.** The map already says "OpenTelemetry names and types directly", and CN-17 asks for stable attributes only. Spring Boot
+  itself offers these names since 4.2 (09, AC-33).
+- **What is left out on purpose.** The conventions list more attributes than the header sends:
+  - `url.query` is "required when there is one" (09, SC-4). It is not sent, and `url.full` of a client span ends before the `?`
+    (09, SC-11). A query can hold a token or a search for a person. The conventions ask to scrub what can be recognised (09, SC-8), and
+    this library cannot recognise it.
+  - `client.address`, `user_agent.original` and the address of the peer are "recommended" (09, SC-5). They are not sent: an address is
+    personal data in many places.
+  - Headers, bodies and their sizes are "on request" or in development (09, SC-6). 0.1 has no setting for them.
+- **The cost if we are wrong.** A dashboard that groups by the query, or by the caller, finds nothing. Each attribute is one setting
+  to add, with a default of off.
+- **The library's own metrics** have names of this library: `jumper.telemetry.span.dropped`, and `jumper.log.dropped` when jumper-log
+  gives the number (D-82). OpenTelemetry's names for an SDK's own metrics are all in development (09, SC-29), and CN-17 keeps those out.
+- **What would reopen it.** A stable version of the SDK metrics. A judge that reads an attribute which is left out.
+
+## The settings
+
+- **The proposal.** The settings are OpenTelemetry's environment variables, as keys in small letters with dots: `otel.exporter.otlp.endpoint`
+  for `OTEL_EXPORTER_OTLP_ENDPOINT`. The rule of every setting (CFG-02) then reads the standard variable with no table and no second
+  name. A bare number is milliseconds in both worlds (09, OT-8, OT-15).
+- **The options.**
+  1. OpenTelemetry's names as keys. *Recommended.* CN-18 holds by construction. One name for each thing, in a file and in the
+     environment. OpenTelemetry's Java agent does the same (09, OT-28 †).
+  2. Spring Boot's keys under `management.`. They changed between 4.0 and 4.2 (09, AC-41), and Spring Boot needs a table to map the
+     standard variables onto them (09, AC-42). A name that Spring keeps moving is a poor promise (D-28).
+  3. Keys of our own under `jumper.telemetry`, and a table. Two names for each thing, and a table to keep.
+- **The defaults are OpenTelemetry's**, because the names are: the exporter is on, to `http://localhost:4318` (09, OT-6), and every trace
+  is sampled unless the caller says no (09, OT-12). Spring Boot samples a tenth (09, AC-39). *The price:* a service that lists the starter
+  and has no collector beside it tries to send, fails, counts, and writes one warning. A busy service sends ten times what the same
+  service sends under Spring Boot, until somebody sets `otel.traces.sampler`.
+- **A value that 0.1 cannot follow stops the start,** with `JUMPER-TELEMETRY-0001`. OpenTelemetry tells an SDK to log a warning and to go
+  on (09, OT-18). Here a wrong value is a fault like any other wrong setting (CFG-04, CFG-05): a ratio that was mistyped must not turn
+  into "send everything" in silence. *The price:* a platform that sets `OTEL_EXPORTER_OTLP_PROTOCOL=grpc` or `OTEL_PROPAGATORS=tracecontext,baggage` for
+  every pod stops this program, until the variable is set otherwise for it. Both are common. *The option:* warn and go on, as
+  OpenTelemetry says. Then the program sends Protobuf over HTTP to a port that expects gRPC, every batch fails, and one warning says so.
+  A question for the owner.
+- **A variable that has no setting here is passed over,** as every unknown variable of the environment is (CFG-04):
+  `OTEL_LOGS_EXPORTER`, `OTEL_BSP_EXPORT_TIMEOUT`. The same key in a file stops the start, as every unknown key does.
+- **What 0.1 cannot follow:** any protocol but `http/protobuf` (09, OT-9), compression, an address with `https` (0.1 has no TLS: JUMPER-HTTP-0002),
+  log lines over OTLP, baggage and B3.
+- **One key does not fit the rule of the settings.** `otel.traces.sampler` is a value, and `otel.traces.sampler.arg` lies below it. A
+  field list binds a struct, where one name is either a value or a struct. D-82 has the need. Until it is met, the builder reads the
+  two keys by their whole names.
+- **The cost if we are wrong.** A Spring user looks for `management.tracing.sampling.probability` and finds nothing. The map has the rows.
+- **What would reopen it.** OpenTelemetry's declarative configuration file (stable in part) becomes the usual way.
+
+## Log lines
+
+- **The proposal.** Nothing new. jumper-log writes `trace_id` and `span_id` into every line from the context (D-45), with the names and
+  the form that OpenTelemetry gives for JSON logs (09, SC-26). With this starter the span id is that of the innermost span.
+- **0.1 sends no log lines over OTLP.** They go where jumper-log writes them, and a collector reads that. `otel.logs.exporter` is no
+  setting. OpenTelemetry's default for it is `otlp` (09, OT-14): this is a difference, and the header names it.
+
+## Rows for the map
+
+A row with † is from the designer's memory of Spring, and no page was read for it.
+
+| Spring | Verdict | Jumpercable |
+|---|---|---|
+| `http.server.requests` as the metric of a request, and OpenTelemetry's names as an option since 4.2 (09, AC-33) | Change | `http.server.request.duration` and the other stable names, always |
+| `management.tracing.sampling.probability`, a tenth by default (09, AC-39) | Change | `otel.traces.sampler` and `otel.traces.sampler.arg`. Everything is sampled unless the caller says no |
+| `management.opentelemetry.*` and `management.otlp.*` (09, AC-41) | Change | OpenTelemetry's own names, as `otel.*` |
+| A part of the `OTEL_` variables is mapped to Spring Boot's settings (09, AC-42) | Change | Each variable is the setting itself |
+| A log line carries `traceId` and `spanId` (09, AC-40) | Change | `trace_id` and `span_id` (D-45; 09, SC-26) |
+| B3 headers are read beside W3C (09, AC-43) | Drop | W3C only |
+| Log lines over OTLP † | Drop | Not in 0.1 |
+| Baggage † | Drop | Not in 0.1. `otel.propagators` with `baggage` stops the start |
+
+## Where it shows
+
+The top of `libs/telemetry/include/jumper/telemetry/telemetry.hpp`, and `examples/test-what-was-traced-and-counted.cpp`.
+
+## Codes
+
+`JUMPER-TELEMETRY-0001`, `telemetry_setting_refused`. Details: `key`, `value`, `why`.

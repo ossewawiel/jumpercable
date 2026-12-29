@@ -140,7 +140,7 @@ Research date: 2026-12-29. The headers of jumper-telemetry, jumper-ops and jumpe
 | AC-17 | The documentation: no other indicator joins the two probe groups by default. Liveness should not depend on another system. For readiness it is a choice, made with `management.endpoint.health.group.readiness.include` | [R] endpoints.html, external state |
 | AC-18 | A group that names a member that does not exist stops the start, unless a setting switches that check off | [R] endpoints.html, health groups |
 | AC-19 | The indicator `db` asks the connection whether it is valid, or runs a query that was set. Its details are the name of the product and the query | [T] DataSourceHealthIndicator.java |
-| AC-20 | The name of an indicator of the user's own is the name of its bean without the ending `HealthIndicator` | [T] HealthContributorNameGenerator.java |
+| AC-20 | The name of an indicator of the user's own is the name of its component without the ending `HealthIndicator` | [T] HealthContributorNameGenerator.java |
 | AC-21 | Only the usual base class catches an exception of an indicator. It answers DOWN, with the class and the message of the exception as the detail `error` | [T] AbstractHealthIndicator.java |
 | AC-22 | An indicator has no time limit. A warning is logged after 10 s | [T] HealthEndpointSupport.java |
 | AC-23 | Answers are not cached by default. The setting for a cache covers only the root without a path | [T] CachingOperationInvokerAdvisor.java |
@@ -173,10 +173,10 @@ Research date: 2026-12-29. The headers of jumper-telemetry, jumper-ops and jumpe
 | TE-2 | The random port sets `server.port` to 0, and gives the management server a random port too when it has one of its own | [J] SpringBootTest.WebEnvironment |
 | TE-3 | The settings of a test win over the command line | [R] features/external-config.html |
 | TE-4 | Since 4.0 a test client is there only when the test asks for it with an annotation of its own | [M] |
-| TE-5 | `@MockBean` is gone in 4.0. `@MockitoBean` replaces a bean by its type, and makes one when none exists, unless the test asks for a strict replacement | [M]; [F] annotation-mockitobean.html |
-| TE-6 | Which beans a test replaces is a part of the key of the context cache, so each set of replacements builds a context of its own | [F] ctx-management/caching.html |
-| TE-7 | Bean definitions may not override each other by default | [R] application-properties |
-| TE-8 | The slices are one annotation for each kind of test, 19 in the table of 4.2. Each loads a fixed part of the auto-configuration and the beans of some kinds. Two slices on one test are not supported | [R] test-auto-configuration/slices.html; [B] |
+| TE-5 | `@MockBean` is gone in 4.0. `@MockitoBean` replaces a component by its type, and makes one when none exists, unless the test asks for a strict replacement | [M]; [F] annotation-mockitobean.html |
+| TE-6 | Which components a test replaces is a part of the key of the context cache, so each set of replacements builds a context of its own | [F] ctx-management/caching.html |
+| TE-7 | The definitions of components may not override each other by default | [R] application-properties |
+| TE-8 | The slices are one annotation for each kind of test, 19 in the table of 4.2. Each loads a fixed part of the auto-configuration and the components of some kinds. Two slices on one test are not supported | [R] test-auto-configuration/slices.html; [B] |
 | TE-9 | The slice for web MVC has no server: it calls the controllers through a mock. It does not load plain components | [J] WebMvcTest; [B] |
 | TE-10 | The JDBC slices run each test in a transaction and roll it back | [B] |
 | TE-11 | `RestTestClient` is the test client. `TestRestTemplate` is deprecated since 4.2. With a random port the injected client resolves a path against the running server | [J] TestRestTemplate; [B] |
@@ -188,7 +188,7 @@ Research date: 2026-12-29. The headers of jumper-telemetry, jumper-ops and jumpe
 | TE-17 | In a test only a registry in memory holds the metrics, and no trace is sent, unless the test asks for it | [B] |
 | TE-18 | The test clients carry no trace. A test of an incoming trace sends the `traceparent` header itself | [B] |
 | TE-19 | The context cache is one for each process, holds 32 contexts by default, and so keeps several applications alive at once | [F] ctx-management/caching.html |
-| TE-20 | Tests that replace beans or share a database should not run in parallel | [F] parallel-test-execution.html |
+| TE-20 | Tests that replace components or share a database should not run in parallel | [F] parallel-test-execution.html |
 | TE-21 | The test starter brings JUnit Jupiter, AssertJ, Hamcrest, Mockito and Awaitility. TestNG and Spock work too | [R] testing/index.html; [B] |
 | TE-22 | OpenTelemetry's Java SDK has an exporter of spans in memory for tests, with a list of the finished spans and a reset | [C4] |
 
@@ -210,7 +210,7 @@ Research date: 2026-12-29. The headers of jumper-telemetry, jumper-ops and jumpe
 |---|---|
 | JU-1 | `GET /actuator/health` is 200 with `{"groups":["liveness","readiness"],"status":"UP"}`, and 503 with `"status":"DOWN"` while the database is stopped |
 | JU-2 | `GET /actuator/health/liveness` and `/readiness` are 200 with `{"status":"UP"}`, also while the database is stopped |
-| JU-3 | `GET /actuator/health/nothing` and `GET /actuator/env` are 404 |
+| JU-3 | `GET /actuator/health/nothing` and `GET /actuator/env` are 404. The first has no body, and neither have an unknown logger and an unknown metric. The second has the error body of the application |
 | JU-4 | A logger: `{"effectiveLevel":"INFO"}`. After a POST of `{"configuredLevel":"DEBUG"}`, which is 204: `{"configuredLevel":"DEBUG","effectiveLevel":"DEBUG"}`, and a logger below it has `{"effectiveLevel":"DEBUG"}`. `LOUD` is 400. Null is 204 and clears the level. An unknown logger is 404 |
 | JU-5 | A counter: `{"availableTags":[],"measurements":[{"statistic":"COUNT","value":28.0}],"name":"timewarp.events.received"}`. With a tag: `availableTags` holds `{"tag":"verdict","values":[...]}`, and `?tag=verdict:STORED` gives the count of that value alone. An unknown metric is 404 |
 | JU-6 | The answers for a logger and for a metric carry `Content-Disposition: inline;filename=f.txt`. Spring MVC adds it to a path whose last part has a dot |
