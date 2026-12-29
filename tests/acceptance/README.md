@@ -79,7 +79,7 @@ reason. The owner agreed to each (D-66, section 4). A port gives the answer abov
 | `employee-new-accept-xml-again` | 201 with the employee, but only when `employee-new-accept-xml` was answered 406 |
 
 The requests share one database, so a stricter answer could change a later one. These four change none. The employee `E-025` is there after
-the last case in both ways. The refused event is stored in neither, and the original counts events only after a whole batch is stored.
+the last case in both ways. The refused event is stored in neither. Its batch holds nothing else, and the original counts nothing for it.
 
 **Which contract is blamed.** A wrong status or `Allow` header counts against the behaviour, such as WEB-06. A wrong format counts against
 WEB-05. The correlation id is timewarp's own feature, and an extra header such as `Server` comes from a library. Both are reported under
