@@ -42,7 +42,7 @@ Contracts: OPS-01, the first step of APP-02. Cloud rules: CN-02, CN-03, CN-23.
   - *The name* is what `name()` returns. Spring takes the name of the component without an ending (09, AC-20). A C++ class has no such name.
   - *A check that throws is `DOWN`,* always. In Spring only the usual base class catches (09, AC-21).
   - *The text of the exception is not shown.* Spring puts the class and the message into the detail `error` (09, AC-21). Here the
-    detail is the code of a `jumper::Error`, or the word `exception`, or `timeout`. `Health::down(failure)` does not compile, and the
+    detail is the code of a `jumper::Error`, or the word `exception`, `timeout` or `no_thread`. `Health::down(failure)` does not compile, and the
     sentence of the compiler says why. This is the "text of a fault" that must not leave the process.
   - *A time limit, side by side, and an answer that is used again.* Spring runs the indicators one after another, with no limit, each
     time (09, AC-22, AC-23, AC-24). Here a check has `jumper.health.timeout`, 2 s, the checks run beside each other, and an answer
@@ -54,16 +54,32 @@ Contracts: OPS-01, the first step of APP-02. Cloud rules: CN-02, CN-03, CN-23.
 - **One run, and callers that wait.** One check has one run at a time. While it is on its way, every caller waits for that run, and
   no second one starts. A run that is still going at its limit is `DOWN` for every caller, at once, until it has returned. So a
   check that hangs holds one thread and no more.
-- **A full pool.** When the plain pool is full, the run does not start. The check then keeps its last answer for as long as that
-  answer is younger than `jumper.health.max-age`, 30 s. Past that, and with no answer yet, it is `DOWN` with `no_thread`.
+- **A busy pool.** When no thread of the plain pool is free, the run does not start and does not wait in the queue. The check
+  then keeps its last answer for as long as that answer is younger than `jumper.health.max-age`, 30 s. Past that, and with no
+  answer yet, it is `DOWN` with `no_thread`.
+  - *Why not the queue.* A pool is full only when its 200 threads and its 100 places are both used up (`async.hpp`). With 200
+    handlers that wait on something slow, a run would sit in the queue. Either its limit of 2 s counts there, and load alone makes
+    the check `DOWN` with `timeout`. Or it does not, and the probe waits with no bound.
   - *Why not `DOWN` at once.* A peak of load fills the pool for seconds. `DOWN` then takes the pod out of traffic, the other pods
     get its share, and they fill too.
-  - *Why not the old answer for ever.* A database that is gone makes every handler wait, so the pool stays full, and the check that
+  - *Why not the old answer for ever.* A database that is gone makes every handler wait, so the pool stays busy, and the check that
     would say so never runs. After 30 seconds the answer says it.
   - *The number.* A Kubernetes probe with the usual period of 10 s and three failures takes a pod out after 30 s (09, R2-9 †). The age is of
-    the same size, so a pool that stays full shows within about a minute. It is a setting.
+    the same size, so a pool that stays busy shows within about a minute. It is a setting.
   - *The price.* For up to 30 seconds `/actuator/health` can say `UP` for something that is down. Liveness and plain readiness do
     not depend on it.
+- **The limit, from inside.** A call of `jumper::HttpClient` or of `jumper::SqlClient` in a run ends at the limit with
+  `jumper::Cancelled`, which is no exception of the standard library. The word for the caller is `timeout`, as for a run that is
+  still going at the limit.
+- **The probe of the platform.** Kubernetes gives a probe one second unless it is told otherwise (09, R2-11 †), and a check may
+  take two. A named check that needs between one and two seconds then fails the probe although it is `UP`. The header says at the
+  setting: give the probe a longer time limit than `jumper.health.timeout`.
+- **Readiness in code.** `jumper::Availability::readiness()` and its listeners do not follow a check. Only the endpoint does. The
+  state of the application stays what the application itself said, and a check that flaps does not fire listeners.
+- **A check that nothing names.** A check that is added and not named for readiness changes `/actuator/health` and nothing else.
+  A newcomer called that the likeliest real mistake: the pod stays in traffic, and nothing warns. So the start writes one log line
+  at `info` with the checks that readiness does not follow. It is no warning, because for most checks it is right, and the check
+  `db` is in that line by default, as in Spring Boot.
 - **Real time.** The limit, the cache and the age are real time, also under a `jumper::TestClock`. They guard against a system that
   hangs, and a test clock that stands still must not make them endless.
 - **A stop.** A run that has not returned at the end of the stop makes the stop incomplete (JUMPER-APP-0003), as any work that
@@ -122,7 +138,7 @@ A row with † is from the designer's memory of Spring, and no page was read for
 | `management.endpoint.health.group.liveness.include` (09, AC-17) | Drop | No such setting. Liveness never includes a check (OPS-01) |
 | `HealthIndicator`, named by its component (09, AC-20) | Change | `jumper::HealthCheck`, named by its `name()` |
 | An indicator that throws: `DOWN` only with the usual base class, and the message of the exception as a detail (09, AC-21) | Change | Always `DOWN`. The detail is a code or one word, never a text |
-| Indicators run one after another, with no time limit and no cache (09, AC-22, AC-23, AC-24) | Change | Side by side on the plain pool, 2 s each, one run at a time. An answer is used again for 1 s, and for at most 30 s while the pool is full |
+| Indicators run one after another, with no time limit and no cache (09, AC-22, AC-23, AC-24) | Change | Side by side on the plain pool, 2 s each, one run at a time. An answer is used again for 1 s, and for at most 30 s while no thread of the pool is free |
 | The indicator `db` with no code, with details of the database (09, AC-19) | Change | The check `db` from jumper-sql when `ops` is listed. No details |
 | `management.health.db.enabled` (09, R2-8 †) | Keep | The same |
 | Groups of the user's own, and a path for a group on the main port † | Drop | Not in 0.1 |

@@ -22,7 +22,8 @@ Contracts: OPS-02, OPS-04, and CN-20 with CTX-01 for the trace that the span bel
   3. A mark on a function, as Spring's `@Observed`. C++ has no such thing without reflection (D-04).
 - **The span that runs.** `jumper::Span::current()` gives it, for an attribute or a failure: `jumper::Span::current().set("shop.lines", 3)`.
   It is a handle for one line. `set` and `fail` work only on the temporary that `current()` returns, so a span that is kept in a
-  variable does not compile: `auto here = jumper::Span::current(); co_await ...; here.set(...)` gets a sentence. A copy of the handle
+  variable does not compile: `auto here = jumper::Span::current(); co_await ...; here.set(...)` gets a sentence, and so does a
+  span in a constant. A copy of the handle
   would be a pointer to a span that may have ended, and after a `co_await` it could be the span of other work. Without a span, and
   without the starter, the call does nothing. So a domain class can set an attribute and still run in a unit test with no application.
 - **A failure.** An exception that leaves the code makes the span an error, and passes on. `error.type` is the code of a
@@ -102,7 +103,7 @@ A row with † is from the designer's memory of Spring, and no page was read for
 ## Where it shows
 
 `libs/telemetry/include/jumper/telemetry/telemetry.hpp`, `examples/trace-and-measure-your-own-work.cpp`, `examples/sketches/telemetry.cpp`,
-and thirteen files in `examples/wrong/`.
+and fourteen files in `examples/wrong/`.
 
 ## Codes
 

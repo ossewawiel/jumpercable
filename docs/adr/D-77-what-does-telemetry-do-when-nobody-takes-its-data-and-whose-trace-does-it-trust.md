@@ -32,8 +32,10 @@ Contracts: OPS-03, CTX-01, the last step of APP-02. Cloud rules: CN-04, CN-20, C
   out. Its stop function sends the metrics once, and then the spans that wait, and tries nothing twice.
 - **The metrics go first.** With an interval of 60 seconds, a stop would otherwise lose up to a minute of sums, and a short program
   would send none. OpenTelemetry's periodic reader sends at shutdown too (09, R2-4 †).
-- **It keeps a reserve.** It has what is left of `jumper.stop.timeout` less half a second, and at most 2 seconds, in real time also
-  under a `jumper::TestClock`. A stop function that still runs at the limit is left behind, and the stop is incomplete: exit status 1
+- **It keeps a reserve.** It has what is left of `jumper.stop.timeout` less a tenth of a second, and at most 2 seconds, in real
+  time also under a `jumper::TestClock`. The second design said "less half a second". With a request that does not end, the server
+  closes its last connections half a second before that time is over (`http.hpp`), and telemetry stops after it. Its share was
+  then nothing, at exactly the stops whose last spans matter. A stop function that still runs at the limit is left behind, and the stop is incomplete: exit status 1
   (D-43). The first design took all that was left. A collector that accepts a connection and never answers would then have turned
   every clean deployment into a failed one. `jumper::HttpServer` and the pools keep such a reserve too.
 - **After a stop that was incomplete** the stop functions that had not run yet are never called (D-43), and that includes this one.
@@ -63,7 +65,8 @@ network in the clear. The header says both, and says where to send instead: to a
   - *The risk.* W3C warns that passing on the flag of public traffic lets a stranger make a service trace everything (09, TC-10).
   - *The advice that was wrong.* The first design told an open service to set the sampler `traceidratio`, "which decides alone".
     It does not: a sampler by ratio decides from the trace id (09, R2-5 †), and the caller chose that id. A stranger who sends ids
-    that fall below the ratio is still recorded every time. The advice is gone.
+    that fall below the ratio is still recorded every time. The advice is gone. Of the samplers only `always_on` and `always_off`
+    take the choice from a stranger, and they take all or none.
   - *What 0.1 has now.* `jumper.telemetry.follow-caller`, true by default. With `false` the service reads neither `traceparent`
     nor `tracestate` of a request: each request begins a trace of its own, and the sampler decides alone. W3C names this for a gate
     into a safe network (09, TC-10). The calls that the service makes itself still send its own trace on.

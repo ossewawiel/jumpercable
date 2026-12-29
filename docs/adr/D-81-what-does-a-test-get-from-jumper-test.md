@@ -36,7 +36,7 @@ Contracts: TST-01, TST-02, TST-03, TST-04, and the reading half of OPS-02 and OP
   and a comparison in a test is a comparison of texts anyway. A number is its shortest text that reads back the same: `2.5`, `200`.
   The value of a log line is a text too: `"7"`, never `7`.
 - **It cannot be moved.** No function returns a started application. A fixture holds it as a member, below the fakes and the clock,
-  and starts it in its constructor. `jumper::Application` has no virtual destructor, so the header says: destroy it as what it is.
+  and starts it in its constructor. A copy gets a sentence of the compiler that says so.
 
 ## What a test application changes, and what it does not
 
@@ -97,13 +97,21 @@ second API for a fake server (D-66 asked for one).
 
 ## A database
 
-0.1 gives a test no database of its own (D-82). The first header said only that. A newcomer then had to work out from `sql.hpp`
-and `postgres.hpp` how a test keeps itself apart. The class now says it in three lines:
+0.1 makes no database for a test (D-82). The first header said only that. A newcomer then had to work out from `sql.hpp`
+and `postgres.hpp` how a test keeps itself apart. The second header gave three rules at the class, and two of them did not fit
+together: "keys of its own" and "never side by side". Now the class has one line, and `examples/test-against-a-database.cpp`
+has the three ways, with what each is for:
 
-- Statements of the test's own run over one `jumper::SqlConnection`, between `begin` and `rollback`, and leave nothing.
-- Code that takes a `jumper::SqlClient&` commits, and its rows stay. The test gives itself keys of its own, and deletes at its
-  beginning what must be gone. Never at its end: a test that fails deletes nothing.
-- Tests that share one database do not run side by side.
+1. A test works over one `jumper::SqlConnection`, between `begin` and `rollback`. Nobody else sees its rows. Such tests run at
+   the same time on one database.
+2. Code that takes a `jumper::SqlClient&` commits, and its rows stay. Tests of such code run at the same time only with a
+   database each. The test runner makes the databases before the tests start, and gives each test process the name of its own.
+   The example takes it as its first argument.
+3. On one database, tests of code that commits run one after the other. Each uses keys of its own, and deletes at its
+   beginning what must be gone. Never at its end: a test that fails deletes nothing.
+
+What a user cannot do today: make a database from inside a test. SQL is a text in quotes, so the name of a database cannot be
+made at run time, and nothing in 0.1 creates one.
 
 *The price:* this is weaker than Spring's test that rolls back (09, TE-10, TE-13). A rollback around a whole test needs a
 `jumper::SqlClient` that stays on one connection, which is a design for jumper-sql.

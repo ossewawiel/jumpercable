@@ -24,7 +24,9 @@ Contracts: OPS-02, OPS-04. Cloud rules: CN-16, CN-17, CN-18, CN-20.
   otherwise answer 401 with no span, which breaks OPS-02.
 - **A request that was ended.** When `server.request-timeout`, a stop or the client ends the work, the server sends its 503 after
   the work has ended (`http.hpp`). The span and the point of that request have no status. The header says so. The final status needs
-  the observer of D-82.
+  the observer of D-82. Ended by its time limit or by a stop, the request is an error, with `error.type` as `timeout` or `stopped`:
+  its caller gets a 503, and "a failed request shows as failed" must hold. Ended by its client, it is none: nobody got an answer,
+  and nothing of the service failed.
 - **Who sends.** Every batch has `service.name`, `telemetry.sdk.name` as `jumpercable`, `telemetry.sdk.language` as `cpp` and
   `telemetry.sdk.version` (09, R2-1 †).
 - **What is left out on purpose.** The conventions list more attributes than the header sends:
@@ -72,9 +74,10 @@ Contracts: OPS-02, OPS-04. Cloud rules: CN-16, CN-17, CN-18, CN-20.
 - **An empty value counts as not set,** as OpenTelemetry says for its variables (09, OT-18).
 - **The headers.** `otel.exporter.otlp.headers` is a list of `key=value`. A pair is split at its first `=`, so a Basic login that
   ends in `=` is whole. The value is decoded from `%XX`, as the W3C Baggage form that OpenTelemetry names for it says (09, R2-2 †).
-- **An endpoint is never shown whole.** An address can hold a key in its path or in its query. A fault, a log line and
-  `--jumper-config` show the scheme, the host and the port. An address with a user in it stops the start, as `sql.hpp` refuses one.
-  The headers are `******` everywhere.
+- **An endpoint is never shown whole.** An address can hold a key in its path or in its query. A fault and a log line show the
+  scheme, the host and the port. `--jumper-config` shows `******`: `app.hpp` knows only the value or `******` for that output, so
+  the endpoint is a secret there. An address with a user in it stops the start, as `sql.hpp` refuses one. The headers are `******`
+  everywhere.
 - **What 0.1 cannot follow:** any protocol but `http/protobuf` (09, OT-9), compression, an address with `https` (0.1 has no TLS: JUMPER-HTTP-0002),
   log lines over OTLP, baggage and B3.
 - **One key does not fit the rule of the settings.** `otel.traces.sampler` is a value, and `otel.traces.sampler.arg` lies below it. A

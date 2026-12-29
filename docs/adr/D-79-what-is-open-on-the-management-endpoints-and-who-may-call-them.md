@@ -9,8 +9,9 @@ Contracts: OPS-01, OPS-05, SEC-07 (0.3). Principle P-10. Cloud rules: CN-02, CN-
 ## What is new here
 
 The management endpoints take requests from outside for a purpose that is not the program's own. One of them is an action: it changes
-the level of a logger. 0.1 has no login (SEC-07 comes with 0.3). So in 0.1 "who may call" has only two answers: what is switched on,
-and who can reach the port.
+the level of a logger. 0.1 has no login of its own (SEC-07 comes with 0.3). So in 0.1 three things decide who may call: what the
+settings switch on, the network in front of the port, and a middleware of the program. The endpoints are routes, so they pass a
+middleware as every route does, and a program can ask for a token there. The header says the three in one place, at its top.
 
 What a stranger could want from these endpoints:
 
@@ -30,7 +31,9 @@ What a stranger could want from these endpoints:
 ## The proposal
 
 1. **Only `health` is served by default.** `management.endpoints.web.exposure.include` names the others. That is Spring Boot's default
-   (09, AC-1). An endpoint that is not named has no route: 404 (09, AC-5; JU-3).
+   (09, AC-1). An endpoint that is not named has no route: 404 (09, AC-5; JU-3). That holds for `health` too: a list that leaves
+   it out takes the three probes away, and the platform then restarts the pod. The header says so at the setting. The second
+   design said "always served" in one place and "no route" in another.
 2. **`*` is refused.** In Spring Boot it serves everything (09, AC-1). Here it stops the start with `JUMPER-OPS-0001`. With no login, "all"
    should be a list that somebody wrote.
 3. **`health` shows a status and nothing else** unless `show-details` is `always`. Spring Boot's default (09, AC-13).
@@ -94,6 +97,12 @@ known. The settings of this record stay, and get stricter companions.
 - If `read-only` annoys more than it protects, the default changes in one place, and that is a change of behaviour under a Spring name
   in the other direction: easy.
 - If a port of its own is needed for G1 (CN-03), 0.1 has none, and it is a design of its own.
+
+## CN-03, in one sentence for the owner
+
+In 0.1 the probes answer on the port of the application and on no other. So 0.1 does not meet the half of the cloud rule CN-03
+that asks for probes on a port of their own. The other half, an answer within 50 ms under full load, is helped by this: liveness
+and plain readiness wait for no pool.
 
 ## What would reopen it
 

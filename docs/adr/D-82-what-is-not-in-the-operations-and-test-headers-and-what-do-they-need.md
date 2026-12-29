@@ -9,13 +9,17 @@ example, a sketch or a contract behind it. Section 1 is what a signed header nee
 
 ## 1. Sentences that a signed header needs
 
-No signed header is changed here. The owner signs each of these, so the table is as short as it can be: three sentences.
+Each sentence below stands in its signed header, word for word, in a commit of its own, so that the owner signs the exact text.
+Nothing else in those headers is changed. The table says why each is there: six sentences.
 
-| Header | The exact words | The reason | Without them |
-|---|---|---|---|
-| `sql.hpp`, at `jumper::starters::sql` | "With `jumper::starters::ops` in the list, this starter also adds the health check `db`: one round trip to the database over a connection of the pool, with no details. `management.health.db.enabled` as `false` leaves it out." | The first judge expects `/actuator/health` to answer 503 while the database is stopped (09, JU-1). jumper-ops is a tier below jumper-sql and cannot know the client, so jumper-sql gives the check (D-78) | The check is still there, and `ops.hpp` describes it. A reader of `sql.hpp` alone does not learn that the starter adds a component, or why a check of his own with the name `db` stops the start |
-| `config.hpp`, at the sources | "A key in a file may be written whole, with its dots: `otel.traces.sampler.arg: 0.1` means the same as the nested form. A key that has a value and also keys below it can only be written whole." | OpenTelemetry has two names of that kind: `otel.traces.sampler` and `otel.traces.sampler.arg` (09, OT-12). Spring Boot reads a key with dots in a YAML file (09, R2-10 †) | `telemetry.hpp` tells the user to write both keys whole. If the reader of files refuses a key with dots, a sampler with a ratio can be set only in the environment, and that sentence of `telemetry.hpp` is untrue |
-| `container.hpp` (two places) and `app.hpp` (one), the sentence of the compiler for a collected class with a hidden base | "jumper: derive from this class of the library once, and as a public base class, such as: class Login : public jumper::Middleware" | The sentence names only `jumper::Middleware`. `jumper::HealthCheck` is the second class of that kind | `class Folder : jumper::HealthCheck` gets a sentence about a middleware. The advice in it, a public base class, is still right |
+| # | Header | The exact words | The reason | Without them |
+|---|---|---|---|---|
+| 1 | `sql.hpp`, at `jumper::starters::sql`, added | "With `jumper::starters::ops` in the list, this starter also adds the health check `db`: one round trip to the database over a connection of the pool, with no details. `management.health.db.enabled` as `false` leaves it out." | The first judge expects `/actuator/health` to answer 503 while the database is stopped (09, JU-1). jumper-ops is a tier below jumper-sql and cannot know the client, so jumper-sql gives the check (D-78) | The check is still there, and `ops.hpp` describes it. A reader of `sql.hpp` alone does not learn that the starter adds a component, or why a check of his own with the name `db` stops the start |
+| 2 | `config.hpp`, at the sources, added | "A key in a file may be written whole, with its dots: `otel.traces.sampler.arg: 0.1` means the same as the nested form. A key that has a value and also keys below it can only be written whole." | OpenTelemetry has two names of that kind: `otel.traces.sampler` and `otel.traces.sampler.arg` (09, OT-12). Spring Boot reads a key with dots in a YAML file (09, R2-10 †) | `telemetry.hpp` tells the user to write both keys whole. If the reader of files refuses a key with dots, a sampler with a ratio can be set only in the environment, and that sentence of `telemetry.hpp` is untrue |
+| 3 | `container.hpp` (two places) and `app.hpp` (one), the sentence of the compiler for a collected class with a hidden base. It replaces "jumper: derive from jumper::Middleware once, and as a public base class: class Login : public jumper::Middleware" | "jumper: derive from this class of the library once, and as a public base class, such as: class Login : public jumper::Middleware" | The sentence named only `jumper::Middleware`. `jumper::HealthCheck` is the second class of that kind. `examples/wrong/middleware_as_a_private_base.cpp` expects the sentence, and its first line changes with it | `class Folder : jumper::HealthCheck` gets a sentence about a middleware. The advice in it, a public base class, is still right |
+| 4 | `web.hpp`, after "The trace is the one of the `traceparent` header, or a new one.", added | "With `jumper.telemetry.follow-caller` as `false` it is always a new one." | The new setting of D-77 makes the sentence before it untrue for a service that sets it | `web.hpp` promises a caller's trace that the service, by its own setting, does not follow |
+| 5 | `log.hpp`. It replaces "`logging.level.root=off` makes it silent." | "`logging.level.root=off` makes it silent, but for the line that says that a level was changed over HTTP." | `ops.hpp` writes that line whatever the levels are, so that nobody switches the log off unseen (D-79). Both sentences cannot hold | The builder must break one of two signed promises. With "silent" kept, a caller who may change levels can hide that he did |
+| 6 | `container.hpp`, the sentence of the compiler for an abstract class. It replaces "jumper: an abstract class cannot be built. Add the class that implements it, and then .as<TheInterface>()" | "jumper: an abstract class cannot be built. If it should be built, it still lacks an override of a function of its base class, such as name() of jumper::HealthCheck. If it is an interface, add the class that implements it, and then .as<TheInterface>()" | A health check without `name()` is abstract. A newcomer got "Add the class that implements it", which sent him the wrong way. `examples/wrong/abstract_component.cpp` expects the first sentence, which stays | The advice misleads for every class of the library with a function that must be overridden |
 
 ## 2. Left out of the three headers
 
@@ -55,7 +59,8 @@ Each row says what a user does today and what it costs to add the thing later. E
 Each line is a function of the library that a builder of these three modules calls. No user sees it.
 
 - **jumper-web.** An observer that hears of every request: when it begins, before every middleware whatever `order()` says, and when
-  it ends, with the route and the final status. jumper-telemetry needs it for the server span (OPS-02), and jumper-test for the wait
+  it ends, with the route, the final status, and what ended it: its handler, its time limit, a stop or its client.
+  jumper-telemetry needs it for the server span (OPS-02), and jumper-test for the wait
   before `spans()`.
 - **jumper-http.** A place around every outgoing call, which may change the span id that is sent. Without it there is no client span,
   and the called service becomes a child of the server span.
@@ -65,23 +70,30 @@ Each line is a function of the library that a builder of these three modules cal
   another trace id drops the `tracestate`, because it belongs to the old trace.
 - **jumper-app.** A component of a starter can read the condition report, for `GET /actuator/conditions`. And the start tells
   jumper-ops which collected classes were built and never asked, as it tells jumper-web (D-61), for `JUMPER-OPS-0003`.
-- **jumper-async.** A run on the plain pool that is refused at once when the pool is full, for a health check (D-78).
+- **jumper-async.** A run on the plain pool that is refused at once when no thread is free, and never waits in the queue, for
+  a health check (D-78).
 - **jumper-sql.** The check `db` under the condition `jumper::starter("ops")`. The starter registers `management.health.db.enabled`
-  with or without `ops` in the list, so that one file of settings serves both.
+  with or without `ops` in the list, so that one file of settings serves both. This makes no other key under `management.`
+  known: a program without `ops` still passes over the other keys, as it does today (CFG-04).
+- **jumper-telemetry itself.** Its field list marks the three endpoint settings as `secret`, so that `--jumper-config` shows
+  `******` for them.
 
 ## 4. Seen in signed headers, and not asked now
 
 The newcomers and the reviewer met these. None is needed by the three headers. Each is for the next time that its header is
 signed anyway.
 
-- `web.hpp` sends the reader of "a test of a route" to `jumper::HttpServer::url()`, and its login example leaves open only
-  `GET /health`. `jumper::TestApplication` and the three probe names are the newer answers.
+- `web.hpp` sends the reader of "a test of a route" to `jumper::HttpServer::url()`, and so does `http.hpp`. No signed header
+  names `jumper::TestApplication`, so a reader who starts at `web.hpp` learns the longer way. Three newcomers of three met this.
+  Nothing there is untrue, so it is no row of section 1. It is the first sentence to add when `web.hpp` is signed again.
+- The login example of `web.hpp` leaves open only `GET /health`. The three probe names are in `ops.hpp`.
 - `async.hpp` shows a store inside `jumper::blocking`. With `jumper::SqlClient` behind that store it compiles and throws when it runs.
 - `jumper::with` takes a lambda that returns `jumper::blocking(...)`, and the context then ends before the work begins.
   `Telemetry::span` refuses that lambda.
 - `log.hpp` does not state the level that holds without a setting. `jumper::Trace` has no text form.
 - `app.hpp`: the sentence for a lambda with captures as a module does not say "captures nothing".
-- `http.hpp`: the guess `answer.json<T>()` gets only the compiler's own words.
+- `http.hpp`: the guesses `answer.json<T>()` and `http.post(url, body)` get only the compiler's own words.
+- `log.hpp`: `log.info("stored " + id)` gets only the compiler's own words.
 - `config.hpp` does not say whether a file may name a variable of the environment.
 
 ## 5. For 0.3

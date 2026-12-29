@@ -236,6 +236,7 @@ a claim until a fact checker reads the page, so each carries †.
 | R2-8 † | `management.health.db.enabled` as `false` takes the indicator `db` away | The designer's memory of [R] endpoints.html |
 | R2-9 † | A Kubernetes probe asks every 10 seconds by default, and takes a pod out after three failures | The designer's memory |
 | R2-10 † | Spring Boot reads a key with dots in a YAML file as the same key in nested form | The designer's memory |
+| R2-11 † | A Kubernetes probe waits one second for its answer by default | The reviewer's memory, and the designer's |
 
 ## References
 

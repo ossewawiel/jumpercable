@@ -9,7 +9,8 @@ Contracts: OPS-01, OPS-05, the endpoint half of OPS-02. Cloud rule: CN-23.
 ## The endpoints
 
 - **The proposal.** Five: `health`, `info`, `loggers`, `metrics` and `conditions`, at Spring Boot's paths under `/actuator`, with Spring
-  Boot's JSON.
+  Boot's JSON. `health` is served by default, and the others when the settings name them (D-79).
+- **What an answer may hold of the settings.** The three settings of `info`, and the levels of the loggers. No other setting.
 - **The header shows the JSON itself.** For each endpoint it has the path, the status and one whole answer. A newcomer had to take
   the members `statistic`, `value`, `details` and `components` from the knowledge of Spring Boot. A reader who does not have that
   knowledge now finds each member in the header. The answers there are those that the first judge recorded (09, JU-1 to JU-5).

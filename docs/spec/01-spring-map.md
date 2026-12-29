@@ -296,7 +296,7 @@ A row with † is still from the designer's memory. Check such a row before the 
 | `management.endpoint.health.group.liveness.include` (09, AC-17) | 3.12 | Drop | No such setting. Liveness never includes a check (OPS-01) | D-78 |
 | `HealthIndicator`, named by its component (09, AC-20) | 3.12 | Change | `jumper::HealthCheck`, named by its `name()` | D-78 |
 | An indicator that throws: `DOWN` only with the usual base class, and the message of the exception as a detail (09, AC-21) | 3.12 | Change | Always `DOWN`. The detail is a code or one word, never a text | D-78 |
-| Indicators run one after another, with no time limit and no cache (09, AC-22, AC-23, AC-24) | 3.12 | Change | Side by side on the plain pool, 2 s each, one run at a time. An answer is used again for 1 s, and for at most 30 s while the pool is full | D-78 |
+| Indicators run one after another, with no time limit and no cache (09, AC-22, AC-23, AC-24) | 3.12 | Change | Side by side on the plain pool, 2 s each, one run at a time. An answer is used again for 1 s, and for at most 30 s while no thread of the pool is free | D-78 |
 | The indicator `db` with no code, with details of the database (09, AC-19) | 3.12 | Change | The check `db` from jumper-sql when `ops` is listed. No details | D-78 |
 | `management.health.db.enabled` (09, R2-8 †) | 3.12 | Keep | The same | D-78 |
 | Groups of the user's own, and a path for a group on the main port † | 3.12 | Drop | Not in 0.1 | D-78 |
