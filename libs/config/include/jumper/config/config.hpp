@@ -6,6 +6,8 @@
 //     in the working folder and in `config/` there, the same for `application-<profile>.yaml`, the environment, the
 //     command line as `--key=value`, and the values of a test.
 //   - `ORDERS_MAXLINES` in the environment sets `orders.max-lines` (CFG-02). A file may also write `maxLines` or `max_lines`.
+//   - A key in a file may be written whole, with its dots: `otel.traces.sampler.arg: 0.1` means the same as the nested
+//     form. A key that has a value and also keys below it can only be written whole.
 //   - `jumper.profiles.active` names the active profiles. The last one wins (CFG-03). With none, `default` is active.
 //   - A duration reads `200ms`, `5s`, `2m`, `1h`, `1d` or `PT1M30S`, and a bare number is milliseconds. A field marked
 //     `bytes` reads `512KB` or `10MB`, and a bare number is bytes (CFG-06). A value that the unit of the field cannot hold

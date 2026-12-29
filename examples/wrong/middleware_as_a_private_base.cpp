@@ -1,4 +1,4 @@
-// expect: jumper: derive from jumper::Middleware once, and as a public base class
+// expect: jumper: derive from this class of the library once, and as a public base class
 #include <jumper/web/web.hpp>
 
 class Login : jumper::Middleware { // a class derives privately when nothing says `public`

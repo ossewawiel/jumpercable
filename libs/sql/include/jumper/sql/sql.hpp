@@ -971,6 +971,8 @@ namespace starters {
 /// The pool, `jumper::SqlClient` and `jumper::AwaitingSqlClient`. It needs `jumper::starters::async`, and the starter of
 /// one driver, such as `jumper::starters::postgres`: without a driver the start fails, and the fault says that nothing
 /// gives a `jumper::SqlDriver`.
+/// With `jumper::starters::ops` in the list, this starter also adds the health check `db`: one round trip to the
+/// database over a connection of the pool, with no details. `management.health.db.enabled` as `false` leaves it out.
 inline constexpr Starter sql{"sql", detail::sql_parts};
 } // namespace starters
 

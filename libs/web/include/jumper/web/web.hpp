@@ -98,8 +98,9 @@
 //     has the header `accept: application/json, application/*+json`.
 //   - While a handler runs, `jumper::Context::current().name()` is its route, as written: `GET /orders/{id}`.
 //     A HEAD request has the name of its GET route. The name is empty when no handler will run: for a 404, a 405
-//     and an OPTIONS request. The trace is the one of the `traceparent` header, or a new one. The identity is nobody
-//     until a middleware gives one.
+//     and an OPTIONS request. The trace is the one of the `traceparent` header, or a new one. With
+//     `jumper.telemetry.follow-caller` as `false` it is always a new one. The identity is nobody until a middleware
+//     gives one.
 #pragma once
 
 #include <jumper/async/async.hpp>

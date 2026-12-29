@@ -319,7 +319,7 @@ private:
         static_assert(is_whole, "jumper: include the header of the class in the brackets. A declaration is not enough, because the start looks at the whole object");
         if constexpr (is_one && detail::plain<T> && is_whole) {
             constexpr bool is_open = !detail::hides_collected<detail::class_of<T>>();
-            static_assert(is_open, "jumper: derive from jumper::Middleware once, and as a public base class: class Login : public jumper::Middleware");
+            static_assert(is_open, "jumper: derive from this class of the library once, and as a public base class, such as: class Login : public jumper::Middleware");
             const detail::need_row given = detail::need<I>::row();
             if constexpr (is_open) give({given.type, given.tag, object, replaces, at, &detail::image_mark, detail::find_collected<T, true>()});
         }

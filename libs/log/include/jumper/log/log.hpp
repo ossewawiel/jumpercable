@@ -30,7 +30,7 @@
 //     `jumper::Context::current().name()` as a value where a line needs it.
 //   - The framework never logs a value that a field list marks as `secret`. A value that you pass yourself is printed.
 //   - The lines go to the standard output, one line each, also when the application is a guest in another program.
-//     `logging.level.root=off` makes it silent.
+//     `logging.level.root=off` makes it silent, but for the line that says that a level was changed over HTTP.
 #pragma once
 
 #include <array>

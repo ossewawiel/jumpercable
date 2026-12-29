@@ -615,13 +615,14 @@ template <class C, bool... L, class... D> std::size_t add_component(writer& to, 
     constexpr bool is_open = !hides_collected<class_of<C>>();
     constexpr bool fits = constructor_fits<are_plain && is_real && are_components, C>(lists<L...>{}, deps<D...>{});
     static_assert(are_plain, "jumper: write plain types here, without &, * or const: jumper::deps<Store, Clock>{}. The constructor still takes references");
-    static_assert(!are_plain || is_real, "jumper: an abstract class cannot be built. Add the class that implements it, and then .as<TheInterface>()");
+    static_assert(!are_plain || is_real, "jumper: an abstract class cannot be built. If it should be built, it still lacks an override of a function of its base class, "
+                                         "such as name() of jumper::HealthCheck. If it is an interface, add the class that implements it, and then .as<TheInterface>()");
     static_assert(!are_plain || !is_real || are_components, "jumper: All<...> collects components, not settings. Name each settings struct in jumper::deps, with its tag");
     static_assert(!are_plain || !is_real || !are_components || fits,
                   "jumper: the listed dependencies do not match a constructor of this component. Write jumper::deps<...>{} with the types that the "
                   "constructor takes by reference, in the same order. A component cannot arrive as a pointer, by value or as a converted copy. "
                   "A struct with a field list arrives as const T& or by value");
-    static_assert(!are_plain || !is_real || !fits || is_open, "jumper: derive from jumper::Middleware once, and as a public base class: class Login : public jumper::Middleware");
+    static_assert(!are_plain || !is_real || !fits || is_open, "jumper: derive from this class of the library once, and as a public base class, such as: class Login : public jumper::Middleware");
     if constexpr (are_plain && is_real && fits && is_open) {
         static constexpr need_row needs[] = {need<D>::row(L)..., need_row{}};
         return to.component({&identity<C>, needs, sizeof...(D),
@@ -647,7 +648,7 @@ template <class C, class F, bool... L, class... D> std::size_t add_made_componen
     static_assert(!makes_it || is_whole, "jumper: the function returns a std::unique_ptr to a derived class, and the container deletes the object as the class in "
                                          "add<...>. Give that class a virtual destructor");
     constexpr bool is_open = !hides_collected<class_of<C>>();
-    static_assert(!is_whole || is_open, "jumper: derive from jumper::Middleware once, and as a public base class: class Login : public jumper::Middleware");
+    static_assert(!is_whole || is_open, "jumper: derive from this class of the library once, and as a public base class, such as: class Login : public jumper::Middleware");
     if constexpr (is_whole && is_open) {
         constexpr bool may_be_derived = !std::is_same_v<std::invoke_result_t<F, handed_as<L, D>...>, C>;
         static constexpr need_row needs[] = {need<D>::row(L)..., need_row{}};
