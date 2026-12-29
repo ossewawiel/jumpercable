@@ -228,6 +228,9 @@ WRONG = {
         ("the 500 with words of its own", problem(500, {"status": 500, "title": "Internal Server Error", "detail": "Bad Request"}),
          ["WEB-05"]),
         ("a leak", problem(400, {**SENT, "detail": 'relation "punch_event" refused it'}), ["WEB-05"]),
+        *(("the words of the database", problem(400, {**SENT, "detail": words}), ["WEB-05"]) for words in (
+            'invalid byte sequence for encoding "UTF8": 0x00', "unsupported Unicode escape sequence (SQLSTATE 22P05)",
+            "PSQLException: the text was refused")),
         ("no instance", problem(400, BAD), ["WEB-05"]),
         ("an entry for a text that is no JSON", problem(400, {**SENT, "errors": [{"field": "[0].employee_id", "rule": "text"}]}),
          ["WEB-05"]),

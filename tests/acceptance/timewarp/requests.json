@@ -49,8 +49,8 @@
     "status": 400, "headers": {"Content-Type": "application/problem+json", "X-Correlation-Id": "<uuid>"},
     "body": {"status": 400, "title": "Bad Request", "detail": "Bad Request", "instance": "/api/v1/employees", "errors": [{"field": "name", "rule": "text"}]}},
    "employee-new-accept-xml-again": {
-    "rule": "406 comes before the handler runs (web.hpp; D-59).",
-    "why": "A request that cannot be answered changes nothing, so this one creates the employee. Spring created it before it answered 406.",
+    "rule": "A request that gets 406 changes nothing (D-59; D-66).",
+    "why": "The first request stored nothing, so this one creates the employee. Spring stored it before it answered 406. The library sends 406 before the handler only on a route that returns a struct. This route answers 200 or 201, so its handler returns a jumper::Response, and checks accept itself before it stores (web.hpp).",
     "after": {"employee-new-accept-xml": 406},
     "status": 201, "headers": {"Content-Type": "application/json", "X-Correlation-Id": "<uuid>"},
     "body": {"employeeId": "E-025", "name": "Not Shown", "defaultSiteId": "ZA-JHB-01"}}

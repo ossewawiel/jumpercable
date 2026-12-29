@@ -32,10 +32,10 @@ IGNORED = {name.lower() for name in SPEC["not_compared"]["headers"]}
 FORMAT = {"content-type", "content-language"}
 CORRELATION = "x-correlation-id"
 LISTS = {"accept", "allow"}  # The order inside these headers has no meaning.
-INSIDE = re.compile(  # A path, a source file, a C++ or dotted type name, a host with its port, SQL
+INSIDE = re.compile(  # A path, a source file, a C++, dotted or exception type name, a host with its port, SQL
     r"[/\\]\w+[/\\]|\.(?:c|cc|cpp|cppm|cxx|h|hpp|hxx|ixx|java)\b|::|\w+\.\w+\.\w+|[a-z][\w-]*:\d+"
     r"|\bselect\b.+\bfrom\b|\binsert into\b|\bupdate\b.+\bset\b|\bdelete from\b"
-    r"|\b(?:relation|constraint|column|table) \"", re.IGNORECASE)
+    r"|\b(?:relation|constraint|column|table|byte sequence for encoding) \"|\bsqlstate\b|\w+exception\b", re.IGNORECASE)
 VERSION = re.compile(r"(?<=[\w-]/)\d+(?:\.\d+){0,2}(?![\w./\\])")  # In Server: name/1.2.3. An address has a fourth number.
 
 
