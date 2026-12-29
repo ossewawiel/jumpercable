@@ -1,6 +1,7 @@
 # D-67. How does a user run SQL?
 
-Proposed 2026-12-29 by the designer of issue #1, stage 1. Not closed: only the owner closes a decision.
+Proposed 2026-12-29 by the designer of issue #1, stage 1. Changed the same day, after a newcomer wrote a program from the headers alone.
+Not closed: only the owner closes a decision.
 
 - **The proposal.** A statement is one chain: `db.sql("...").param("id", id).query<Owner>().list()`. The names are those of Spring's
   [`JdbcClient`](https://docs.spring.io/spring-framework/reference/data-access/jdbc/core.html#jdbc-JdbcClient): `sql`, `param`, `query`, `list`, `single`,
@@ -21,6 +22,13 @@ Proposed 2026-12-29 by the designer of issue #1, stage 1. Not closed: only the o
   statements (sketch 8). Trial 5, point 11, found the wrapper that dies before its work starts. This form has no such wrapper.
 - **A statement is a value.** A copy has its own values. It may run more than once. `param` changes it and returns it, so a statement
   can be kept in a variable and given a value later.
+- **A statement that never runs is a warning, at every length of the chain.** In a chain, `param`, `param_source` and `timeout` hand the
+  statement on as a value, so `db.sql("delete ...").param("id", id);` without `update()` warns like `db.sql("delete ...");` does. On a
+  statement with a name they return a reference, and `statement.param("id", id);` is silent. The newcomer found the first form silent:
+  it returned a reference in both cases. *The cost:* two forms of each of the three calls in the header.
+- **What cannot be kept does not compile.** A `jumper::SqlRow` cannot be copied, so it does not leave its function. A statement on a
+  connection that nobody keeps, `db.connection().sql(...)`, does not compile. A row function that returns nothing or a task gets a
+  sentence. A column is read by its name: `row.get<long long>(0)` took the 0 for a null pointer, and is refused now.
 - **`update()` runs any statement.** It returns the number of rows that the database reports, and drops rows that come back. So one call
   runs `begin`, `select pg_advisory_lock(7)` and a `call`. Spring's `update` on PostgreSQL fails for a statement that returns rows †.
   *The cost if we are wrong:* a `select` that somebody ends with `update()` by mistake returns 0 and no error. The compiler warns when

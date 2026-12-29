@@ -1,12 +1,10 @@
-// expect: jumper: the function of query(function) is a plain function that makes one value from one row
+// expect: jumper: the function of query(function) is a plain function that returns one value for each row
 #include <jumper/sql/sql.hpp>
 
 #include <string>
-#include <vector>
 
-jumper::Task<std::string> name_of(jumper::SqlRow row);
+jumper::Task<std::string> name_of(const jumper::SqlRow& row);
 
-jumper::Task<int> names(jumper::AwaitingSqlClient& db) {
-    auto all = db.sql("select name from site").query(name_of); // wrong
-    co_return 0;
+void names(jumper::AwaitingSqlClient& db) {
+    db.sql("select name from site").query(name_of); // wrong
 }

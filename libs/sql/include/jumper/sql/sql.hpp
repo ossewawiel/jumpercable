@@ -33,8 +33,9 @@
 //     `param` goes before a field of `param_source`.
 //   - A value is a bool, a whole number, a double, a text, a std::chrono::system_clock::time_point (or another
 //     std::chrono::sys_time), or a std::vector<std::byte>. A std::optional of those is a null when it is empty. A
-//     std::vector of those becomes a list, for `where id in (:ids)`, and an empty one is refused. An enum is written as
-//     its word.
+//     std::vector of those becomes a list, for `where id in (:ids)`, and an empty one is refused. There is no value
+//     for an enum: write its word. A `const char*` that is null is a null.
+//   - In a value for `like`, `%` and `_` keep their meaning. The library escapes nothing.
 //   - A text that is put together is put together from texts in quotes: `jumper::Sql{"..."} + " order by id"`, and
 //     `jumper::Sql::when(condition, " and city = :city")` for a part that is not always there.
 //
@@ -43,21 +44,24 @@
 //     spells it: `last_name`. Small and capital letters count as the same. The order of the columns does not matter,
 //     and a column that no field asks for is dropped.
 //   - `query<T>()` with one value, such as `long long` or `std::string`, reads a result of exactly one column.
-//   - `query(function)` calls the function for each row. It reads a column by its name with `jumper::SqlRow::get<T>`.
+//   - `query(function)` makes one value from each row with a function of your own, which reads a column by its name
+//     with `jumper::SqlRow::get<T>`.
 //   - What fits: a bool reads a boolean. A whole number reads a whole number that fits in it. A double reads a real
-//     number or a whole number. A std::string reads text, and a number with decimals as the digits that the database
+//     number, and a whole number that it holds exactly. A float is read through a double. A std::string reads text, and a number with decimals as the digits that the database
 //     wrote: "10.50". A time point reads a moment in time: `timestamptz`. A std::vector<std::byte> reads bytes. A
 //     std::optional reads a null as empty. A field list holds no time point and no bytes yet: such a row is read with
 //     a function.
 //   - What does not fit throws jumper::Error with JUMPER-SQL-0002, and the fault names the column, and the field when
 //     there is one: a missing column, a column of another kind, a null for something that is no std::optional, a number
-//     that is too large, a name that two columns have, and a struct with a field that is a list or another struct.
+//     that is too large, a name that two columns have, and a struct with a field that is a duration, a list or
+//     another struct.
 //     Nothing is converted to make it fit. To read a column of a kind that is not in this list, cast it in the
 //     statement: `birth_date::text`.
 //
 // A failure (DATA-03): every failure is a jumper::Error, and its code is its kind: see the codes at the end. The first
-// fault carries what the database said: `sqlstate`, `vendor_code`, `constraint`, `said`, and `answered`. The library
-// repeats no statement.
+// fault carries what the database said: `sqlstate`, `vendor_code`, `constraint`, `said`, and `answered`. A detail that the database did not
+// give is absent. The library repeats no statement. No failure becomes an answer to a client by itself: a handler that
+// knows what a kind means for its caller catches it, and throws a `jumper::Problem`.
 //
 // The pool (DATA-04, DATA-05, CTX-05). The settings keep the names that Spring Boot gives them:
 //   - `jumper.datasource.url`: where the database is, as the driver reads it: `postgresql://localhost:5432/shop`. The
@@ -67,14 +71,17 @@
 //   - `jumper.datasource.hikari.maximum-pool-size`, 10: the most connections that are open at one time. No statement
 //     runs on a connection outside the pool. The pool opens its first connection at the start, and the start fails
 //     with JUMPER-SQL-0015 when it cannot. It opens the others when they are needed, and closes one that nobody used
-//     for 10 minutes.
+//     for 10 minutes. A driver may open one more for a moment, to ask the database to give a statement up. No
+//     statement runs on that one.
 //   - `jumper.datasource.hikari.connection-timeout`, 30s, and at least 250ms: how long a call waits for a connection
 //     when all are in use. Past it, the call throws JUMPER-SQL-0012, and the fault states the size of the pool and how
 //     many connections are in use.
 //   - A statement takes a connection, runs, and gives the connection back. `connection()` keeps one for several
 //     statements.
 //   - A statement has no time limit of its own, unless `timeout(...)` gives it one. Past that limit the library asks
-//     the database to give the statement up, and the call throws JUMPER-SQL-0010 when the database has answered.
+//     the database to give the statement up, and the call throws JUMPER-SQL-0010 when the database has answered. The
+//     limit counts from the call, so the wait for a connection is inside it. When the database does not answer within
+//     5 seconds, the call throws JUMPER-SQL-0010 too, with `answered` as `no`, and the connection is closed.
 //   - The work that makes the call can have a time limit too: a request has `server.request-timeout`. The wait for a
 //     connection and the statement take no longer than what is left of it. When that limit ends the call, or the work
 //     is asked to end, the call ends as every wait does: with jumper::Cancelled. The library asks the database to give
@@ -128,10 +135,11 @@ struct sql_held;   // One connection that somebody keeps.
 struct sql_result; // What the database answered to one statement.
 void sql_parts(StarterRegistry& starter);
 [[noreturn]] void sql_text_too_long(); // Throws JUMPER-SQL-0001. While the file compiles, its name is the compiler's message.
+void sql_text_is_written_in_quotes();  // Never defined. Its name is the compiler's message.
 } // namespace detail
 
 /// The text of one statement. It is made from text in quotes, and from nothing else: that is how no value becomes a
-/// part of a statement (DATA-01). It is a value, a copy is cheap, and it can be a named constant:
+/// part of a statement (DATA-01). It is a value, a copy allocates nothing, and it can be a named constant:
 ///
 ///     inline constexpr jumper::Sql open_orders{"select id, customer from orders where paid_by is null"};
 ///     db_.sql(open_orders + jumper::Sql::when(customer.has_value(), " and customer = :customer") + " order by id")
@@ -142,8 +150,12 @@ class Sql {
 public:
     /// The empty text.
     constexpr Sql() noexcept = default;
-    /// From a text in quotes. A local array of characters does not compile.
-    template <std::size_t N> consteval Sql(const char (&text)[N]) noexcept : parts_{std::string_view{text, N - 1}}, count_(1) {}
+    /// From a text in quotes. An array of characters that the program can change does not compile.
+    template <std::size_t N> consteval Sql(const char (&text)[N]) : parts_{std::string_view{text, N - 1}}, count_(1) {
+        // Each character is read here, while the file compiles. So an array that the program can still change is refused.
+        for (std::size_t at = 0; at < N; ++at)
+            if ((text[at] == '\0') != (at == N - 1)) detail::sql_text_is_written_in_quotes();
+    }
     // Not offered: text that was made while the program runs.
     template <class T>
         requires(!std::is_array_v<T>)
@@ -261,7 +273,8 @@ inline constexpr bool sql_is_scalar = std::same_as<T, bool> || sql_is_number<T> 
                                       is_sys_time<T>::value || std::same_as<T, std::vector<std::byte>> || std::same_as<T, SqlValue>;
 template <class T> inline constexpr bool sql_can_be_read = sql_is_scalar<T>;
 template <class T> inline constexpr bool sql_can_be_read<std::optional<T>> = sql_is_scalar<T>;
-template <class T> inline constexpr bool sql_is_text = !sql_is_scalar<T> && std::is_convertible_v<const T&, std::string_view>;
+template <class T>
+inline constexpr bool sql_is_text = !sql_is_scalar<T> && !std::same_as<T, std::nullptr_t> && std::is_convertible_v<const T&, std::string_view>;
 template <class T> inline constexpr bool sql_can_be_sent = sql_is_scalar<T> || sql_is_text<T>;
 template <class T> inline constexpr bool sql_can_be_sent<std::optional<T>> = (sql_is_scalar<T> || sql_is_text<T>) && !std::same_as<T, SqlValue>;
 template <class T> inline constexpr bool sql_is_list_of_values = false;
@@ -292,7 +305,11 @@ template <class T> SqlValue sql_of(const T& value) {
     else if constexpr (is_optional<T>::value) {
         if (value) made = sql_of(*value);
         else made.kind = sql_kind<typename T::value_type>(), made.null = true;
-    } else made.kind = SqlValue::Kind::text, made.text = std::string{std::string_view{value}};
+    } else {
+        made.kind = SqlValue::Kind::text;
+        if constexpr (std::is_pointer_v<std::decay_t<T>> && !std::is_array_v<T>) made.null = value == nullptr; // A null `const char*` is a null.
+        if (!made.null) made.text = std::string{std::string_view{value}};
+    }
     return made;
 }
 
@@ -372,7 +389,7 @@ template <class F> using sql_row_of = std::remove_cvref_t<std::invoke_result_t<F
 
 // The sentences that the calls below share.
 template <class T> constexpr bool sql_value_checked() {
-    constexpr bool typed = !std::same_as<T, std::nullopt_t>;
+    constexpr bool typed = !std::same_as<T, std::nullopt_t> && !std::same_as<T, std::nullptr_t>;
     constexpr bool fits = sql_can_be_sent<T> || sql_is_list_of_values<T>;
     static_assert(typed, "jumper: a null needs a type, because the database asks what it would have been. Give the std::optional that holds the value, "
                          "or an empty one: std::optional<long long>{}");
@@ -380,6 +397,12 @@ template <class T> constexpr bool sql_value_checked() {
                         "std::vector<std::byte>, a std::optional of those, or a std::vector of those for `in (:name)`. Write an enum as its word, and "
                         "give the fields of a struct with .param_source(object)");
     return fits;
+}
+template <class S> constexpr bool sql_source_checked() {
+    constexpr bool has_list = described<S>;
+    static_assert(has_list, "jumper: param_source takes a struct with a field list. The struct needs constexpr auto describe(jumper::type<T>) in its own "
+                            "namespace, in a header that this file includes. One value is .param(\"name\", value)");
+    return has_list;
 }
 template <class T> constexpr bool sql_row_checked() {
     constexpr bool fits = (described<T> && std::is_default_constructible_v<T>) || sql_can_be_read<T>;
@@ -389,11 +412,19 @@ template <class T> constexpr bool sql_row_checked() {
                         "read by a function: .query([](const jumper::SqlRow& row) { return Owner{row.get<long long>(\"id\")}; })");
     return fits;
 }
+template <class F, class = void> inline constexpr bool sql_makes_a_value = false;
+template <class F>
+inline constexpr bool sql_makes_a_value<F, std::void_t<std::invoke_result_t<F&, const SqlRow&>>> =
+    std::is_object_v<sql_row_of<F>> && !std::is_base_of_v<task_mark, sql_row_of<F>>;
 template <class F> constexpr bool sql_function_checked() {
     constexpr bool fits = std::is_invocable_v<F&, const SqlRow&> && std::copy_constructible<F>;
+    constexpr bool gives = sql_makes_a_value<F>;
     static_assert(fits, "jumper: query(function) takes a function that makes one value from one row: [](const jumper::SqlRow& row) { return "
                         "Owner{row.get<long long>(\"id\")}; }. For a struct with a field list, write query<Owner>()");
-    return fits;
+    static_assert(!fits || gives, "jumper: the function of query(function) is a plain function that returns one value for each row, and .list() gives "
+                                  "the values. It returns nothing, a reference to nothing of its own, or a task. It does not wait: await what it needs "
+                                  "before the statement, or after it");
+    return fits && gives;
 }
 
 // What Spring's JdbcTemplate has, and a guess at a transaction. Each call fails with a sentence that says what to write.
@@ -423,7 +454,8 @@ public:
 class SqlRow {
 public:
     /// The value of the column with this name, in small or capital letters. T is a bool, a whole number, a double, a
-    /// std::string, a std::chrono::system_clock::time_point, a std::vector<std::byte>, or a std::optional of those.
+    /// std::string, a std::chrono::system_clock::time_point, a std::vector<std::byte>, or a std::optional of those. For
+    /// a column whose kind is not known before, T is jumper::SqlValue.
     /// What fits is at the top of this file. It throws jumper::Error with JUMPER-SQL-0002 for a column that is not
     /// there, that two columns share, that is of another kind, or that is null for a T that is no std::optional.
     ///
@@ -436,7 +468,15 @@ public:
         else return detail::never_returns<T>();
     }
 
+    // Not offered: a column by its number.
+    template <class T> T get(std::nullptr_t) const {
+        static_assert(detail::never<T>, "jumper: a column is read by its name: row.get<long long>(\"id\")");
+        return detail::never_returns<T>();
+    }
+
     SqlRow(const detail::sql_result& result, std::size_t row) noexcept : result_(&result), row_(row) {} // For the library.
+    SqlRow(const SqlRow&) = delete; // A row does not outlive the call that got it.
+    SqlRow& operator=(const SqlRow&) = delete;
 
 private:
     const detail::sql_result* result_;
@@ -466,12 +506,22 @@ private:
 class [[nodiscard("jumper: sql(...) runs nothing yet. End it with .update(), or with .query<T>() and .list(), .single() or .optional()")]] SqlStatement {
 public:
     /// The value for `:name` in the text. The kinds of value are at the top of this file. It is copied now.
-    template <class V> SqlStatement& param(std::string_view name, const V& value) {
+    /// In a chain, as above, each of these calls hands the statement on. On a statement that has a name, it changes
+    /// that statement: `statement.param("id", id);`.
+    template <class V> SqlStatement& param(std::string_view name, const V& value) & {
         if constexpr (detail::sql_value_checked<V>()) detail::sql_bind(call_, name, detail::sql_values(value), !detail::sql_can_be_sent<V>);
         return *this;
     }
-    // Not offered: a value without a name, for a `?` in the text.
+    template <class V> SqlStatement param(std::string_view name, const V& value) && {
+        if constexpr (detail::sql_value_checked<V>()) detail::sql_bind(call_, name, detail::sql_values(value), !detail::sql_can_be_sent<V>);
+        return std::move(*this);
+    }
+    // Not offered: a value without a name, for a `?` in the text, and a name that is no text.
     template <class V> SqlStatement& param(const V&) {
+        static_assert(detail::never<V>, "jumper: a value has a name. Write :id in the text, and .param(\"id\", id)");
+        return *this;
+    }
+    template <class V> SqlStatement& param(std::nullptr_t, const V&) {
         static_assert(detail::never<V>, "jumper: a value has a name. Write :id in the text, and .param(\"id\", id)");
         return *this;
     }
@@ -480,20 +530,27 @@ public:
         return *this;
     }
     /// A value for each field of a struct with a field list, under the name of the field as SQL spells it: `:last_name`.
-    /// The fields are copied now. A field that is a list or another struct throws jumper::Error with JUMPER-SQL-0001
-    /// when the text holds its name, and is left alone otherwise.
-    template <class S> SqlStatement& param_source(const S& object, detail::list_mark mark = detail::mark_of<S>()) {
-        constexpr bool has_list = detail::described<S>;
-        static_assert(has_list, "jumper: param_source takes a struct with a field list. The struct needs constexpr auto describe(jumper::type<T>) in its own "
-                                "namespace, in a header that this file includes. One value is .param(\"name\", value)");
-        if constexpr (has_list) detail::sql_bind_fields(call_, detail::shape_of<S>(), mark, detail::type_name<S>(), &object);
+    /// The fields are copied now. A field that is a duration, a list or another struct throws jumper::Error with
+    /// JUMPER-SQL-0001 when the text holds its name, and is left alone otherwise.
+    template <class S> SqlStatement& param_source(const S& object, detail::list_mark mark = detail::mark_of<S>()) & {
+        if constexpr (detail::sql_source_checked<S>()) detail::sql_bind_fields(call_, detail::shape_of<S>(), mark, detail::type_name<S>(), &object);
         return *this;
     }
-    /// A time limit for this statement, on the clock of the application: see the top of this file. A limit that is
-    /// not above zero throws jumper::Error with JUMPER-SQL-0001.
-    SqlStatement& timeout(std::chrono::nanoseconds limit) {
+    template <class S> SqlStatement param_source(const S& object, detail::list_mark mark = detail::mark_of<S>()) && {
+        if constexpr (detail::sql_source_checked<S>()) detail::sql_bind_fields(call_, detail::shape_of<S>(), mark, detail::type_name<S>(), &object);
+        return std::move(*this);
+    }
+    /// A time limit for this statement, on the clock of the application. It counts from the call that runs the
+    /// statement, so the wait for a connection is inside it: see the top of this file. A limit that is not above zero
+    /// throws jumper::Error with JUMPER-SQL-0001. `jumper::with_timeout` around an awaited statement works too: it
+    /// throws jumper::DeadlineExceeded, without the code of the database.
+    SqlStatement& timeout(std::chrono::nanoseconds limit) & {
         detail::sql_limit(call_, limit);
         return *this;
+    }
+    SqlStatement timeout(std::chrono::nanoseconds limit) && {
+        detail::sql_limit(call_, limit);
+        return std::move(*this);
     }
 
     /// The rows as T: a struct with a field list, read by the names of its fields, or one value from a result of one
@@ -532,13 +589,19 @@ private:
 /// before anybody else gets the connection: so a function that ends early, with an exception or without, commits
 /// nothing. While it is kept, the connection counts as in use.
 /// It is for one thread at a time, and one statement at a time: a second statement while the first has not ended
-/// throws jumper::Error with JUMPER-SQL-0004. So does a statement after the connection was given back.
+/// throws jumper::Error with JUMPER-SQL-0004. So does a statement that is kept longer than its connection.
 /// This is no transaction handle. Nothing checks that `commit` was reached, and a statement that goes through the
 /// client meanwhile runs on another connection, outside the transaction. The handle comes with jumper-tx (D-71).
 class [[nodiscard("jumper: a connection that is not kept goes back at once. Write jumper::SqlConnection one = db.connection();")]] SqlConnection final {
 public:
     /// A statement that runs on this connection.
-    SqlStatement sql(Sql text) const { return SqlStatement{detail::sql_call{nullptr, held_, text, {}}}; }
+    SqlStatement sql(Sql text) const& { return SqlStatement{detail::sql_call{nullptr, held_, text, {}}}; }
+    // Not offered: a statement on a connection that nobody keeps.
+    template <class T = void> SqlStatement sql(Sql text) && {
+        static_assert(detail::never<T>, "jumper: this connection goes back before its statement runs. Keep it first: auto one = db.connection(); "
+                                        "one.sql(\"...\")");
+        return SqlStatement{detail::sql_call{nullptr, held_, text, {}}};
+    }
 
     explicit SqlConnection(std::shared_ptr<detail::sql_held> held) noexcept : held_(std::move(held)) {} // For the library.
     SqlConnection(SqlConnection&& other) noexcept : held_(std::move(other.held_)) {}
@@ -602,11 +665,19 @@ private:
 class [[nodiscard("jumper: sql(...) runs nothing yet. End it with co_await and .update(), or with .query<T>() and .list(), .single() or .optional()")]]
 AwaitingSqlStatement {
 public:
-    template <class V> AwaitingSqlStatement& param(std::string_view name, const V& value) {
+    template <class V> AwaitingSqlStatement& param(std::string_view name, const V& value) & {
         if constexpr (detail::sql_value_checked<V>()) detail::sql_bind(call_, name, detail::sql_values(value), !detail::sql_can_be_sent<V>);
         return *this;
     }
+    template <class V> AwaitingSqlStatement param(std::string_view name, const V& value) && {
+        if constexpr (detail::sql_value_checked<V>()) detail::sql_bind(call_, name, detail::sql_values(value), !detail::sql_can_be_sent<V>);
+        return std::move(*this);
+    }
     template <class V> AwaitingSqlStatement& param(const V&) {
+        static_assert(detail::never<V>, "jumper: a value has a name. Write :id in the text, and .param(\"id\", id)");
+        return *this;
+    }
+    template <class V> AwaitingSqlStatement& param(std::nullptr_t, const V&) {
         static_assert(detail::never<V>, "jumper: a value has a name. Write :id in the text, and .param(\"id\", id)");
         return *this;
     }
@@ -614,16 +685,21 @@ public:
         static_assert(detail::never<A...>, "jumper: give each value with .param(\"name\", value), or the fields of a struct with .param_source(object)");
         return *this;
     }
-    template <class S> AwaitingSqlStatement& param_source(const S& object, detail::list_mark mark = detail::mark_of<S>()) {
-        constexpr bool has_list = detail::described<S>;
-        static_assert(has_list, "jumper: param_source takes a struct with a field list. The struct needs constexpr auto describe(jumper::type<T>) in its own "
-                                "namespace, in a header that this file includes. One value is .param(\"name\", value)");
-        if constexpr (has_list) detail::sql_bind_fields(call_, detail::shape_of<S>(), mark, detail::type_name<S>(), &object);
+    template <class S> AwaitingSqlStatement& param_source(const S& object, detail::list_mark mark = detail::mark_of<S>()) & {
+        if constexpr (detail::sql_source_checked<S>()) detail::sql_bind_fields(call_, detail::shape_of<S>(), mark, detail::type_name<S>(), &object);
         return *this;
     }
-    AwaitingSqlStatement& timeout(std::chrono::nanoseconds limit) {
+    template <class S> AwaitingSqlStatement param_source(const S& object, detail::list_mark mark = detail::mark_of<S>()) && {
+        if constexpr (detail::sql_source_checked<S>()) detail::sql_bind_fields(call_, detail::shape_of<S>(), mark, detail::type_name<S>(), &object);
+        return std::move(*this);
+    }
+    AwaitingSqlStatement& timeout(std::chrono::nanoseconds limit) & {
         detail::sql_limit(call_, limit);
         return *this;
+    }
+    AwaitingSqlStatement timeout(std::chrono::nanoseconds limit) && {
+        detail::sql_limit(call_, limit);
+        return std::move(*this);
     }
 
     template <class T> AwaitingSqlQuery<T> query(detail::list_mark mark = detail::mark_of<T>()) const {
@@ -633,9 +709,6 @@ public:
     template <class F> auto query(F function) const {
         if constexpr (detail::sql_function_checked<F>()) {
             using T = detail::sql_row_of<F>;
-            constexpr bool is_plain = !std::is_base_of_v<detail::task_mark, T>;
-            static_assert(is_plain, "jumper: the function of query(function) is a plain function that makes one value from one row. It does not wait: "
-                                    "await what it needs before the statement, or after it");
             return AwaitingSqlQuery<T>{call_, [function](const detail::sql_result& result, std::size_t row) mutable { return function(SqlRow{result, row}); }};
         }
     }
@@ -653,7 +726,13 @@ private:
 class [[nodiscard("jumper: a connection that is not kept goes back at once. Write jumper::AwaitingSqlConnection one = co_await db.connection();")]]
 AwaitingSqlConnection final {
 public:
-    AwaitingSqlStatement sql(Sql text) const { return AwaitingSqlStatement{detail::sql_call{nullptr, held_, text, {}}}; }
+    AwaitingSqlStatement sql(Sql text) const& { return AwaitingSqlStatement{detail::sql_call{nullptr, held_, text, {}}}; }
+    // Not offered: a statement on a connection that nobody keeps.
+    template <class T = void> AwaitingSqlStatement sql(Sql text) && {
+        static_assert(detail::never<T>, "jumper: this connection goes back before its statement runs. Keep it first: auto one = db.connection(); "
+                                        "one.sql(\"...\")");
+        return AwaitingSqlStatement{detail::sql_call{nullptr, held_, text, {}}};
+    }
 
     explicit AwaitingSqlConnection(std::shared_ptr<detail::sql_held> held) noexcept : held_(std::move(held)) {} // For the library.
     AwaitingSqlConnection(AwaitingSqlConnection&& other) noexcept : held_(std::move(other.held_)) {}
@@ -678,7 +757,7 @@ private:
 class AwaitingSqlClient final : public detail::sql_not_offered {
 public:
     AwaitingSqlStatement sql(Sql text) const { return AwaitingSqlStatement{detail::sql_call{state_, nullptr, text, {}}}; }
-    Task<AwaitingSqlConnection> connection();
+    Task<AwaitingSqlConnection> connection() const;
 
     explicit AwaitingSqlClient(detail::sql_pool& state) noexcept : state_(&state) {} // For the library.
     AwaitingSqlClient(const AwaitingSqlClient&) = delete;
@@ -703,7 +782,8 @@ namespace codes {
 inline constexpr Code statement_cannot_be_sent{"JUMPER-SQL-0001"};
 /// A row does not fit what reads it (DATA-02). Details: `column`, `field` and `type` (the struct) when a field list
 /// reads it, `column_type` (as the database names it), and `why`: `missing`, `kind`, `null`, `range`, `twice`,
-/// `columns` (one value was asked from a result of several columns) or `field` (the field is a list or a struct).
+/// `columns` (one value was asked from a result of several columns) or `field` (the field is a duration, a list or a
+/// struct).
 inline constexpr Code row_does_not_fit{"JUMPER-SQL-0002"};
 /// `single()` found no row or several, or `optional()` found several. Details: `found` (`0` or `several`).
 inline constexpr Code wrong_number_of_rows{"JUMPER-SQL-0003"};
@@ -721,14 +801,15 @@ inline constexpr Code connection_misused{"JUMPER-SQL-0004"};
 inline constexpr Code duplicate_key{"JUMPER-SQL-0005"};
 /// A row points to a row that is not there, or a row is removed that others point to.
 inline constexpr Code broken_reference{"JUMPER-SQL-0006"};
-/// Another rule of the table is broken: a null where none may be, a check, a value that is too long.
+/// Another rule of the table is broken: a null where none may be, or a check.
 inline constexpr Code broken_constraint{"JUMPER-SQL-0007"};
 /// Two pieces of work waited for each other, and the database ended this one.
 inline constexpr Code deadlock{"JUMPER-SQL-0008"};
 /// The database could not run this work as if it ran alone, and ended it. The work can be tried again from its start.
 inline constexpr Code serialization_failure{"JUMPER-SQL-0009"};
 /// The statement was given up because a time limit ended: its own, from `timeout(...)`, or one that the database
-/// keeps. Details: also `limit`, for its own.
+/// keeps. The database reports a statement that somebody cancelled there in the same way. Details: also `limit`, for
+/// its own.
 inline constexpr Code statement_timeout{"JUMPER-SQL-0010"};
 /// The connection broke before the answer was there. The pool drops that connection.
 inline constexpr Code lost_connection{"JUMPER-SQL-0011"};
@@ -745,7 +826,9 @@ inline constexpr Code database_failed{"JUMPER-SQL-0014"};
 /// and those of a failure of the database when it answered. Never the password.
 inline constexpr Code cannot_connect{"JUMPER-SQL-0015"};
 /// A setting under `jumper.datasource` that no connection can be made from: an address that the driver does not
-/// read, or a password inside the address. It is found without a connection. Details: `key`, `driver`, and `why`.
+/// read, or a password inside the address. It is found without a connection. Details: `key`, `driver`, and `why`:
+/// `form` (the driver does not read this kind of address), `part` (a part is missing), `password` (a user or a password
+/// stands inside the address) or `parameter` (one that the driver does not know).
 inline constexpr Code datasource_refused{"JUMPER-SQL-0016"};
 } // namespace codes
 

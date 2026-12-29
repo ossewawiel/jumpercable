@@ -6,13 +6,15 @@
 //     void mariadb_parts(jumper::StarterRegistry& starter) { starter.add_default<jumper::SqlDriver, MariaDriver>(); }
 //     inline constexpr jumper::Starter mariadb{"mariadb", mariadb_parts};      // the application lists it beside jumper::starters::sql
 //
-// In this file, in this order: `SqlAddress`, `SqlDialect`, `SqlFailure`, `SqlAnswer`, `SqlSession`, `SqlOpened`, `SqlDriver`.
+// In this file, in this order: `SqlAddress`, `SqlDialect`, `SqlFailure`, `SqlColumn`, `SqlAnswer`, `SqlSession`, `SqlOpened`,
+// `SqlDriver`.
 // `jumper::SqlValue`, one value, is in <jumper/sql/sql.hpp>.
 //
 // What the pool does, and what it leaves to the driver:
 //   - The pool owns every session. It opens one with `SqlDriver::open`, and destroys it to close it. It calls the
 //     functions of one session one at a time and awaits each to its end, with one exception: `give_up`, which it calls
-//     while a `run` is in flight. It calls them on its event loops.
+//     while a `run` is in flight. It calls every function of one session on one event loop, also `give_up`: two of
+//     them never run at the same moment, and they take turns only where one of them waits.
 //   - The pool finds the names in the text of a statement, and gives the driver the text with the driver's own
 //     markers and the values in their order. `SqlDialect` tells it how the database writes a marker, a quoted text and
 //     a comment.
@@ -23,7 +25,10 @@
 //   - A driver reports a failure as a value, in `SqlAnswer::failure`, and says which kind it is: only the driver knows
 //     the codes of its database. It throws nothing for what a database or a network does.
 //   - A driver that uses a library with callbacks or threads of its own ends each wait with a `jumper::Completion`
-//     (<jumper/async/async.hpp>). `complete` is safe from any thread.
+//     (<jumper/async/async.hpp>). `complete` is safe from any thread. A completion copies its value: complete it with
+//     what the callback gave, and build a `SqlOpened`, which cannot be copied, in the task. A library that keeps a
+//     pointer to the text gets a copy that lives as long as the session: after jumper::Cancelled the task is gone,
+//     and its parameters with it.
 //   - A driver never logs a value of a statement, and never the password.
 #pragma once
 
@@ -65,6 +70,7 @@ struct SqlDialect {
     Marker marker = Marker::question_mark;
     bool backslash_escapes = false; ///< `'it\'s'` is one text.
     bool dollar_quotes = false;     ///< `$body$ ... $body$` is one text.
+    bool escape_strings = false;    ///< `E'it\'s'` is one text, where `'...'` alone has no such escape.
     bool backtick_names = false;    ///< `` `order` `` is a name in quotes.
     bool hash_comments = false;     ///< `# ...` is a comment to the end of the line.
 };
@@ -133,19 +139,21 @@ public:
     /// in flight it does nothing.
     virtual Task<> give_up() = 0;
     /// Takes a lock with this name for this session, and waits while another session holds it. The lock holds for
-    /// every program that uses the same database server, until `unlock`, or until this session ends (DATA-06).
+    /// every program that uses the same database server, until `unlock`, or until this session ends (DATA-06). An
+    /// answer without a failure says that the lock is held. The wait has no limit of its own: the pool cancels it.
     virtual Task<SqlAnswer> lock(std::string name) = 0;
     virtual Task<SqlAnswer> unlock(std::string name) = 0;
 };
 
-/// What `SqlDriver::open` gives: a session, or the failure.
+/// What `SqlDriver::open` gives: a session, or the failure. Exactly one of the two is set.
 struct SqlOpened {
     std::unique_ptr<SqlSession> session;
     std::optional<SqlFailure> failure;
 };
 
 /// A driver: a component that the starter of a database gives as `jumper::SqlDriver`. One application has one.
-/// Its functions are called from several threads at the same time.
+/// Its functions are called from several threads at the same time. A test may put a driver of its own in its place,
+/// to answer what the test wants: `app.replace<jumper::SqlDriver>(fake)`.
 class SqlDriver {
 public:
     virtual ~SqlDriver() = default;

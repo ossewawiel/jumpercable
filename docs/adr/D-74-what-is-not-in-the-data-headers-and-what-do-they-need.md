@@ -1,6 +1,7 @@
 # D-74. What is not in the data headers, and what do they need?
 
-Proposed 2026-12-29 by the designer of issue #1, stage 1. Not closed: only the owner closes a decision.
+Proposed 2026-12-29 by the designer of issue #1, stage 1. Changed the same day, after a newcomer wrote a program from the headers alone.
+Not closed: only the owner closes a decision.
 
 Stage 1 gives four headers: `<jumper/sql/sql.hpp>`, `<jumper/sql/driver.hpp>`, `<jumper/postgres/postgres.hpp>` and `<jumper/migrate/migrate.hpp>`. Each name
 in them has an example, a sketch or a contract behind it. What follows is left out on purpose. Each row says what a user does today and
@@ -27,6 +28,9 @@ what it costs to add the thing later. Every row is an addition, unless the row s
 | A statement that is prepared once and kept | Each statement is sent with its values, and the database plans it each time | Inside a driver. No header changes |
 | What the pool is doing, as numbers | The fault of an exhausted pool has them | Need S1 below |
 | For migrations: repeatable and undo files, callbacks, a baseline, several schemas, a report without a change, files inside the program | Versioned files in a folder (D-73) | A key or a kind of file each |
+| A marker other than `$1` and `?`, for a third database | Its driver cannot be written | One more value of `SqlDialect::Marker` |
+| A helper that escapes `%` and `_` in a value for `like` | The caller escapes them. The header says that the library does not | One free function |
+| A sentence of our own for a query that is awaited without `.list()`, and for a connection that is used without `co_await` | The compiler's own words, which name the class | Two overloads that exist only to say what to write |
 | A fake database for a test | A test database with the real migrations, and work that is undone: `examples/test-against-a-database.cpp`. Or a driver of the test's own: sketch 12 | jumper-test, in stage 2 |
 
 ## 2. What the headers need from a signed header

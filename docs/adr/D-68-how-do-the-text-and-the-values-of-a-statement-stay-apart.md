@@ -1,6 +1,7 @@
 # D-68. How do the text and the values of a statement stay apart?
 
-Proposed 2026-12-29 by the designer of issue #1, stage 1. Not closed: only the owner closes a decision.
+Proposed 2026-12-29 by the designer of issue #1, stage 1. Changed the same day, after a newcomer wrote a program from the headers alone.
+Not closed: only the owner closes a decision.
 
 DATA-01 says: the SQL text and the values travel apart, and no call joins a value into SQL. D-08 adds a small safe helper for a filter that is
 not always there.
@@ -8,6 +9,9 @@ not always there.
 - **The proposal.** `jumper::Sql` is the text of a statement, and it is made from text in quotes only. Its constructor runs while the file
   compiles, so it takes a string literal and nothing that exists only when the program runs. `sql(...)` takes a `jumper::Sql`. A
   `std::string`, a `const char*` and a `std::string_view` do not compile, and the sentence says to write `:name` and `param`.
+  The constructor reads every character of its text. So an array that the program can still change is refused too: the newcomer got a
+  `static char made[128]` through the first version, which only took the address.
+  *What it does not stop:* a text that a build step writes into a header before the compiler runs. That is code, like every other line.
 - **Why the compiler, and not a rule in a document.** DATA-01 is judged by reading. A rule that a reader must check in every call is
   broken once. With this type, every statement of a program is a literal in its source: a reader, and the check of D-08 in 0.2, find them
   all with a search for `sql(` and `jumper::Sql`.

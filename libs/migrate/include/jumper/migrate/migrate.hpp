@@ -10,7 +10,7 @@
 //         return jumper::run(argc, argv, jumper::starters::async, jumper::starters::sql, jumper::starters::postgres, jumper::starters::migrate, orders);
 //     }
 //
-// The files are the versioned migrations of Flyway, and a folder that Flyway used works here unchanged:
+// The files are the versioned migrations of Flyway, and a folder of such files that Flyway used works here unchanged:
 //   - A file is `V<version>__<description>.sql`: a capital V, the version, two underscores, a description, `.sql`. The
 //     version is whole numbers with a `.` or a `_` between them. Versions are compared number by number, and a number
 //     that is not there counts as 0: `1_2` comes before `1_10`, `2` comes before `10`, and `1` and `1_0` are one version.
@@ -18,8 +18,8 @@
 //   - Every other file in the folder that ends in `.sql` is a fault. A file with another ending is left alone.
 //
 // What the start does, in the phase `resources`, so before every start function of the application and before the
-// port opens:
-//   1. It reads every folder of `jumper.flyway.locations`.
+// port opens. A constructor runs earlier: read a table in a start function, and never in a constructor.
+//   1. It reads every folder of `jumper.flyway.locations`, with its subfolders.
 //   2. It takes a lock in the database, on one connection of the pool. A second program that starts on the same
 //      database waits there until the first has finished, and then finds the work done (DATA-06).
 //   3. It compares the files with the table `flyway_schema_history`, which has one row for each file that ran, with

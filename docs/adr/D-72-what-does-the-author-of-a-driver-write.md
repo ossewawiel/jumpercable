@@ -1,6 +1,7 @@
 # D-72. What does the author of a driver write?
 
-Proposed 2026-12-29 by the designer of issue #1, stage 1. Not closed: only the owner closes a decision.
+Proposed 2026-12-29 by the designer of issue #1, stage 1. Changed the same day, after a newcomer wrote a program from the headers alone.
+Not closed: only the owner closes a decision.
 
 D-32 wants PostgreSQL now and MariaDB next. D-55 says how something outside the library ends a wait: with a `jumper::Completion`.
 
@@ -15,11 +16,11 @@ D-32 wants PostgreSQL now and MariaDB next. D-55 says how something outside the 
 
 - **A driver is a component.** Its starter is one line: `starter.add_default<jumper::SqlDriver, MariaDriver>();`. The pool asks for a
   `jumper::SqlDriver`. So a driver from outside the project needs nothing that ours does not have (AG-08).
-- **The interface is five waits and three facts.** A driver opens a session. A session runs one statement, runs a script, asks the
+- **The interface is six waits and three facts.** A driver opens a session. A session runs one statement, runs a script, asks the
   database to give up, takes a named lock and gives it back. A driver tells its name, its dialect, and the faults of an address.
 - **The pool does what every database needs the same way.** It finds the names in the text, keeps the time limits, decides when to give
   up, cleans a connection, and turns a failure into a `jumper::Error`. *Why:* the scanner for names, quotes and comments is the part where a
-  mistake is an injection. It exists once, and `SqlDialect` tells it the four things in which PostgreSQL and MariaDB differ.
+  mistake is an injection. It exists once, and `SqlDialect` tells it the few things in which PostgreSQL and MariaDB differ.
 - **A driver never sees a cancelled wait that it must clean up after.** The pool awaits every `run` to its end. To end one early it calls
   `give_up` and goes on awaiting. Only when it gives the session up for lost does it cancel the `run`, and then it destroys the session.
   *Why:* after `jumper::Cancelled` no wait succeeds (D-50), so a driver could not read the answer to its own cancel request. This way it
@@ -32,7 +33,11 @@ D-32 wants PostgreSQL now and MariaDB next. D-55 says how something outside the 
   code reaches a database.
 - **The lock is a function of the session.** PostgreSQL has `pg_advisory_lock`, MariaDB has `GET_LOCK`. jumper-migrate needs one that holds
   across programs (DATA-06) and ends with its connection.
-- **A wait of a driver ends through `jumper::Completion`.** A client library with callbacks or threads of its own completes it from any
+- **One session, one event loop.** The pool calls every function of one session on one loop, also `give_up`. So a driver needs no lock
+  between `run` and `give_up`. The newcomer asked, and the first version said "its event loops".
+- **A wait of a driver ends through `jumper::Completion`.** A completion copies its value, and a `SqlOpened` holds a session that cannot
+  be copied. The header says to complete with what the callback gave, and to build the `SqlOpened` in the task: the newcomer's one
+  compile error was this. A client library with callbacks or threads of its own completes it from any
   thread: sketch 10 is such a driver, for MariaDB, in sixty lines. jumper-postgres uses the sockets of the library itself, which have no
   public header (D-65).
 - **No type of a database's own client library is in a header.** `<jumper/postgres/postgres.hpp>` holds a starter and a comment.

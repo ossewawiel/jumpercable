@@ -1,6 +1,6 @@
 // jumper-postgres: the driver for PostgreSQL. It gives `jumper::starters::sql` its `jumper::SqlDriver`, and it has no
 // call of its own: a program uses the database through <jumper/sql/sql.hpp>.
-// Contracts: DATA-03, DATA-05, D-32. Records: D-72.
+// Contracts: DATA-03, DATA-05. Records: D-32, D-72.
 //
 //     int main(int argc, char** argv) {
 //         return jumper::run(argc, argv, jumper::starters::async, jumper::starters::sql, jumper::starters::postgres, orders);
@@ -30,9 +30,11 @@
 //
 // Which failure is which kind:
 //   - `23505`: jumper::codes::duplicate_key. `23503`: broken_reference. Every other code that begins with `23`:
-//     broken_constraint. `40P01`: deadlock. `40001`: serialization_failure. `57014`, `55P03` and `25P03`: statement_timeout.
-//     Codes that begin with `08`, the codes `57P01`, `57P02` and `57P03`, and a connection that closes: lost_connection.
+//     broken_constraint. `40P01`: deadlock. `40001`: serialization_failure. `57014` and `55P03`: statement_timeout.
+//     Codes that begin with `08`, the codes `25P03`, `57P01`, `57P02` and `57P03`, and a connection that closes:
+//     lost_connection.
 //     Codes that begin with `22`, `26`, `28`, `42` or `0A`: statement_refused. Every other code: database_failed.
+//   - `sqlstate` is this code. PostgreSQL has no number of its own beside it, so a fault has no `vendor_code`.
 //   - `constraint` is the name that PostgreSQL gives for the broken rule. `said` is its message line. Its detail line,
 //     which repeats the values of the row, is dropped.
 //

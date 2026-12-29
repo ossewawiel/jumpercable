@@ -80,7 +80,7 @@ the two headers of jumper-sql (D-09). All eight are proposals:
 | [D-69](../adr/D-69-what-is-a-row-and-what-is-a-value.md) | What is a row, and what is a value? | A struct by the names of its fields, one value, or a row function. Nothing is converted. A field list needs a time |
 | [D-70](../adr/D-70-what-does-a-failure-of-the-database-look-like-and-what-is-the-pool.md) | What does a failure of the database look like, and what is the pool? | The kind is the code of the error. The keys of the pool keep the word `hikari` |
 | [D-71](../adr/D-71-what-of-a-transaction-is-in-jumper-sql-now.md) | What of a transaction is in jumper-sql now? | One kept connection, with `begin` and `commit` as statements. The handle waits for jumper-tx |
-| [D-72](../adr/D-72-what-does-the-author-of-a-driver-write.md) | What does the author of a driver write? | Five waits and three facts, in a header of its own. `sslmode=prefer` by default for PostgreSQL |
+| [D-72](../adr/D-72-what-does-the-author-of-a-driver-write.md) | What does the author of a driver write? | Six waits and three facts, in a header of its own. `sslmode=prefer` by default for PostgreSQL |
 | [D-73](../adr/D-73-how-do-migrations-run.md) | How do migrations run? | Flyway's files, Flyway's table and Flyway's checksum, under a lock, with everything checked before anything is applied |
 | [D-74](../adr/D-74-what-is-not-in-the-data-headers-and-what-do-they-need.md) | What is not in the data headers, and what do they need? | A time and bytes as kinds of field. Seven needs of stage 2 are named |
 
