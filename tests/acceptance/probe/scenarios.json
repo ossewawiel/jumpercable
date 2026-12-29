@@ -73,7 +73,7 @@
   "APP-07 one listener in place of another": "event-heard-by-every-listener",
   "APP-07 exit code": ["event-heard-by-every-listener", "event-listener-throws"],
   "APP-07 swallowed": "event-listener-throws", "APP-07 another exception": "event-listener-throws",
-  "APP-07 later listener runs": "event-listener-throws",
+  "APP-07 later listener runs": "event-listener-throws", "APP-07 later listener runs late": "event-listener-throws",
   "CTR-04": "cycle", "CTR-06": "stop-when-idle", "CTR-07 destruction": "constructor-throws", "CTR-07 exit code": "constructor-throws",
   "CTR-08": "component-replaces-default", "WEB-03": "most-specific-route", "WEB-04": "constraints"
  },

@@ -74,7 +74,8 @@ def event(program, scenario, options):
     """Publishes one event. The names and the order of the listeners do not count: no contract fixes the order."""
     program.ready()
     answer = list(program.ask("POST", scenario["publish"]))
-    program.ask_to_stop()  # Afterwards the journal is complete, also with the lines of a listener that ran too late.
+    time.sleep(0.5)  # A listener that wrongly runs later, on a thread that nobody waits for, needs time to write its line.
+    program.ask_to_stop()
     code = program.ended()
     lines = [line for line in program.journal() if line.startswith(("listener ", "publish "))]
     ends = [n for n, line in enumerate(lines) if line.startswith("publish ")]

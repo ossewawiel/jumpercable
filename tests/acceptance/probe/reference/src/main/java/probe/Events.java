@@ -107,6 +107,14 @@ class Events {
       if (Probe.planted("APP-07 later listener runs")) {
         delivery.setErrorHandler(failure -> kept.add((RuntimeException) failure));
       }
+      if (Probe.planted("APP-07 later listener runs late")) {
+        delivery.setErrorHandler(failure -> kept.add((RuntimeException) failure));
+        delivery.setTaskExecutor(
+            call -> {
+              if (kept.isEmpty()) call.run();
+              else afterAWhile(call);
+            });
+      }
       try {
         events.publishEvent(event);
       } catch (RuntimeException failure) {
@@ -117,6 +125,22 @@ class Events {
         delivery.setErrorHandler(null);
       }
       if (!kept.isEmpty()) throw kept.get(0);
+    }
+
+    /** Nobody waits for this thread, and it does not keep the program alive. */
+    private static void afterAWhile(Runnable call) {
+      Thread other =
+          new Thread(
+              () -> {
+                try {
+                  Thread.sleep(200);
+                } catch (InterruptedException e) {
+                  throw new IllegalStateException(e);
+                }
+                call.run();
+              });
+      other.setDaemon(true);
+      other.start();
     }
 
     private static void onAnotherThread(Runnable call) {
