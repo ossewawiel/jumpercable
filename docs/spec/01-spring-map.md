@@ -213,35 +213,51 @@ say so: `tests/acceptance/timewarp/answers/problem-details.json`.
 | A controller without the web starter on the class path: the program starts and serves nothing † | 3.7 | Change | Routes without `jumper::starters::web` stop the start with JUMPER-CTR-0001 | D-58 |
 
 Issue #1, stage 1, proposed these rows with the records D-67 to D-74, on 2026-12-29, with the headers of jumper-sql, jumper-postgres and
-jumper-migrate. Every row is a proposal. A row with † describes Spring, HikariCP or Flyway from the designer's memory of their documentation.
-Check such a row against the documentation before the owner closes it.
+jumper-migrate. Every row is a proposal. The same day a fact checker read the code of Spring, HikariCP, Flyway and PostgreSQL at their
+release tags: `docs/research/08-data-access-facts.md` has what was read, with its links. A row cites it as 08 with the number of a fact.
+A row with † is still from the designer's memory. Check such a row before the owner closes it.
 
 | Spring | Section | Verdict | Jumpercable | Record |
 |---|---|---|---|---|
-| `JdbcClient`: `sql`, `param`, `paramSource`, `query`, `list`, `single`, `optional`, `update` | 3.9 | Keep | The same calls, with the same meaning: `param_source` for `paramSource`. `jumper::SqlClient` in plain code, `jumper::AwaitingSqlClient` in awaiting code | D-67 |
+| `JdbcClient`: `sql`, `param`, `paramSource`, `query`, `list`, `single`, `optional`, `update` (08, S-1, S-2) | 3.9 | Keep | The same calls, with the same meaning: `param_source` for `paramSource`. `jumper::SqlClient` in plain code, `jumper::AwaitingSqlClient` in awaiting code | D-67 |
 | `JdbcTemplate`: `query`, `queryForObject`, `update`, `execute` | 3.9 | Drop | One client. Each of those calls does not compile, and the sentence gives the chain | D-67 |
 | `sql(String)`: the text may be built while the program runs | 3.9 | Change | `jumper::Sql` is made from text in quotes only. A `std::string` does not compile (DATA-01) | D-68 |
 | A value without a name, for `?` | 3.9 | Drop | Names only | D-68 |
 | A filter that is not always there is joined as a `String` | 3.9 | Change | `jumper::Sql::when(condition, " and city = :city")`, and the value is given in every case | D-68 |
-| A collection for `in (:ids)` becomes a list of markers | 3.9 | Keep | A `std::vector` does the same. An empty one is `JUMPER-SQL-0001`: Spring sends `in ()`, and the database refuses it † | D-68 |
-| `update()` for a statement that returns rows fails with PostgreSQL's driver † | 3.9 | Change | `update()` runs any statement and drops its rows | D-67 |
+| A value whose name the text does not hold is passed over (08, S-5) | 3.9 | Change | A `param` whose name stands in no part of the text, on or off, is `JUMPER-SQL-0001`: a filter that was forgotten is found. `param_source` passes a field over, as Spring does | D-68 |
+| A name without a value throws, unless no value at all was given: then the text goes to the database with its names (08, S-5) | 3.9 | Change | A name without a value is `JUMPER-SQL-0001` in every case, before anything is sent | D-68 |
+| A collection for `in (:ids)` becomes a list of markers | 3.9 | Keep | A `std::vector` does the same. An empty one is `JUMPER-SQL-0001`: Spring sends `in ()`, and the database refuses it (08, S-4) | D-68 |
+| `update()` for a statement that returns rows fails with PostgreSQL's driver † | 3.9 | Change | `update()` runs any statement and drops its rows. Its number is the rows that an `insert`, an `update` or a `delete` added, matched or removed | D-67 |
 | `KeyHolder` for the id that the database made | 3.9 | Drop | `insert ... returning id`, and `.query<long long>().single()` | D-67 |
-| A row becomes a record or a class by the names of its columns, and a property without a column is left alone in a class with setters † | 3.9 | Change | Every field needs its column. A fault names the column, the field and the struct (DATA-02) | D-69 |
+| A row becomes a class by the names of its columns. A property with setters and no column keeps its default, and a parameter of a constructor with no column throws (08, S-3) | 3.9 | Change | Every field needs its column. A fault names the column, the field and the struct (DATA-02), and is found once for a result, also with no row | D-69 |
 | A column is converted to the type of the property where a conversion exists † | 3.9 | Change | Nothing is converted. A column of another kind is a fault, and the statement casts | D-69 |
 | `LocalDate`, `LocalDateTime`, `UUID`, arrays and JSON as values | 3.9 | Change | Text in 0.1, with a cast in the statement. A moment in time is `std::chrono::system_clock::time_point` and `timestamptz` | D-69 |
-| A failure is caught by its class: `DuplicateKeyException` | 3.9 | Change | By its code: `error.code() == jumper::codes::duplicate_key`. The database's code is the detail `sqlstate` | D-70 |
-| A broken reference is a `DataIntegrityViolationException`, like every other broken rule | 3.9 | Change | `broken_reference` is a kind of its own (DATA-03) | D-70 |
+| `setInt` sends `integer` and `setLong` sends `bigint`, with PostgreSQL's driver † | 3.9 | Keep | The C++ type decides: a whole number of at most 32 bits is `integer`, and a wider one is `bigint` | D-69 |
+| A session has the time zone of the JVM, with PostgreSQL's driver † | 3.9 | Change | Every session counts in UTC, so a moment becomes the same day on every machine | D-69 |
+| A failure is caught by its class: `DuplicateKeyException`. The class follows from the SQLSTATE (08, S-6) | 3.9 | Change | By its code: `error.code() == jumper::codes::duplicate_key`. The database's code is the detail `sqlstate` | D-70 |
+| A broken reference, `23503` or `23001`, is a `DataIntegrityViolationException`, like every other broken rule (08, S-6) | 3.9 | Change | `broken_reference` is a kind of its own, for both codes (DATA-03) | D-70 |
+| A value that the database cannot take, with a code that begins with `22`, is a `DataIntegrityViolationException` † | 3.9 | Change | `value_refused`, a code of its own, so a handler can answer 400 | D-70 |
+| `40001` is `CannotAcquireLockException`, `40P01` is `PessimisticLockingFailureException`, and `55P03` has no class of its own (08, S-6) | 3.9 | Change | `serialization_failure`, `deadlock` and `statement_timeout` | D-70 |
 | A statement of a request whose client went away runs to its end † | 3.9 | Change | The database is asked to give it up (DATA-05) | D-70 |
 | `JdbcTemplate.setQueryTimeout`, in seconds, and `spring.jdbc.template.query-timeout` | 3.9 | Change | `timeout(...)` on one statement. The limit of the request holds for every statement (CTX-05) | D-70 |
-| `spring.datasource.url`, `username`, `password` | 3.9 | Keep | `jumper.datasource.*`. The address is read with `jdbc:` before it and without | D-70 |
-| `spring.datasource.hikari.maximum-pool-size`, 10, and `connection-timeout`, 30s | 3.9 | Keep | `jumper.datasource.hikari.*`, with the same defaults. The word `hikari` is a question for the owner | D-70 |
-| HikariCP opens every connection of the pool at the start † | 3.9 | Change | One at the start, the others when they are needed. One that nobody used for 10 minutes is closed | D-70 |
+| `spring.datasource.url`, `username`, `password` (08, H-4) | 3.9 | Keep | `jumper.datasource.*`. The address is read with `jdbc:` before it and without. A user or a password inside the address is a fault | D-70 |
+| `spring.datasource.hikari.maximum-pool-size`, 10, and `connection-timeout`, 30s (08, H-1) | 3.9 | Keep | `jumper.datasource.hikari.*`, with the same defaults. `connection-timeout` is also the limit for opening one connection. The word `hikari` is a question for the owner | D-70 |
+| HikariCP opens one connection when the pool is made, and fills the pool in the background (08, H-2) | 3.9 | Change | One at the start, the others when they are needed. One that nobody used for 10 minutes is closed | D-70 |
+| The pool is made when the first connection is asked for, so a service that asks for none at its start starts without its database (08, H-2) | 3.9 | Change | Every start without a database fails, with `JUMPER-SQL-0015` | D-70 |
 | The other settings of HikariCP | 3.9 | Drop | Not in 0.1 | D-74 |
 | `TransactionTemplate` and `@Transactional`, in 0.1 | 3.8 | Change | Until jumper-tx: `db.connection()`, with `begin` and `commit` as statements. A connection that comes back with a transaction open is undone | D-71 |
-| `spring.flyway.locations`, `classpath:db/migration` | 3.9 | Change | `jumper.flyway.locations`, `db/migration`: a folder on the disk. `filesystem:` is read, `classpath:` is a fault | D-73 |
-| Flyway's table `flyway_schema_history` and its checksum | 3.9 | Keep | The same table and the same checksum, so a database of a Spring service goes on. A question for the owner | D-73 |
-| Flyway warns about a location that is not there † | 3.9 | Change | It stops the start | D-73 |
-| Flyway skips a file whose name does not fit † | 3.9 | Change | A `.sql` file in the folder that is no versioned migration stops the start | D-73 |
-| Flyway replaces `${name}` in a file † | 3.9 | Drop | The file goes to the database unchanged | D-73 |
-| Repeatable and undo migrations, callbacks, a baseline | 3.9 | Drop | Not in 0.1 | D-73 |
-| PostgreSQL's JDBC driver uses `sslmode=prefer` unless the address says otherwise † | 3.9 | Keep | The same default. A question for the owner | D-72 |
+| `commit()` of a transaction that failed returns normally with PostgreSQL's driver, and nothing is saved (08, P-10) | 3.8 | Change | On a kept connection whose transaction failed, every statement but `rollback` throws `JUMPER-SQL-0004`, and is not sent | D-71 |
+| `spring.flyway.enabled`, and `spring.flyway.locations` with `classpath:db/migration` (08, F-18) | 3.9 | Change | `jumper.flyway.enabled`, and `jumper.flyway.locations` with `db/migration`: a folder on the disk. `filesystem:` is read, `classpath:` is a fault | D-73 |
+| Flyway's table `flyway_schema_history`, its checksum and its lock (08, F-3, F-7, F-9) | 3.9 | Keep | The same table, the same checksum and the same lock. A database of a Spring service goes on, and a Flyway that runs at the same moment is kept out. A question for the owner | D-73 |
+| Flyway reads rows of the types `SCHEMA`, `BASELINE`, `DELETE`, `JDBC` and `SQL_BASELINE` (08, F-6) | 3.9 | Keep | Each is read as Flyway reads it, and no row is changed. The library writes rows of the type `SQL` only | D-73 |
+| A changed file, a file that is gone, a new file below the highest version, and a failed row each stop Flyway. A version above every file does not (08, F-16) | 3.9 | Keep | The same | D-73 |
+| Flyway tries for its lock once a second, 50 times (08, F-10) | 3.9 | Keep | The same. Then the start fails with `JUMPER-MIGRATE-0009` | D-73 |
+| Flyway goes on without a location that is not there (08, F-15) | 3.9 | Change | It stops the start, and the fault gives the whole path | D-73 |
+| Flyway passes over a file whose name does not fit (08, F-15) | 3.9 | Change | A `.sql` file in the folder that is no versioned migration stops the start | D-73 |
+| Flyway replaces `${name}` in a file (08, F-17) | 3.9 | Drop | No word is replaced. A file that holds `${` stops the start | D-73 |
+| Flyway saves a file and its row one after the other, on two connections, by default (08, F-12) | 3.9 | Change | One transaction on one connection: a file that fails leaves nothing, and no change is without its row | D-73 |
+| Flyway runs a file with `create index concurrently` outside a transaction (08, F-13) | 3.9 | Drop | Not in 0.1. The statement fails in the database, and the start stops | D-73 |
+| Repeatable and undo migrations, callbacks, a baseline, settings for one script | 3.9 | Drop | Not in 0.1. Such a file stops the start, and is never passed over | D-73 |
+| PostgreSQL's JDBC driver uses `sslmode=prefer` unless the address says otherwise (08, P-1) | 3.9 | Keep | The same default | D-72 |
+| The password goes as plain text when the server asks for it: PostgreSQL's client library does so (08, P-2), and its JDBC driver too † | 3.9 | Change | Only when `sslmode` is `require` or stronger, or to this computer. A question for the owner | D-72 |
+| The address, the user and the password of a connection come from the settings † | 3.9 | Keep | The same, and nothing beside them: no variable of the environment that PostgreSQL's client library reads decides a connection (08, P-3) | D-72 |

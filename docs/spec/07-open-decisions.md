@@ -71,18 +71,19 @@ on 2026-12-29. This one is still a proposal:
 | [D-65](../adr/D-65-does-jumper-net-have-a-public-header-in-0-1.md) | Does jumper-net have a public header in 0.1? | No. D-54 binds its builder |
 
 Stage 1 of issue #1 proposed D-67 to D-74 on 2026-12-29, with the headers of jumper-sql, jumper-postgres and jumper-migrate. The owner signs
-the two headers of jumper-sql (D-09). All eight are proposals:
+the two headers of jumper-sql (D-09). A critic, two newcomers and a fact checker tried the headers the same day, and each record says what
+changed after that, under the word *Review*. `docs/research/08-data-access-facts.md` has the facts. All eight are proposals:
 
 | ID | Question | Recommended |
 |---|---|---|
-| [D-67](../adr/D-67-how-does-a-user-run-sql.md) | How does a user run SQL? | The chain of Spring's `JdbcClient`, in a plain and an awaiting form over one pool |
-| [D-68](../adr/D-68-how-do-the-text-and-the-values-of-a-statement-stay-apart.md) | How do the text and the values of a statement stay apart? | `jumper::Sql` is made from text in quotes only. No way in for text that was made at run time |
-| [D-69](../adr/D-69-what-is-a-row-and-what-is-a-value.md) | What is a row, and what is a value? | A struct by the names of its fields, one value, or a row function. Nothing is converted. A field list needs a time |
-| [D-70](../adr/D-70-what-does-a-failure-of-the-database-look-like-and-what-is-the-pool.md) | What does a failure of the database look like, and what is the pool? | The kind is the code of the error. The keys of the pool keep the word `hikari` |
-| [D-71](../adr/D-71-what-of-a-transaction-is-in-jumper-sql-now.md) | What of a transaction is in jumper-sql now? | One kept connection, with `begin` and `commit` as statements. The handle waits for jumper-tx |
-| [D-72](../adr/D-72-what-does-the-author-of-a-driver-write.md) | What does the author of a driver write? | Six waits and three facts, in a header of its own. `sslmode=prefer` by default for PostgreSQL |
-| [D-73](../adr/D-73-how-do-migrations-run.md) | How do migrations run? | Flyway's files, Flyway's table and Flyway's checksum, under a lock, with everything checked before anything is applied |
-| [D-74](../adr/D-74-what-is-not-in-the-data-headers-and-what-do-they-need.md) | What is not in the data headers, and what do they need? | A time and bytes as kinds of field. Seven needs of stage 2 are named |
+| [D-67](../adr/D-67-how-does-a-user-run-sql.md) | How does a user run SQL? | The chain of Spring's `JdbcClient`, in a plain and an awaiting form over one pool. The number of `update()` has one meaning |
+| [D-68](../adr/D-68-how-do-the-text-and-the-values-of-a-statement-stay-apart.md) | How do the text and the values of a statement stay apart? | `jumper::Sql` is made from text in quotes only. No way in for text that was made at run time. A `param` that no part of the text names is a fault |
+| [D-69](../adr/D-69-what-is-a-row-and-what-is-a-value.md) | What is a row, and what is a value? | A struct by the names of its fields, one value, or a row function. Nothing is converted, and a result is checked once. The C++ type of a whole number decides its width. Every session counts in UTC. A field list needs a time |
+| [D-70](../adr/D-70-what-does-a-failure-of-the-database-look-like-and-what-is-the-pool.md) | What does a failure of the database look like, and what is the pool? | The kind is the code of the error, with one for a value that the database cannot take. The keys of the pool keep the word `hikari`. Each time of the pool names its clock |
+| [D-71](../adr/D-71-what-of-a-transaction-is-in-jumper-sql-now.md) | What of a transaction is in jumper-sql now? | One kept connection, with `begin` and `commit` as statements. A transaction that failed takes only `rollback`. The handle waits for jumper-tx |
+| [D-72](../adr/D-72-what-does-the-author-of-a-driver-write.md) | What does the author of a driver write? | One function that must be written and six with a default body, in a header of its own. For PostgreSQL: `sslmode=prefer` by default, no plain password without TLS, and no variable of the environment decides a connection |
+| [D-73](../adr/D-73-how-do-migrations-run.md) | How do migrations run? | Flyway's versioned files, table, checksum and lock, with everything checked before anything is applied. Where the library differs from Flyway, it stops the start and says so |
+| [D-74](../adr/D-74-what-is-not-in-the-data-headers-and-what-do-they-need.md) | What is not in the data headers, and what do they need? | A time and bytes as kinds of field. A wait for a socket and a start that can see a stop are needs of signed headers. Eight needs of stage 2 are named |
 
 These records are closed in part. The owner decided these points on 2026-12-28, and those of D-58 to D-66 on
 2026-12-29. The record says what is still a proposal:
