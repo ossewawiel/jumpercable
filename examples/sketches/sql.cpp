@@ -126,8 +126,8 @@ private:
 } // namespace sketch3
 
 // 4. SummaryEventRepository: a filter that is not always there, at the end of one statement and in the middle of
-// another. The statement is a named constant, built from parts in quotes. The value is always given: where the text
-// has no `:employee_id`, it is not sent.
+// another. The statement is built from parts in quotes. The value is always given: where the part with `:employee_id` is
+// off, it is not sent.
 namespace sketch4 {
 struct Earliest {
     std::string employee_id, event_id;
@@ -344,7 +344,9 @@ private:
 };
 } // namespace sketch8
 
-// 9. A startup task reads a table. The migrations ran in the phase `resources`, so the table is there.
+// 9. A startup task reads a table. The migrations ran in the phase `resources`, and a start function without a phase
+// runs in `application`, so the table is there. A component that reads a table in the phase `resources` itself names
+// `jumper::Migrations`: the need alone puts it after them.
 namespace sketch9 {
 class Sites {
 public:
@@ -355,34 +357,57 @@ private:
     jumper::SqlClient& db_;
     std::vector<std::string> names_;
 };
-void parts(jumper::Registry& app) { app.add<Sites>(jumper::deps<jumper::SqlClient>{}).on_start(&Sites::load); }
+class Rates {
+public:
+    Rates(jumper::SqlClient& db, jumper::Migrations&) : db_(db) {}
+    void load() { rates_ = db_.sql("select rate from rate order by id").query<double>().list(); }
+
+private:
+    jumper::SqlClient& db_;
+    std::vector<double> rates_;
+};
+void parts(jumper::Registry& app) {
+    app.add<Sites>(jumper::deps<jumper::SqlClient>{}).on_start(&Sites::load);
+    app.add<Rates>(jumper::deps<jumper::SqlClient, jumper::Migrations>{}).phase(jumper::Phase::resources).on_start(&Rates::load);
+}
 } // namespace sketch9
 
 // 10. A driver, as its author writes it: for MariaDB, on a client library that calls back from a thread of its own.
-// A jumper::Completion ends each wait (D-55). The driver reports a failure as a value, and says which kind it is.
+// A jumper::Completion ends each wait (D-55). The driver reports a failure as a value, and says which kind it is. Only
+// `run` must be written. This driver also gives a statement up and takes a lock. It leaves `reset` and `usable` as
+// they are, so the pool closes a connection that somebody kept.
 namespace sketch10 {
 namespace vendor { // What such a library offers.
 struct Connection;
 struct Result {
-    int error = 0; // 1062: a duplicate entry
+    bool arrived = true; // false: the connection broke, and no answer came
+    int error = 0;       // 1062: a duplicate entry
     std::string sqlstate, message;
     long long affected = 0;
     bool in_transaction = false;
+    std::optional<long long> number; // the one number of a result with one row and one column
 };
 void connect(const std::string& host, int port, std::function<void(Connection*, Result)> done);
 void query(Connection* connection, const std::string& text, std::function<void(Result)> done);
-void kill_query(Connection* connection, std::function<void()> done);
+void kill_query(Connection* connection, std::function<void(bool)> done); // true: the server answered the request
 void close(Connection* connection) noexcept;
 } // namespace vendor
 
 jumper::SqlAnswer answer_of(const vendor::Result& result) {
     jumper::SqlAnswer answer;
+    if (!result.arrived) { // nobody knows whether the statement was done
+        answer.after = jumper::SqlAnswer::After::lost;
+        answer.failure = jumper::SqlFailure{};
+        answer.failure->kind = jumper::SqlFailure::Kind::lost_connection;
+        answer.failure->said = result.message;
+        return answer;
+    }
     answer.affected = result.affected;
     answer.after = result.in_transaction ? jumper::SqlAnswer::After::in_transaction : jumper::SqlAnswer::After::idle;
     if (result.error != 0) {
         jumper::SqlFailure failure;
         failure.kind = result.error == 1062 ? jumper::SqlFailure::Kind::duplicate_key : jumper::SqlFailure::Kind::other;
-        failure.answered = true; // the server itself refused the statement
+        failure.answered = true; // the server itself reported the failure
         failure.sqlstate = result.sqlstate;
         failure.vendor_code = std::to_string(result.error);
         failure.said = result.message;
@@ -396,33 +421,42 @@ public:
     explicit MariaSession(vendor::Connection* connection) : connection_(connection) {}
     ~MariaSession() override { vendor::close(connection_); } // closes, and does not wait
     jumper::Task<jumper::SqlAnswer> run(std::string text, std::vector<jumper::SqlValue> values) override {
-        (void)values; // a real driver sends them beside the text
-        jumper::Completion<jumper::SqlAnswer> done;
-        vendor::query(connection_, text, [done](vendor::Result result) { done.complete(answer_of(result)); });
-        co_return co_await done.wait();
+        co_return answer_of(co_await ask(std::move(text), std::move(values)));
     }
-    jumper::Task<jumper::SqlAnswer> run_script(std::string text) override { return run(std::move(text), {}); }
-    jumper::Task<> give_up() override {
-        jumper::Completion<> asked;
-        vendor::kill_query(connection_, [asked] { asked.complete(); });
-        co_await asked.wait();
+    jumper::Task<jumper::SqlAnswer> run_script(std::string text) override { co_return answer_of(co_await ask(std::move(text), {})); }
+    // True only when the server has answered the request: from then on it can hit no later statement.
+    jumper::Task<bool> give_up() override {
+        jumper::Completion<bool> asked;
+        vendor::kill_query(connection_, [asked](bool taken) { asked.complete(taken); });
+        co_return co_await asked.wait();
     }
-    jumper::Task<jumper::SqlAnswer> lock(std::string name) override {
-        jumper::SqlValue value;
-        value.kind = jumper::SqlValue::Kind::text;
-        value.null = false;
-        value.text = std::move(name);
-        return run("select get_lock(?, -1)", {std::move(value)});
-    }
-    jumper::Task<jumper::SqlAnswer> unlock(std::string name) override {
-        jumper::SqlValue value;
-        value.kind = jumper::SqlValue::Kind::text;
-        value.null = false;
-        value.text = std::move(name);
-        return run("select release_lock(?)", {std::move(value)});
+    // One try, with a wait of 0: `get_lock` gives 1 when the lock is taken, 0 when another session holds it, and null
+    // for a failure. A lock of MariaDB keeps out every session of the server, so the name carries the database.
+    jumper::Task<jumper::SqlLock> try_lock(std::string name) override { return locked("select get_lock(?, 0)", std::move(name)); }
+    jumper::Task<jumper::SqlLock> unlock(std::string name) override {
+        jumper::SqlLock lock = co_await locked("select release_lock(?)", std::move(name));
+        lock.held = false;
+        co_return lock;
     }
 
 private:
+    jumper::Task<vendor::Result> ask(std::string text, std::vector<jumper::SqlValue> values) {
+        (void)values; // a real driver sends them beside the text
+        jumper::Completion<vendor::Result> done;
+        vendor::query(connection_, text, [done](vendor::Result result) { done.complete(std::move(result)); });
+        co_return co_await done.wait();
+    }
+    jumper::Task<jumper::SqlLock> locked(std::string text, std::string name) {
+        jumper::SqlValue value;
+        value.kind = jumper::SqlValue::Kind::text;
+        value.null = false;
+        value.text = std::move(name);
+        const vendor::Result result = co_await ask(std::move(text), {std::move(value)});
+        jumper::SqlLock lock;
+        if (!result.arrived || result.error != 0 || !result.number) lock.failure = answer_of(result).failure.value_or(jumper::SqlFailure{});
+        else lock.held = *result.number == 1;
+        co_return lock;
+    }
     vendor::Connection* connection_;
 };
 
@@ -430,7 +464,14 @@ class MariaDriver final : public jumper::SqlDriver {
 public:
     std::string_view name() const noexcept override { return "mariadb"; }
     jumper::SqlDialect dialect() const noexcept override {
-        return {.marker = jumper::SqlDialect::Marker::question_mark, .backslash_escapes = true, .backtick_names = true, .hash_comments = true};
+        jumper::SqlDialect dialect;
+        dialect.marker = jumper::SqlDialect::Marker::question_mark;
+        dialect.backslash_escapes = true;
+        dialect.backtick_names = true;
+        dialect.hash_comments = true;
+        dialect.dash_comment_needs_space = true;
+        dialect.code_in_comments = true;
+        return dialect;
     }
     std::vector<jumper::Fault> check(const jumper::SqlAddress& address) const override {
         std::vector<jumper::Fault> faults;
@@ -448,8 +489,11 @@ public:
         vendor::connect(address.url, 3306, [done](vendor::Connection* connection, vendor::Result result) { done.complete(Got{connection, result}); });
         const Got got = co_await done.wait();
         jumper::SqlOpened opened;
-        if (got.result.error != 0) opened.failure = answer_of(got.result).failure;
-        else opened.session = std::make_unique<MariaSession>(got.connection);
+        if (!got.result.arrived || got.result.error != 0) {
+            opened.failure = answer_of(got.result).failure;
+            opened.failure->kind = jumper::SqlFailure::Kind::cannot_connect;
+            opened.failure->stage = got.result.arrived ? "login" : "connect";
+        } else opened.session = std::make_unique<MariaSession>(got.connection);
         co_return opened;
     }
 };
@@ -458,9 +502,12 @@ void mariadb_parts(jumper::StarterRegistry& starter) { starter.add_default<jumpe
 inline constexpr jumper::Starter mariadb{"mariadb", mariadb_parts};
 } // namespace sketch10
 
-// 11. The transaction that jumper-tx brings in 0.3, written on the names of today (D-71). The class `InTransaction` is
-// the one of `examples/run-code-around-every-request.cpp`, line for line: nothing of a user changes when the real
-// `Transaction` takes the place of this one.
+// 11. The transaction that jumper-tx brings in 0.3, written on the names of today (D-71). It shows that the handle can
+// be built on this header: a `Transaction` and a `Database` on the public names alone, and the class `InTransaction` of
+// `examples/run-code-around-every-request.cpp` on top of them, line for line.
+// It does not show a handler inside that transaction. A store that takes a client sends its statements on another
+// connection, outside the transaction. To take part it takes the `Transaction` and sends through it, and that is a
+// change of its lines (D-71, D-22).
 namespace sketch11 {
 class Transaction {
 public:
@@ -503,13 +550,33 @@ private:
 };
 } // namespace sketch11
 
-// 12. A test that needs no database: a driver of its own in place of the real one. It answers what the test wants,
-// also a failure that is hard to make with a real database.
+// 12. A test that needs no database, and no client library of one: a driver of the test's own. Only `run` of the
+// session must be written. The application lists no driver, so the test gives its own with `provide`.
 namespace sketch12 {
-bool a_lost_connection_is_reported(jumper::SqlDriver& fake) {
-    jumper::Application app{jumper::Config::of({{"jumper.datasource.url", "postgresql://nowhere/test"}}), jumper::starters::async, jumper::starters::sql,
-                            jumper::starters::postgres};
-    app.replace<jumper::SqlDriver>(fake);
+class BrokenSession final : public jumper::SqlSession {
+public:
+    jumper::Task<jumper::SqlAnswer> run(std::string, std::vector<jumper::SqlValue>) override {
+        jumper::SqlAnswer answer; // `after` is `lost` unless the driver says otherwise
+        answer.failure = jumper::SqlFailure{};
+        answer.failure->kind = jumper::SqlFailure::Kind::lost_connection;
+        co_return answer;
+    }
+};
+class BrokenDatabase final : public jumper::SqlDriver {
+public:
+    std::string_view name() const noexcept override { return "broken"; }
+    jumper::SqlDialect dialect() const noexcept override { return {}; }
+    std::vector<jumper::Fault> check(const jumper::SqlAddress&) const override { return {}; }
+    jumper::Task<jumper::SqlOpened> open(jumper::SqlAddress) override {
+        jumper::SqlOpened opened;
+        opened.session = std::make_unique<BrokenSession>();
+        co_return opened;
+    }
+};
+bool a_lost_connection_is_reported() {
+    BrokenDatabase fake;
+    jumper::Application app{jumper::Config::of({{"jumper.datasource.url", "broken://nowhere/test"}}), jumper::starters::async, jumper::starters::sql};
+    app.provide<jumper::SqlDriver>(fake);
     app.start();
     try {
         app.component<jumper::SqlClient>().sql("select 1").update();

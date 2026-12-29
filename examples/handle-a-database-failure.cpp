@@ -15,10 +15,11 @@
 struct NewAccount {
     std::string email;
     std::string name;
+    std::string born; // "2010-09-07": a date is a text in 0.1, and the statement casts it
 };
 constexpr auto describe(jumper::type<NewAccount>) {
     using namespace jumper;
-    return fields(field<&NewAccount::email>(not_blank), field<&NewAccount::name>(not_blank));
+    return fields(field<&NewAccount::email>(not_blank), field<&NewAccount::name>(not_blank), field<&NewAccount::born>(not_blank));
 }
 
 struct Pairs {
@@ -30,11 +31,14 @@ class Accounts {
 public:
     explicit Accounts(jumper::SqlClient& db) : db_(db) {}
 
-    // 1. A kind that the caller expects. The table has `constraint account_email unique (email)`.
+    // 1. Two kinds that the caller expects. The table has `constraint account_email unique (email)`, and `born` is a
+    // date: a text that is no date fails in the database, where the statement casts it.
     jumper::Response add(NewAccount account) {
         try {
-            db_.sql("insert into account (email, name) values (:email, :name)").param_source(account).update();
+            db_.sql("insert into account (email, name, born) values (:email, :name, :born::date)").param_source(account).update();
         } catch (const jumper::Error& error) {
+            // The database cannot take a value, and every value here came from the caller: 400.
+            if (error.code() == jumper::codes::value_refused) throw jumper::Problem{400, "The birthday is no date."};
             if (error.code() != jumper::codes::duplicate_key) throw;
             // error.report() is, in the log and never in an answer:
             //   JUMPER-SQL-0005: the database refused the statement: a value is there already
@@ -46,8 +50,8 @@ public:
     }
 
     // 2. A statement with a time limit of its own. Past it, the library asks the database to give the statement up,
-    // and the call throws jumper::Error with jumper::codes::statement_timeout. The connection goes back to the pool when
-    // the database has answered, and not before (DATA-05).
+    // and the call throws jumper::Error with jumper::codes::statement_timeout when the database has answered. The
+    // connection serves nobody else before that (DATA-05).
     Pairs count_slowly() {
         using namespace std::chrono_literals;
         try {

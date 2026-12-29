@@ -38,7 +38,7 @@ public:
     }
 
     // A filter that is not always there. The part is text in quotes too, so no value can reach the SQL through it.
-    // A value whose name the text does not hold is not sent.
+    // The value is given in every case: the value of a part that is off is not sent.
     std::vector<OrderRow> open_orders(const std::optional<std::string>& customer) {
         return db_.sql(jumper::Sql{"select id, customer, paid_by from orders where paid_by is null"} +
                        jumper::Sql::when(customer.has_value(), " and customer = :customer") + " order by id")
@@ -65,12 +65,14 @@ public:
 
     // Several statements that count as one piece of work: they go over one connection, between `begin` and `commit`.
     // When this function ends without the commit, the pool undoes the work before anybody else gets the connection.
+    // One statement is made once and runs for each line: the next `param_source` takes the place of the last.
     void add_with_lines(const OrderRow& order, const std::vector<shop::Line>& lines) {
         jumper::SqlConnection one = db_.connection();
         one.sql("begin").update();
         const long long id = one.sql("insert into orders (customer) values (:customer) returning id").param_source(order).query<long long>().single();
-        for (const shop::Line& line : lines)
-            one.sql("insert into order_line (order_id, sku, quantity) values (:order_id, :sku, :quantity)").param("order_id", id).param_source(line).update();
+        jumper::SqlStatement add_line = one.sql("insert into order_line (order_id, sku, quantity) values (:order_id, :sku, :quantity)");
+        add_line.param("order_id", id);
+        for (const shop::Line& line : lines) add_line.param_source(line).update();
         one.sql("commit").update();
     }
 
@@ -105,9 +107,9 @@ void orders(jumper::Registry& app) {
 // The settings, in `application.yaml` or as `--key=value`:
 //     jumper.datasource.url: postgresql://localhost:5432/shop
 //     jumper.datasource.username: shop
-//     jumper.datasource.password: ${SHOP_DB_PASSWORD}
 //     jumper.datasource.hikari.maximum-pool-size: 10        # the default
 //     jumper.flyway.locations: db/migration                 # the default
+// The password stands in no file: the environment gives it, as `JUMPER_DATASOURCE_PASSWORD`.
 // "shop --jumper-check" reports a wrong address, a migration with a wrong name and two files of one version, and it
 // opens no connection for that (CLI-02).
 int main(int argc, char** argv) {
