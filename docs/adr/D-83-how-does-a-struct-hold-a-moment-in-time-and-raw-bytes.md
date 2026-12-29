@@ -239,7 +239,7 @@ not every standard library of the build has that type without a switch †.
   `lists_an_enum` took bytes for an enum of the user.
 - **`config.hpp`:** one item in the list at the top. **`web.hpp` and `detail/route.hpp`:** a moment in `detail::is_one_text`, the sentence
   of a query, and the comment of `jumper::Query`. **`sql.hpp`:** one sentence that said that a field list holds no time and no bytes.
-  *Review:* and two comments, on the direction of the cut and on `infinity`.
+  *Review:* and three comments, on the direction of the cut, on `infinity`, and on the times that `SqlRow::get` reads.
 - **Not changed:** `driver.hpp`, `postgres.hpp`, `error.hpp`, and every line of code in `sql.hpp`.
 
 ## 10. What is weak, and what nobody checked
@@ -257,6 +257,12 @@ not every standard library of the build has that type without a switch †.
   second net, and the builder writes it.
 - **No contract names these kinds.** Two lines that `03-contracts.md` could take: "A moment in time is JSON text in UTC by RFC 3339, as
   Spring writes an `Instant`" (S), and "A time without an offset and Base64 that is not canonical are faults that name the field" (J).
+
+- **A newcomer wrote a service from the headers alone,** with a time, an empty time for "never", a date and bytes. It worked for JSON,
+  settings and a statement, without help. Three sentences changed after that: the errors name `std::chrono::sys_time<std::chrono::microseconds>`, the
+  header says that the database is the first to check a date, and `SqlRow::get` names every time that it reads.
+- **Open, and older than this record:** a struct with a list field compiles in `query<T>()` and throws there on every call (D-69). A
+  sentence from the compiler looks possible. It changes `sql.hpp` in more than a comment, so it is not in this change.
 
 ## 11. Questions for the owner
 

@@ -29,7 +29,8 @@
 //     9999, write std::chrono::sys_time<std::chrono::microseconds>, which is what a database holds, and fill it with
 //     std::chrono::floor<std::chrono::microseconds>(clock.now()).
 //   - A date without a time is no field in 0.1: a std::chrono::sys_days or a std::chrono::year_month_day does not
-//     compile. The field is a std::string that holds `2010-09-07`.
+//     compile. The field is a std::string that holds `2010-09-07`. Nothing here checks that the text is a date: the
+//     database does, at the cast in the statement.
 //   - Bytes are a std::vector<std::byte>, and no other type: bytes of a fixed size take `size(16, 16)`. A std::vector
 //     of numbers is a list of numbers. A std::vector of char, of signed char, of unsigned char or of char8_t is
 //     neither, and does not compile.
@@ -425,12 +426,11 @@ template <auto Pointer, class... Options> consteval auto field(Options... option
     static_assert(is_field, "jumper: write field<&T::name>(), with the address of a field of the struct");
     static_assert(refused != detail::no_field::date, "jumper: a date without a time is no field in 0.1. Make the field a std::string that holds 2010-09-07, and cast "
                                                      "it in a statement: :birth_date::date on the way in, and birth_date::text on the way out. A moment in "
-                                                     "time is a std::chrono::system_clock::time_point");
+                                                     "time is a std::chrono::sys_time<std::chrono::microseconds>");
     static_assert(refused != detail::no_field::other_time,
-                  "jumper: this time is no moment that a field can hold. A moment in time is a std::chrono::system_clock::time_point, or another "
-                  "std::chrono::sys_time that counts whole seconds or a decimal part of them in 64 bits: std::chrono::sys_seconds, "
-                  "std::chrono::sys_time<std::chrono::milliseconds>. A time of another clock, a time without a zone and a time that is "
-                  "counted in fractions are none");
+                  "jumper: this time is no moment that a field can hold. A moment in time is a std::chrono::sys_time<std::chrono::microseconds>, "
+                  "or another std::chrono::sys_time that counts whole seconds or a decimal part of them in 64 bits. A time of another clock, a time "
+                  "without a zone and a time that is counted in fractions are none");
     static_assert(refused != detail::no_field::small_numbers,
                   "jumper: bytes are a std::vector<std::byte>. A std::vector of char, of signed char, of unsigned char or of char8_t is neither "
                   "bytes nor a list of numbers: for a list of small numbers, write std::vector<int>");
@@ -642,7 +642,7 @@ template <class T> constexpr shape make_shape() {
         // A type that `field` has refused with a sentence of its own gets no second sentence here.
         static_assert(described<T> || why_no_field<T> != no_field::none,
                       "jumper: this type has no field list. A field is a bool, a number, a std::string, a std::chrono duration, a "
-                      "std::chrono::system_clock::time_point, a std::vector<std::byte>, a std::vector or std::optional of those, or a struct with "
+                      "std::chrono::sys_time<std::chrono::microseconds>, a std::vector<std::byte>, a std::vector or std::optional of those, or a struct with "
                       "constexpr auto describe(jumper::type<T>) before its first use. Bytes of a fixed size are a std::vector<std::byte> with "
                       "size(16, 16), and a std::chrono::zoned_time is held as its get_sys_time()");
         if constexpr (described<T>) return {.kind = field_kind::object, .name = type_name<T>(), .members = table_for<T>::members, .mark = own_mark(table_for<T>::list)};

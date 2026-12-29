@@ -483,9 +483,9 @@ public:
 class SqlRow {
 public:
     /// The value of the column with this name, in small or capital letters. T is a bool, a whole number, a double, a
-    /// std::string, a std::chrono::system_clock::time_point, a std::vector<std::byte>, or a std::optional of those:
-    /// what fits is at `SqlStatement::query`. For a column whose kind is not known before, T is jumper::SqlValue,
-    /// which reads every column and every null.
+    /// std::string, a std::chrono::system_clock::time_point (or another std::chrono::sys_time that counts in whole
+    /// numbers), a std::vector<std::byte>, or a std::optional of those: what fits is at `SqlStatement::query`. For a
+    /// column whose kind is not known before, T is jumper::SqlValue, which reads every column and every null.
     /// It throws jumper::Error with JUMPER-SQL-0002 for a column that is not there, that two columns share, that is of
     /// another kind, or that is null for a T that is no std::optional. The kind is checked before the value: a column
     /// of text that is read as a std::optional<long long> throws, also in a row where it is null.
