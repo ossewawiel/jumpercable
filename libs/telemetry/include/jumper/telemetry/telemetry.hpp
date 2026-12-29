@@ -91,6 +91,8 @@
 // `OTEL_EXPORTER_OTLP_ENDPOINT` in the environment sets `otel.exporter.otlp.endpoint`, by the rule of every setting
 // (CFG-02), and a platform that sets the standard variables needs nothing more. A bare number is milliseconds, here
 // as there. A value that 0.1 cannot follow stops the start with JUMPER-TELEMETRY-0001, and is never passed over.
+// A variable of OpenTelemetry that is not in this list is passed over, as every unknown variable is (CFG-04): the
+// same key in a file stops the start.
 //   - `otel.sdk.disabled`, false. With `true`, nothing is recorded and nothing is sent. `jumper::Telemetry` is still there.
 //   - `otel.service.name`, none: `service.name`. Without it the name is `unknown_service:` and the name of the program.
 //   - `otel.resource.attributes`, none: more facts about the service, as `key1=value1,key2=value2`.

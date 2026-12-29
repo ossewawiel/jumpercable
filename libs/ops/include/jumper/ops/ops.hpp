@@ -39,8 +39,8 @@
 //   - Only `health` is served unless the settings name more: `management.endpoints.web.exposure.include`. An
 //     endpoint that is not named has no route: 404. `*` is refused: name each one.
 //   - `health` shows a status and nothing else, unless `management.endpoint.health.show-details` is `always`.
-//   - The one action is off: a POST to a logger answers 405 until `management.endpoint.loggers.access` is
-//     `unrestricted`. Whoever can reach the port can then make the service log more, which costs disk and can put
+//   - The one action is off: a POST to a logger answers 405, with `allow: GET`, until
+//     `management.endpoint.loggers.access` is `unrestricted`. Whoever can reach the port can then make the service log more, which costs disk and can put
 //     the data of customers into the log. Switch it on only with a port of its own.
 //   - By default the endpoints are on the port of the application, and pass its middleware. So a middleware that
 //     asks for a login asks here too: leave the probes open by their names, such as `GET /actuator/health/liveness`.
@@ -86,7 +86,7 @@
 //   - A counter has one measurement, `COUNT`. A histogram has `COUNT` and `TOTAL`, and `TOTAL_TIME` in place of
 //     `TOTAL` when its unit is `s`. `baseUnit` is the unit, and is left out when there is none.
 //   - `availableTags` lists each attribute with its values. `?tag=name:value` keeps the points with that value, and
-//     may come several times: all must fit. A filter without a colon is 400. A name that no metric has, and a filter
+//     may come several times: all must fit. An attribute that a filter names is left out of `availableTags`. A filter without a colon is 400. A name that no metric has, and a filter
 //     that fits no point, are 404.
 //
 // Info: `info.app.name`, `info.app.version` and `info.app.description`, each shown when it is set. Nothing else.
@@ -118,10 +118,11 @@
 //   - `management.endpoint.loggers.access` is `read-only` by default. Spring Boot's default is `unrestricted`.
 //   - `management.endpoints.web.exposure.include` takes no `*`, and there is no list to exclude.
 //   - `management.endpoint.health.group.liveness.include` is not a setting: liveness never includes a check.
+//   - `management.server.port` stops the start in 0.1, with every value, `-1` too: see "A port of its own".
 //   - `show-details` has no `when-authorized`: 0.1 has no login. A failed check shows a code, never a message.
 //   - A check has a time limit, runs beside the other checks, and its answer is used again for a second. Spring
 //     Boot runs them one after another, with no limit, each time.
-//   - The name of a check is what its `name()` returns. Spring Boot takes the name of the bean.
+//   - The name of a check is what its `name()` returns. Spring Boot takes the name of the component.
 //   - FATAL is no level. The top logger answers to `root` and to `ROOT`.
 //   - `info` shows three settings and needs no `management.info.env.enabled`. It shows no build and no git facts.
 //   - `metrics` has the names of OpenTelemetry: `http.server.request.duration`, where Spring Boot says
@@ -244,7 +245,7 @@ private:
     template <class V> void add(std::string_view name, const V& value) {
         if constexpr (std::is_same_v<V, bool>) details_.push_back({std::string(name), value ? "true" : "false", false});
         else if constexpr (std::is_arithmetic_v<V>) details_.push_back({std::string(name), std::to_string(value), false});
-        else if constexpr (std::is_pointer_v<std::decay_t<V>>) details_.push_back({std::string(name), value ? std::string(value) : std::string(), true}); // A `const char*` may be null.
+        else if constexpr (std::is_pointer_v<V>) details_.push_back({std::string(name), value ? std::string(value) : std::string(), true}); // A `const char*` may be null.
         else details_.push_back({std::string(name), std::string(std::string_view(value)), true});
     }
     Status status_;

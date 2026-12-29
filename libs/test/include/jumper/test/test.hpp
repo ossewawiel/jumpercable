@@ -1,7 +1,8 @@
 // jumper-test: an application for a test. It listens on a free port, calls itself as a client does, and keeps what
 // it logged, traced and counted for the test to read. One include for the module (AG-05). It knows no test framework:
 // every result is a value that the test compares, and every failure is a `jumper::Error`, which each framework shows.
-// Contracts: TST-01, TST-02, TST-03, and the reading half of OPS-02 and OPS-04. Records: D-81, D-82.
+// Contracts: TST-01, TST-02, TST-03, TST-04 with `jumper::TestClock`, and the reading half of OPS-02 and OPS-04.
+// Records: D-81, D-82.
 //
 //     bool an_order_is_found_over_http() {                                    // TST-01
 //         shop::MemoryStore fake;

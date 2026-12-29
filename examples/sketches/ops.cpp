@@ -24,7 +24,7 @@ public:
 void parts(jumper::Registry& app) { app.add<Always>().as<jumper::HealthCheck>(); }
 } // namespace ops_sketch1
 
-// 2. Details of each kind: a number, a bool, a text.
+// 2. Details of each kind: a number, a bool, a text of each form.
 namespace ops_sketch2 {
 class Queue : public jumper::HealthCheck {
 public:
@@ -32,8 +32,9 @@ public:
     jumper::Health check() override {
         const std::size_t waiting = waiting_.load();
         const std::string mode = "primary";
+        const char* const zone = "north";
         if (waiting > 1000) return jumper::Health::down().with("waiting", waiting);
-        return jumper::Health::up().with("waiting", waiting).with("paused", false).with("mode", mode).with("load", 0.25);
+        return jumper::Health::up().with("waiting", waiting).with("paused", false).with("mode", mode).with("zone", zone).with("load", 0.25);
     }
 
 private:
@@ -94,7 +95,7 @@ bool by_hand() {
     ops_sketch2::Queue queue;
     const jumper::Health answer = queue.check();
     const jumper::Health more = answer.with("seen", true);
-    return answer.status() == jumper::Health::Status::up && answer.details().size() == 4 && more.details().back().name == "seen" &&
+    return answer.status() == jumper::Health::Status::up && answer.details().size() == 5 && more.details().back().name == "seen" &&
            !more.details().back().quoted;
 }
 } // namespace ops_sketch6
