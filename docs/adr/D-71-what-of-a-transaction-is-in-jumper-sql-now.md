@@ -98,8 +98,8 @@ today (`examples/wrong/sql_transaction_on_the_client.cpp`).
   A handle that is signed now and changed in 0.3 costs more than three lines of text in a probe.
 - **The cost if we are wrong.** Users of 0.1 write `begin` and `commit` by hand. A caller that swallows a failure must send `rollback`
   before it goes on, and the fault says so. They move to the handle in 0.3 by choice, because the connection stays.
-- **What would reopen it.** The owner's answer to the question below. A thin slice that needs more than one transaction in one place.
-- **The question for the owner.** *Does 0.1 give a kept connection with `begin` and `commit` as text, or the transaction handle of 0.3 already?*
+- **What would reopen it.** A thin slice that needs more than one transaction in one place.
+- **The question that the owner answered on 2026-12-29, as recommended.** *Does 0.1 give a kept connection with `begin` and `commit` as text, or the transaction handle of 0.3 already?*
   *Recommended:* the kept connection. *The cost if wrong:* 0.1 looks poorer beside Spring, and the probe and the thin slice send two words
   by hand.
 - **Rows for the map:** `TransactionTemplate` and `@Transactional` in 0.1.

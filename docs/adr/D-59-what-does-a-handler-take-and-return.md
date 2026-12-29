@@ -6,8 +6,9 @@ only the points directly under the owner's answer. The rest is still a proposal,
 **The owner's answer, 2026-12-29:** "Yes to all seven design questions as you recommend them", and the signature of the headers.
 
 - A request that cannot be answered in a format that its caller accepts gets 406 before the handler runs, and changes nothing. This holds for a
-  route that returns a struct. *Corrected on 2026-12-29 with the owner's yes:* the first wording promised it for every route, and the signed `web.hpp`
-  does not. A handler that returns `jumper::Response` checks the `accept` header itself, before it changes anything.
+  route that returns a struct with a field list or a `std::vector` of one, also inside a `std::optional`, a `jumper::Result` or a `jumper::Task`. *Corrected on 2026-12-29 with the owner's yes:* the first wording promised it for every route, and the signed `web.hpp`
+  does not. For a handler that returns `jumper::Response` the library does not look at `accept`: the handler checks it before it changes anything,
+  or sends JSON to everybody.
 
 The rest of this record is the proposal. Only the points above are decided.
 
@@ -58,7 +59,8 @@ The rest of this record is the proposal. Only the points above are decided.
   where it says where a handler runs. Spring's controllers are the same, and the map needs no row.
 - **What differs from Spring, and why.**
   - Spring answers 406 after the handler has run, when it finds no way to write the result. Here a route that returns a struct answers 406
-    before the handler runs, so a request that cannot be answered changes nothing. † One judge case moves: D-66, section 4.
+    before the handler runs, so a request that cannot be answered changes nothing. † One judge case moves, when its handler checks
+    `accept` itself: D-66, section 4.
   - Spring reads a list parameter from `a,b` in one value. Here a list takes one item for each time the name comes, and a comma stays in the
     value. A value with a comma is then never split in two. †
   - A whole number in the path that does not fit is 400 in both.

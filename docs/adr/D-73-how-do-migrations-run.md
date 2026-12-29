@@ -104,8 +104,8 @@ under "Rules". The owner should read that paragraph, though no signature is aske
   baseline for a database that has tables and no history, several schemas, a command that only reports, files inside the program, and
   a database that cannot undo a change to a table. Each is a setting or a kind of file more, and none changes what is here.
 - **The cost if we are wrong.** Flyway changes its table, its checksum or its lock in a later version. Then the library reads both.
-- **What would reopen it.** The owner's answer below. A judge that uses Liquibase.
-- **The question for the owner.** *Does jumper-migrate keep its record in Flyway's own table, with Flyway's checksum and Flyway's lock?*
+- **What would reopen it.** A judge that uses Liquibase.
+- **The question that the owner answered on 2026-12-29, as recommended.** *Does jumper-migrate keep its record in Flyway's own table, with Flyway's checksum and Flyway's lock?*
   *Recommended:* yes. The rules are known now, and they are eight. *The cost if wrong:* work for the builder that no judge of 0.1 needs,
   and a promise to follow another project's format.
 - **Rows for the map:** the place of the files; a folder that is not there; a file whose name does not fit; `${name}`; the file and its

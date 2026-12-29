@@ -94,7 +94,7 @@ Contracts: DATA-03, DATA-04, DATA-05, CTX-05.
   A call that waits past the limit throws `no_free_connection`, and the fault has `size`, `in_use`, `opening`, `waiting`, `waited` and `limit`. Its reason says
   the first two in words, which is what the probe reads.
 - **The keys.** `jumper.datasource.url`, `.username`, `.password`, `.hikari.maximum-pool-size` and `.hikari.connection-timeout`. D-39 gives the
-  rule: Spring's key with our first word. *The question:* `hikari` is the name of another project's pool, and ours is not that pool. The
+  rule: Spring's key with our first word. *The question, answered on 2026-12-29: the word stays.* `hikari` is the name of another project's pool, and ours is not that pool. The
   two keys mean here what they mean there, and a settings file of a Spring service works after one word is changed. *The other way:*
   `jumper.datasource.pool.*`, which is honest about the product, and which every ported file gets wrong once. CFG-04 then stops the start
   and names the closest key.

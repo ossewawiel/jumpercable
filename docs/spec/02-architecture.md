@@ -79,7 +79,7 @@ somebody else's request. This is a security fault, not only a tracing fault.
 
 ## 3. Shape of user code
 
-This sketch shows the shape. It leaves out the includes and the bodies. The build compiles the full programs in `examples/`, such as
+This sketch shows the shape. It leaves out the includes, the bodies, the other types and the field lists. The build compiles the full programs in `examples/`, such as
 `serve-routes.cpp` and `query-a-database.cpp`.
 
 ```cpp

@@ -174,8 +174,8 @@ P-13 to P-19. Nothing of it was run.
   up, or one that streams rows. Its driver then leaves the default bodies, and the pool closes a connection where it would have used it
   again.
 - **What would reopen it.** The MariaDB driver in 0.2. A driver for a database that streams rows.
-- **The question for the owner.** *May the PostgreSQL driver refuse to send the password as plain text unless the server was checked
-  with `verify-full` or is this computer, and ignore `PGPASSWORD` and its like?* *Recommended:* yes to both. *The cost if wrong:* a
+- **The question for the owner, answered in part.** *May the PostgreSQL driver refuse to send the password as plain text unless the server was
+  checked with `verify-full` or is this computer?* Yes, on 2026-12-29. *May it ignore `PGPASSWORD` and its like?* Still open. *Recommended:* yes. *The cost if wrong:* a
   setup that worked with PostgreSQL's own tools needs one setting more here, and the fault says which.
 - **Rows for the map:** the JDBC driver interface, which the map has already; what decides a connection.
 - **Where it shows:** `<jumper/sql/driver.hpp>`, `<jumper/postgres/postgres.hpp>`, sketches 10 and 12.
