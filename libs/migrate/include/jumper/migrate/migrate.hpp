@@ -28,8 +28,9 @@
 // What the start does. It is the start function of the component `jumper::Migrations`, in the phase `resources`:
 //   1. It reads every folder of `jumper.flyway.locations`, with its subfolders.
 //   2. It takes one connection of the pool, and on it a lock of the database (DATA-06). When another program holds
-//      the lock, it tries again each second, 50 times, as Flyway does, and logs a line every 10 seconds. After the
-//      last try the start fails with JUMPER-MIGRATE-0009. A program that waited and got the lock finds the work done.
+//      the lock, it tries again each second of real time, 50 times, as Flyway does, and logs a line every 10
+//      seconds. After the last try the start fails with JUMPER-MIGRATE-0009. A program that waited and got the lock
+//      finds the work done.
 //   3. It makes the table `flyway_schema_history` when it is not there, as Flyway makes it.
 //   4. It compares the files with the table. Each of these stops the start, and nothing is applied: a file that ran and
 //      has changed since (DATA-07), a new file with a lower version than one that ran, a row that says that a
