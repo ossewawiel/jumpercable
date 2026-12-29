@@ -3,7 +3,13 @@
 Proposed 2026-12-29 by the designer of issue #1, stage 1. Changed the same day, after a newcomer wrote a program from the headers alone.
 Changed again the same day, after a critic, two newcomers and a fact checker tried the headers: the changes carry the word *Review*.
 The facts behind them are in `docs/research/08-data-access-facts.md`, cited here as 08 with the number of a row.
-Not closed: only the owner closes a decision.
+Closed in part on 2026-12-29: only the points directly under the owner's answer. The rest is still a proposal, and only the owner closes it.
+
+**The owner's answer, 2026-12-29:** "Yes to all the questions", to eight questions with a recommendation each, and to the signature of the headers of jumper-sql.
+
+- A change to `describe.hpp` may be prepared: a time and bytes as kinds of field. The header is signed, so the change comes back to the owner for a signature.
+
+The rest of this record is the proposal. Only the points above are decided.
 
 Stage 1 gives four headers: `<jumper/sql/sql.hpp>`, `<jumper/sql/driver.hpp>`, `<jumper/postgres/postgres.hpp>` and `<jumper/migrate/migrate.hpp>`. Each name
 in them has an example, a sketch or a contract behind it. What follows is left out on purpose. Each row says what a user does today and

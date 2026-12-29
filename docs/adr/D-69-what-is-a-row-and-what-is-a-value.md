@@ -3,7 +3,8 @@
 Proposed 2026-12-29 by the designer of issue #1, stage 1.
 Changed again the same day, after a critic, two newcomers and a fact checker tried the headers: the changes carry the word *Review*.
 The facts behind them are in `docs/research/08-data-access-facts.md`, cited here as 08 with the number of a row.
-Not closed: only the owner closes a decision.
+Not closed: only the owner closes a decision. The owner signed the headers of jumper-sql on 2026-12-29, and allowed a change to `describe.hpp`
+to be prepared: D-74 has it.
 
 DATA-02 says: a row maps to a described struct, and a missing or mistyped column names the column and the field.
 

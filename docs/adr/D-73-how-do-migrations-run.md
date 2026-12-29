@@ -3,7 +3,13 @@
 Proposed 2026-12-29 by the designer of issue #1, stage 1.
 Changed again the same day, after a critic, two newcomers and a fact checker tried the headers: the changes carry the word *Review*.
 The facts behind them are in `docs/research/08-data-access-facts.md`, cited here as 08 with the number of a row.
-Not closed: only the owner closes a decision.
+Closed in part on 2026-12-29: only the points directly under the owner's answer. The rest is still a proposal, and only the owner closes it.
+
+**The owner's answer, 2026-12-29:** "Yes to all the questions", to eight questions with a recommendation each, and to the signature of the headers of jumper-sql.
+
+- jumper-migrate uses Flyway's own table and rules, so that an existing database can move over.
+
+The rest of this record is the proposal. Only the points above are decided.
 
 DATA-06 says: migrations apply once, in the order of their versions, under a lock that holds across replicas. DATA-07 says: a migration that
 was edited after it ran stops the start.
@@ -98,8 +104,8 @@ under "Rules". The owner should read that paragraph, though no signature is aske
   baseline for a database that has tables and no history, several schemas, a command that only reports, files inside the program, and
   a database that cannot undo a change to a table. Each is a setting or a kind of file more, and none changes what is here.
 - **The cost if we are wrong.** Flyway changes its table, its checksum or its lock in a later version. Then the library reads both.
-- **What would reopen it.** The owner's answer below. A judge that uses Liquibase.
-- **The question for the owner.** *Does jumper-migrate keep its record in Flyway's own table, with Flyway's checksum and Flyway's lock?*
+- **What would reopen it.** A judge that uses Liquibase.
+- **The question that the owner answered on 2026-12-29, as recommended.** *Does jumper-migrate keep its record in Flyway's own table, with Flyway's checksum and Flyway's lock?*
   *Recommended:* yes. The rules are known now, and they are eight. *The cost if wrong:* work for the builder that no judge of 0.1 needs,
   and a promise to follow another project's format.
 - **Rows for the map:** the place of the files; a folder that is not there; a file whose name does not fit; `${name}`; the file and its

@@ -213,7 +213,8 @@ say so: `tests/acceptance/timewarp/answers/problem-details.json`.
 | A controller without the web starter on the class path: the program starts and serves nothing † | 3.7 | Change | Routes without `jumper::starters::web` stop the start with JUMPER-CTR-0001 | D-58 |
 
 Issue #1, stage 1, proposed these rows with the records D-67 to D-74, on 2026-12-29, with the headers of jumper-sql, jumper-postgres and
-jumper-migrate. Every row is a proposal. The same day a fact checker read the code of Spring, HikariCP, Flyway and PostgreSQL at their
+jumper-migrate. The owner signed the headers of jumper-sql the same day and decided some of these points: the records say which. Everything else in
+these rows is a proposal. The same day a fact checker read the code of Spring, HikariCP, Flyway and PostgreSQL at their
 release tags: `docs/research/08-data-access-facts.md` has what was read, with its links. A row cites it as 08 with the number of a fact.
 A row with † is still from the designer's memory. Check such a row before the owner closes it.
 
@@ -242,14 +243,14 @@ A row with † is still from the designer's memory. Check such a row before the 
 | A statement of a request whose client went away runs to its end † | 3.9 | Change | The database is asked to give it up (DATA-05) | D-70 |
 | `JdbcTemplate.setQueryTimeout`, in seconds, and `spring.jdbc.template.query-timeout` | 3.9 | Change | `timeout(...)` on one statement. The limit of the request holds for every statement (CTX-05) | D-70 |
 | `spring.datasource.url`, `username`, `password` (08, H-4) | 3.9 | Keep | `jumper.datasource.*`. The address is read with `jdbc:` before it and without. A user or a password inside the address is a fault | D-70 |
-| `spring.datasource.hikari.maximum-pool-size`, 10, and `connection-timeout`, 30s (08, H-1) | 3.9 | Keep | `jumper.datasource.hikari.*`, with the same defaults. `connection-timeout` is also the limit for opening one connection. The word `hikari` is a question for the owner | D-70 |
+| `spring.datasource.hikari.maximum-pool-size`, 10, and `connection-timeout`, 30s (08, H-1) | 3.9 | Keep | `jumper.datasource.hikari.*`, with the same defaults. `connection-timeout` is also the limit for opening one connection. The owner decided on 2026-12-29 that the word `hikari` stays | D-70 |
 | HikariCP opens one connection when the pool is made, and fills the pool in the background (08, H-2) | 3.9 | Change | One at the start, the others when they are needed. One that nobody used for 10 minutes is closed | D-70 |
 | The pool is made when the first connection is asked for, so a service that asks for none at its start starts without its database (08, H-2) | 3.9 | Change | Every start without a database fails, with `JUMPER-SQL-0015` | D-70 |
 | The other settings of HikariCP | 3.9 | Drop | Not in 0.1 | D-74 |
 | `TransactionTemplate` and `@Transactional`, in 0.1 | 3.8 | Change | Until jumper-tx: `db.connection()`, with `begin` and `commit` as statements. A connection that comes back with a transaction open is undone | D-71 |
 | `commit()` of a transaction that failed returns normally with PostgreSQL's driver, and nothing is saved (08, P-10) | 3.8 | Change | On a kept connection whose transaction failed, every statement but `rollback` throws `JUMPER-SQL-0004`, and is not sent | D-71 |
 | `spring.flyway.enabled`, and `spring.flyway.locations` with `classpath:db/migration` (08, F-18) | 3.9 | Change | `jumper.flyway.enabled`, and `jumper.flyway.locations` with `db/migration`: a folder on the disk. `filesystem:` is read, `classpath:` is a fault | D-73 |
-| Flyway's table `flyway_schema_history`, its checksum and its lock (08, F-3, F-7, F-9) | 3.9 | Keep | The same table, the same checksum and the same lock. A database of a Spring service goes on, and a Flyway that runs at the same moment is kept out. A question for the owner | D-73 |
+| Flyway's table `flyway_schema_history`, its checksum and its lock (08, F-3, F-7, F-9) | 3.9 | Keep | The same table, the same checksum and the same lock. A database of a Spring service goes on, and a Flyway that runs at the same moment is kept out. Decided by the owner on 2026-12-29 | D-73 |
 | Flyway reads rows of the types `SCHEMA`, `BASELINE`, `DELETE`, `JDBC` and `SQL_BASELINE` (08, F-6) | 3.9 | Keep | Each is read as Flyway reads it, and no row is changed. The library writes rows of the type `SQL` only | D-73 |
 | A changed file, a file that is gone, a new file below the highest version, and a failed row each stop Flyway. A version above every file does not (08, F-16) | 3.9 | Keep | The same | D-73 |
 | Flyway tries for its lock once a second, 50 times (08, F-10) | 3.9 | Keep | The same. Then the start fails with `JUMPER-MIGRATE-0009` | D-73 |
@@ -260,7 +261,7 @@ A row with † is still from the designer's memory. Check such a row before the 
 | Flyway runs a file with `create index concurrently` outside a transaction (08, F-13) | 3.9 | Drop | Not in 0.1. The statement fails in the database, and the start stops | D-73 |
 | Repeatable and undo migrations, callbacks, a baseline, settings for one script | 3.9 | Drop | Not in 0.1. Such a file stops the start, and is never passed over | D-73 |
 | PostgreSQL's JDBC driver uses `sslmode=prefer` unless the address says otherwise (08, P-1) | 3.9 | Keep | The same default | D-72 |
-| The password goes as plain text when the server asks for it: PostgreSQL's client library does so (08, P-2), and its JDBC driver too † | 3.9 | Change | Only with `sslmode=verify-full`, or to this computer. A question for the owner | D-72 |
+| The password goes as plain text when the server asks for it: PostgreSQL's client library does so (08, P-2), and its JDBC driver too † | 3.9 | Change | Only with `sslmode=verify-full`, or to this computer. Decided by the owner on 2026-12-29 | D-72 |
 | The address, the user and the password of a connection come from the settings † | 3.9 | Keep | The same, and nothing beside them: no variable of the environment that PostgreSQL's client library reads decides a connection (08, P-3). `PGSERVICE` set is a fault | D-72 |
 
 Issue #1, stage 2, proposed these rows with the records D-75 to D-82, on 2026-12-29, with the headers of jumper-telemetry, jumper-ops

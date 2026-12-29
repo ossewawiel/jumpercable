@@ -3,7 +3,13 @@
 Proposed 2026-12-29 by the designer of issue #1, stage 1. Changed the same day, after a newcomer wrote a program from the headers alone.
 Changed again the same day, after a critic, two newcomers and a fact checker tried the headers: the changes carry the word *Review*.
 The facts behind them are in `docs/research/08-data-access-facts.md`, cited here as 08 with the number of a row.
-Not closed: only the owner closes a decision.
+Closed in part on 2026-12-29: only the points directly under the owner's answer. The rest is still a proposal, and only the owner closes it.
+
+**The owner's answer, 2026-12-29:** "Yes to all the questions", to eight questions with a recommendation each, and to the signature of the headers of jumper-sql.
+
+- `single()` and `optional()` keep their names, although they treat a null value in another way than Spring does.
+
+The rest of this record is the proposal. Only the points above are decided.
 
 - **The proposal.** A statement is one chain: `db.sql("...").param("id", id).query<Owner>().list()`. The names are those of Spring's
   [`JdbcClient`](https://docs.spring.io/spring-framework/reference/data-access/jdbc/core.html#jdbc-JdbcClient): `sql`, `param`, `query`, `list`, `single`,
@@ -13,8 +19,8 @@ Not closed: only the owner closes a decision.
   where the map has a row of its own that says "Change", so the name is a promise that holds (D-28). *Review:* a null value is the case that
   an agent meets first. Spring's `single` throws for one, and its `optional` is empty for one (08, S-2). Here the type decides:
   `query<std::string>()` throws for a null value with both calls, and `query<std::optional<std::string>>()` reads it as an empty value with
-  both. *Why:* an empty answer of `optional()` then has one meaning, no row, and a null that nobody expected is found. *The question for the
-  owner:* the names stay in spite of this difference. timewarp, the first judge, uses exactly these calls: sketches 1 to 4 of `examples/sketches/sql.cpp`
+  both. *Why:* an empty answer of `optional()` then has one meaning, no row, and a null that nobody expected is found. The owner decided that
+  the names stay. timewarp, the first judge, uses exactly these calls: sketches 1 to 4 of `examples/sketches/sql.cpp`
   are its five classes, call for call. An agent that knows Spring writes the chain without a look at the header.
 - **Why a chain, and not one call with everything.** `db.list<Owner>("...", {{"id", id}})` is fewer classes. It was not chosen for three
   reasons. The guess of an agent is the chain. A value of any type in a braced list needs a type of its own, which the chain does not.
