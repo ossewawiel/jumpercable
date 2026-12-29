@@ -30,6 +30,32 @@
   "cases": ["employee-method-trace", "events-database-refuses", "history-escaped-slash", "summary-accept-nonsense", "route-bad-escape", "limit-header-over", "health-unknown-group", "logger-unknown", "metric-unknown", "lost-database-summary"],
   "allow": {"employee-method-trace": "POST"}
  },
+ "stricter_answers": {
+  "why": "D-66, section 4. Here a port may give the answer that the case accepts today, or this one, and nothing between the two. The owner agreed to each rule on 2026-12-29. This answer is compared in full, as a recorded one is: a port uses its own words in the detail of a problem, and nowhere else. 'after' names the status that an earlier request must have had.",
+  "cases": {
+   "route-path-parameter": {
+    "rule": "A ; in a path is refused (http.hpp, S5; D-64).",
+    "why": "A proxy that guards /admin/ lets /admin;x/users pass, and the server would serve /admin/users. The server refuses the target itself, so the answer has no instance, and timewarp adds no correlation id.",
+    "status": 400, "headers": {"Content-Type": "application/problem+json"},
+    "body": {"status": 400, "title": "Bad Request", "detail": "Bad Request"}},
+   "events-database-refuses": {
+    "rule": "\\u0000 in a JSON text is refused (json.hpp, rule 1; D-62).",
+    "why": "A NUL cuts a text short in every C interface behind the service, and 500 is a wrong status for what a client sent. The body counts as no JSON, so the answer has no errors.",
+    "status": 400, "headers": {"Content-Type": "application/problem+json", "X-Correlation-Id": "<uuid>"},
+    "body": {"status": 400, "title": "Bad Request", "detail": "Bad Request", "instance": "/api/v1/events"}},
+   "employee-object-for-text": {
+    "rule": "A refused value is named in errors (web.hpp; D-60).",
+    "why": "WEB-11 asks for every failing field, and Spring's default body names none. The rule is the kind that the field reads (json.hpp, JUMPER-JSON-0002).",
+    "status": 400, "headers": {"Content-Type": "application/problem+json", "X-Correlation-Id": "<uuid>"},
+    "body": {"status": 400, "title": "Bad Request", "detail": "Bad Request", "instance": "/api/v1/employees", "errors": [{"field": "name", "rule": "text"}]}},
+   "employee-new-accept-xml-again": {
+    "rule": "406 comes before the handler runs (web.hpp; D-59).",
+    "why": "A request that cannot be answered changes nothing, so this one creates the employee. Spring created it before it answered 406.",
+    "after": {"employee-new-accept-xml": 406},
+    "status": 201, "headers": {"Content-Type": "application/json", "X-Correlation-Id": "<uuid>"},
+    "body": {"employeeId": "E-025", "name": "Not Shown", "defaultSiteId": "ZA-JHB-01"}}
+  }
+ },
  "wording": {
   "why": "The detail of a problem document is text for people. A port may use its own words, but not in these cases, where timewarp wrote the text.",
   "timewarp_wrote": ["events-object-for-array"]

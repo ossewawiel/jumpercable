@@ -178,6 +178,161 @@ class Port(unittest.TestCase):
         self.assertEqual(["WEB-04", "WEB-05"], self.broken())
 
 
+def problem(status, members, correlation=True, content_type="application/problem+json"):
+    kept = [["X-Correlation-Id", "<uuid>"]] if correlation else []
+    return {"status": status, "headers": [*kept, ["Content-Type", content_type]], "body": json.dumps(members)}
+
+
+BAD = {"status": 400, "title": "Bad Request", "detail": "Bad Request"}
+POSTED = {**BAD, "instance": "/api/v1/employees"}
+SENT = {**BAD, "instance": "/api/v1/events"}
+REFUSED = [{"field": "name", "rule": "text"}]
+EMPLOYEE = '{"employeeId":"E-025","name":"Not Shown","defaultSiteId":"ZA-JHB-01"}'
+
+
+def created(body=EMPLOYEE, status=201):
+    return {"status": status, "headers": [["X-Correlation-Id", "<uuid>"], ["Content-Type", "application/json"]], "body": body}
+
+
+# Written from D-66, section 4, and the comments of web.hpp, http.hpp and json.hpp, and not read from requests.json.
+STRICTER = {
+    "route-path-parameter": problem(400, BAD, correlation=False),  # The server refuses the target, so no middleware runs.
+    "events-database-refuses": problem(400, SENT),
+    "employee-object-for-text": problem(400, {**POSTED, "errors": REFUSED}),
+    "employee-new-accept-xml-again": created(),
+}
+# Each is close to one of the two right answers: (what is wrong, the answer, the contracts that are blamed).
+WRONG = {
+    "route-path-parameter": [
+        ("another status", problem(404, {**BAD, "status": 404, "title": "Not Found"}, correlation=False),
+         ["WEB-03", "timewarp"]),
+        ("an older format", problem(400, BAD, correlation=False, content_type="application/json"), ["WEB-05"]),
+        ("no body", {**problem(400, BAD, correlation=False), "body": ""}, ["WEB-05"]),
+        ("no detail", problem(400, {"status": 400, "title": "Bad Request"}, correlation=False), ["WEB-05"]),
+        ("a leak", problem(400, {**BAD, "detail": "refused at /app/src/target.cpp:42"}, correlation=False), ["WEB-05"]),
+        ("the path of a target that was refused", problem(400, {**BAD, "instance": "/api/v1/summary;v=1"}, correlation=False),
+         ["WEB-05"]),
+        ("another status in the body", problem(400, {**BAD, "status": 200}, correlation=False), ["WEB-05"]),
+        ("errors for a path", problem(400, {**BAD, "errors": REFUSED}, correlation=False), ["WEB-05"]),
+        ("a middleware ran", problem(400, BAD), ["timewarp"]),
+        ("the refusal with the status of the original", problem(200, BAD, correlation=False), ["WEB-03", "timewarp"]),
+        ("the answer of the original with the refusal's status", {**ORIGINAL["route-path-parameter"], "status": 400},
+         ["WEB-05", "timewarp"]),
+    ],
+    "events-database-refuses": [
+        ("another status", problem(422, {**SENT, "status": 422, "title": "Unprocessable Entity"}), ["WEB-05"]),
+        ("the older format of the original", ORIGINAL["events-database-refuses"], ["WEB-05"]),
+        ("the older format, with 400", problem(400, SENT, content_type="application/json"), ["WEB-05"]),
+        ("400 around the body of the 500", problem(400, {**SENT, "status": 500, "title": "Internal Server Error"}), ["WEB-05"]),
+        ("500 around the body of the 400", problem(500, SENT), ["WEB-05"]),
+        ("the 500 with words of its own", problem(500, {"status": 500, "title": "Internal Server Error", "detail": "Bad Request"}),
+         ["WEB-05"]),
+        ("a leak", problem(400, {**SENT, "detail": 'relation "punch_event" refused it'}), ["WEB-05"]),
+        ("no instance", problem(400, BAD), ["WEB-05"]),
+        ("an entry for a text that is no JSON", problem(400, {**SENT, "errors": [{"field": "[0].employee_id", "rule": "text"}]}),
+         ["WEB-05"]),
+        ("no correlation id", problem(400, SENT, correlation=False), ["timewarp"]),
+    ],
+    "employee-object-for-text": [
+        *((what, problem(400, {**POSTED, "errors": errors}), ["WEB-05"]) for what, errors in (
+            ("no entry", []), ("null", None), ("an entry without its list", REFUSED[0]),
+            ("another field", [{"field": "employeeId", "rule": "text"}]),
+            ("the field as C++ writes it", [{"field": "NewEmployee::name", "rule": "text"}]),
+            ("the member inside the value", [{"field": "name.first", "rule": "text"}]),
+            ("another rule", [{"field": "name", "rule": "object"}]),
+            ("no rule", [{"field": "name"}]),
+            ("another name for the rule", [{"field": "name", "message": "text"}]),
+            ("the value that was sent", [{"field": "name", "rule": "text", "value": {"first": "A"}}]),
+            ("a field that was right", [*REFUSED, {"field": "defaultSiteId", "rule": "text"}]))),
+        ("another name for the list", problem(400, {**POSTED, "violations": REFUSED}), ["WEB-05"]),
+        ("a member of its own", problem(400, {**POSTED, "errors": REFUSED, "code": "JUMPER-JSON-0002"}), ["WEB-05"]),
+        ("no detail", problem(400, {**{name: POSTED[name] for name in ("status", "title", "instance")}, "errors": REFUSED}),
+         ["WEB-05"]),
+        ("a leak", problem(400, {**POSTED, "errors": REFUSED, "detail": "no std::string"}), ["WEB-05"]),
+        ("another status", problem(422, {**POSTED, "status": 422, "title": "Unprocessable Entity", "errors": REFUSED}), ["WEB-04"]),
+        ("the older format", problem(400, {**POSTED, "errors": REFUSED}, content_type="application/json"), ["WEB-05"]),
+    ],
+    "employee-new-accept-xml-again": [
+        ("another name", created(EMPLOYEE.replace("Not Shown", "Shown")), ["timewarp"]),
+        ("another order of the members", created('{"name":"Not Shown","employeeId":"E-025","defaultSiteId":"ZA-JHB-01"}'), ["timewarp"]),
+        ("no body", created(""), ["timewarp"]),
+        ("another status", created(status=202), ["timewarp"]),
+        ("another format", {**created(), "headers": [["X-Correlation-Id", "<uuid>"], ["Content-Type", "text/plain"]]}, ["timewarp"]),
+        ("still refused", ORIGINAL["employee-new-accept-xml"], ["timewarp"]),
+    ],
+}
+
+
+class StricterAnswers(unittest.TestCase):
+    """Four cases have one more right answer, and the owner agreed to each (D-66, section 4)."""
+
+    def with_answer(self, case, answer):
+        port = good_port()
+        port[case] = copy.deepcopy(answer)
+        return compare.compare(ORIGINAL, port)
+
+    def test_each_stricter_answer_passes(self):
+        for case, answer in STRICTER.items():
+            with self.subTest(case=case):
+                self.assertEqual({}, self.with_answer(case, answer))
+        self.assertEqual({}, compare.compare(ORIGINAL, {**good_port(), **copy.deepcopy(STRICTER)}))
+
+    def test_the_answers_of_the_original_still_pass(self):
+        for case in set(STRICTER) - set(SPEC["stricter"]["cases"]):
+            with self.subTest(case=case):
+                self.assertEqual({}, self.with_answer(case, ORIGINAL[case]))
+
+    def test_a_port_uses_its_own_words(self):
+        for case in set(STRICTER) - {"employee-new-accept-xml-again"}:
+            with self.subTest(case=case):
+                members = {**json.loads(STRICTER[case]["body"]), "detail": "The request holds something that is refused."}
+                self.assertEqual({}, self.with_answer(case, {**STRICTER[case], "body": json.dumps(members)}))
+
+    def test_a_wrong_answer_close_to_a_right_one_is_refused(self):
+        self.assertEqual(set(STRICTER), set(WRONG))
+        for case, answers in WRONG.items():
+            for what, answer, blamed in answers:
+                with self.subTest(case=case, what=what):
+                    found = self.with_answer(case, answer)
+                    self.assertEqual([case], list(found))
+                    self.assertEqual(blamed, found[case][0])
+
+    def test_created_counts_only_after_a_refusal(self):
+        """Without the 406 before it, 201 says that one employee was created twice."""
+        for first in (created(), {**ORIGINAL["employee-new-accept-xml"], "status": 500}):
+            with self.subTest(status=first["status"]):
+                port = {**good_port(), **copy.deepcopy(STRICTER), "employee-new-accept-xml": first}
+                self.assertEqual({"employee-new-accept-xml", "employee-new-accept-xml-again"}, set(compare.compare(ORIGINAL, port)))
+
+    def test_no_other_case_takes_such_an_answer(self):
+        for case, answer in (("route-double-slash", STRICTER["route-path-parameter"]),
+                             ("summary-all", STRICTER["route-path-parameter"]),
+                             ("lost-database-summary", problem(400, {**BAD, "instance": "/api/v1/summary"})),
+                             ("employee-array-body", STRICTER["employee-object-for-text"]),
+                             ("employee-null-body", STRICTER["employee-object-for-text"]),
+                             ("employee-number-for-text", STRICTER["employee-object-for-text"]),
+                             ("employee-create-again", {**ORIGINAL["employee-create-again"], "status": 201})):
+            with self.subTest(case=case):
+                self.assertEqual([case], list(self.with_answer(case, answer)))
+
+    def test_a_copy_of_the_original_has_no_second_answer(self):
+        port = {**copy.deepcopy(ORIGINAL), **copy.deepcopy(STRICTER)}
+        self.assertEqual(set(STRICTER), set(compare.compare(ORIGINAL, port, same_program=True)))
+
+    def test_an_extra_header_does_not_change_which_answer_was_meant(self):
+        for answer in (ORIGINAL["employee-object-for-text"], *STRICTER.values()):
+            case = next((case for case, stricter in STRICTER.items() if stricter is answer), "employee-object-for-text")
+            with self.subTest(case=case):
+                found = self.with_answer(case, {**answer, "headers": [*answer["headers"], ["Server", "port"]]})
+                self.assertEqual({case: ["timewarp"]}, {name: contracts for name, (contracts, _) in found.items()})
+
+    def test_each_names_its_rule_and_the_reason(self):
+        self.assertEqual(set(STRICTER), set(SPEC["stricter_answers"]["cases"]))
+        for case, accepted in SPEC["stricter_answers"]["cases"].items():
+            with self.subTest(case=case):
+                self.assertTrue(accepted["rule"] and accepted["why"])
+
+
 class Result(unittest.TestCase):
     def test_a_difference_breaks_every_contract_of_its_scenario(self):
         judge = harness.Judge("lifecycle.py", "probe", {}, "")
