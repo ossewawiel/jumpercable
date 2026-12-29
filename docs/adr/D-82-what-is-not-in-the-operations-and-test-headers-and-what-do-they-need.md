@@ -10,7 +10,7 @@ example, a sketch or a contract behind it. Section 1 is what a signed header nee
 ## 1. Sentences that a signed header needs
 
 Each sentence below stands in its signed header, word for word, in a commit of its own, so that the owner signs the exact text.
-Nothing else in those headers is changed. The table says why each is there: six sentences.
+Nothing else in those headers is changed. The table says why each is there: seven sentences.
 
 | # | Header | The exact words | The reason | Without them |
 |---|---|---|---|---|
@@ -20,6 +20,7 @@ Nothing else in those headers is changed. The table says why each is there: six 
 | 4 | `web.hpp`, after "The trace is the one of the `traceparent` header, or a new one.", added | "With `jumper.telemetry.follow-caller` as `false` it is always a new one." | The new setting of D-77 makes the sentence before it untrue for a service that sets it | `web.hpp` promises a caller's trace that the service, by its own setting, does not follow |
 | 5 | `log.hpp`. It replaces "`logging.level.root=off` makes it silent." | "`logging.level.root=off` makes it silent, but for the line that says that a level was changed over HTTP." | `ops.hpp` writes that line whatever the levels are, so that nobody switches the log off unseen (D-79). Both sentences cannot hold | The builder must break one of two signed promises. With "silent" kept, a caller who may change levels can hide that he did |
 | 6 | `container.hpp`, the sentence of the compiler for an abstract class. It replaces "jumper: an abstract class cannot be built. Add the class that implements it, and then .as<TheInterface>()" | "jumper: an abstract class cannot be built. If it should be built, it still lacks an override of a function of its base class, such as name() of jumper::HealthCheck. If it is an interface, add the class that implements it, and then .as<TheInterface>()" | A health check without `name()` is abstract. A newcomer got "Add the class that implements it", which sent him the wrong way. `examples/wrong/abstract_component.cpp` expects the first sentence, which stays | The advice misleads for every class of the library with a function that must be overridden |
+| 7 | `web.hpp`, in the block at the top. It replaces "A test of a route is eight lines: see `jumper::HttpServer::url()` in <jumper/http/http.hpp>." | "A test of a route is seven lines: see `jumper::TestApplication` in <jumper/test/test.hpp>." | Three newcomers of three learned the longer way from this sentence. It is older than `jumper::TestApplication` | Nothing is untrue. A reader who starts at `web.hpp` writes the longer test |
 
 ## 2. Left out of the three headers
 
@@ -83,9 +84,8 @@ Each line is a function of the library that a builder of these three modules cal
 The newcomers and the reviewer met these. None is needed by the three headers. Each is for the next time that its header is
 signed anyway.
 
-- `web.hpp` sends the reader of "a test of a route" to `jumper::HttpServer::url()`, and so does `http.hpp`. No signed header
-  names `jumper::TestApplication`, so a reader who starts at `web.hpp` learns the longer way. Three newcomers of three met this.
-  Nothing there is untrue, so it is no row of section 1. It is the first sentence to add when `web.hpp` is signed again.
+- `http.hpp` sends the reader of a test to `jumper::HttpServer::url()`. Nothing there is untrue, and row 7 of section 1 shows the
+  shorter way in `web.hpp`, where a reader starts.
 - The login example of `web.hpp` leaves open only `GET /health`. The three probe names are in `ops.hpp`.
 - `async.hpp` shows a store inside `jumper::blocking`. With `jumper::SqlClient` behind that store it compiles and throws when it runs.
 - `jumper::with` takes a lambda that returns `jumper::blocking(...)`, and the context then ends before the work begins.
