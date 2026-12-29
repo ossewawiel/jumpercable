@@ -8,38 +8,107 @@
 //
 // The address, `jumper.datasource.url`:
 //   - `postgresql://host:port/database`, or `postgres://`, or either with `jdbc:` before it. The port is 5432 when it is
-//     left out. A host is a name, an IPv4 address, or an IPv6 address in square brackets.
-//   - After a `?` it may carry `sslmode`, `sslrootcert` and `application_name`, each as PostgreSQL's own client library
-//     reads it. `sslmode` is `prefer` when it is left out, as in that library and in PostgreSQL's JDBC driver: the
-//     connection is encrypted when the server offers it, and nobody checks who the server is. For a database on
-//     another network, set `sslmode=verify-full`.
-//   - Anything else in the address is a fault with JUMPER-SQL-0016, found without a connection: a user or a password
-//     before the host, several hosts, and a parameter that is not in this list. The user and the password are
-//     `jumper.datasource.username` and `jumper.datasource.password`.
+//     left out. A host is a name, an IPv4 address, or an IPv6 address in square brackets. A `%` and two digits stand
+//     for one byte, as in every URL.
+//   - After a `?` it may carry `sslmode`, `sslrootcert` and `application_name`.
+//   - Anything else is a fault with JUMPER-SQL-0016, found without a connection: a user or a password before the
+//     host, several hosts, no database, and a parameter that is not in this list. The user and the password are
+//     `jumper.datasource.username` and `jumper.datasource.password`, and a user name that is empty is the same fault.
+//
+// What decides a connection: the settings under `jumper.datasource`, and nothing beside them. The driver is built on
+// PostgreSQL's own client library, which also reads variables of the environment that begin with `PG`, a password
+// file and a service file. None of them decides here where a connection goes, who logs in, what the session is set
+// to, or whether the connection is encrypted:
+//   - The driver gives the library each of these itself: the host, the port, the database, the user, `sslmode`,
+//     `sslrootcert`, `application_name`, the settings of the session, and the ways of login that it takes. So
+//     `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGSSLMODE`, `PGSSLROOTCERT`, `PGAPPNAME`, `PGOPTIONS`, `PGTZ`,
+//     `PGDATESTYLE`, `PGCLIENTENCODING` and `PGREQUIREAUTH` do not count.
+//   - The password is `jumper.datasource.password`. When that setting is empty, no password is sent, from wherever:
+//     not `PGPASSWORD`, and not the password file. A server that asks for one is then refused with JUMPER-SQL-0015.
+//   - The driver asks for no service, sends no certificate of a client, and uses no encryption but TLS.
+//   - What the driver does not name stays as the library finds it: the keep-alive settings of TCP, and the lists of
+//     certificates that were withdrawn.
+//
+// Encryption, and the password:
+//   - `sslmode` is `prefer` when it is left out, as in PostgreSQL's own client library and in its JDBC driver: the
+//     connection is encrypted when the server offers it, and nobody checks who the server is. Whoever stands between
+//     the program and the database can then read and change what passes. For a database on another network, set
+//     `sslmode=verify-full` and `sslrootcert`: the name of a file with the certificate to trust, or the word `system`
+//     for the certificates of the operating system. `verify-full` and `verify-ca` without `sslrootcert` are a fault
+//     with JUMPER-SQL-0016. With `prefer` and `require` no certificate is checked, also when a file with one lies in
+//     the home folder of the user.
+//   - The driver sends the password as plain text only where nobody can read it on the way: when `sslmode` is
+//     `require` or stronger, or when the host is this computer, with an address of 127.x.x.x or ::1. Everywhere else
+//     it takes only a login that keeps the password to itself: `scram-sha-256`, or `md5`. A server that asks for the
+//     plain password there is refused with JUMPER-SQL-0015, and the fix names the two ways out: `sslmode=require`, or
+//     another way of login at the server. PostgreSQL's library alone would hand the password over.
+//
+// The session, from its login on, and again after every `reset`:
+//   - `TimeZone` is `UTC`. A time point that goes into a `timestamp` or a `date` column is stored as the time and the
+//     day in UTC, and `where day = :day` with a std::chrono::sys_days finds that day.
+//   - `DateStyle` is `ISO, YMD`: a date comes out as `2010-09-07`, in a cast to text too.
+//   - `client_encoding` is `UTF8`, and `standard_conforming_strings` is `on`: a backslash in `'...'` is a backslash.
 //
 // What a value is in PostgreSQL:
-//   - A bool is `boolean`. A whole number is `bigint`, and reads `smallint`, `integer` and `bigint`. A double is
-//     `double precision`, and reads `real` too. A text is `text`, and reads `text`, `varchar`, `char`, `name`, `uuid`,
-//     `json` and `jsonb`. A std::string also reads `numeric`, as its digits. A time point is `timestamptz`, with
-//     microseconds: what a time point holds below a microsecond is cut off on its way in. A std::vector<std::byte> is
-//     `bytea`.
+//   - A bool is `boolean`. A double and a float are `double precision`. A text is `text`. A time point is
+//     `timestamptz`, with microseconds: what a time point holds below a microsecond is cut off on its way in. A
+//     std::vector<std::byte> is `bytea`.
+//   - A whole number of a C++ type of at most 32 bits is `integer`: `int`, `short`, `std::int32_t`, `std::uint16_t`.
+//     A wider one is `bigint`: `long long`, `std::int64_t`, `std::size_t`, and `unsigned`, which does not fit in 32
+//     bits with a sign. PostgreSQL's JDBC driver does the same with `setInt` and `setLong`.
+//       - Either goes into a column of either width, and compares with one: PostgreSQL widens and narrows there by
+//         itself, and refuses a number that does not fit.
+//       - A function or an operator that takes `integer` takes no `bigint`. With a `long long` or a `std::size_t`,
+//         these need a cast, `:n::int`: `left`, `right`, `substring`, `lpad`, `rpad`, `repeat`, `round(x, n)`,
+//         `ntile`, `lag`, `lead`, `make_interval`, a date plus or minus a number, and `->` with a number on JSON. With
+//         an `int` they need none.
+//       - Two values of 32 bits are added and multiplied in 32 bits: `:a * :b` fails where the result needs more.
+//         Cast one of them: `:a::bigint * :b`.
 //   - A text that goes into a column of another type needs a cast in the statement: `:payload::jsonb`,
-//     `:birth_date::date`, `:id::uuid`. A column of another type comes out with a cast: `birth_date::text`.
-//   - `timestamp` without a time zone is refused as a time point, because it names no moment. Cast it:
-//     `placed at time zone 'UTC'`. The same holds for `date`, `time`, `interval`, arrays and types of your own: as text.
+//     `:birth_date::date`, `:id::uuid`, `:amount::numeric`. A null needs the cast that its value needs. A text that
+//     does not fit its cast is jumper::codes::value_refused.
+//   - Money, and every other number that must stay exact, is a text with `::numeric`. A double holds 15 digits, and
+//     PostgreSQL rounds a double to those on its way into `numeric`. It also rounds a double that goes into a column
+//     of whole numbers.
+//   - One statement takes at most 65,535 values, and each element of a list is one of them. A list stands inside
+//     `in (...)`. `= any(:ids)` wants an array, which is no value here.
+//
+// What a column is:
+//   - `boolean` reads as a bool. `smallint`, `integer` and `bigint` read as a whole number, and as a double. `real`
+//     reads as a float and as a double, and `double precision` as a double. `text`, `varchar`, `char`, `name`, `uuid`,
+//     `json` and `jsonb` read as a std::string. `numeric` reads as a std::string too, with its digits. `timestamptz`
+//     reads as a time point. `bytea` reads as a std::vector<std::byte>.
+//   - Every other type has no kind: `date`, `time`, `timestamp`, `interval`, an array, a type of your own, and the
+//     nothing that `pg_sleep` gives. `update()` drops such a column. To read one, cast it in the statement:
+//     `birth_date::text`, and `placed at time zone 'UTC'` for a `timestamp`, which holds UTC when this driver wrote it.
+//   - `sum` of a `bigint` column, `avg`, `round` and `extract` give `numeric`. Read a std::string, or cast:
+//     `sum(amount)::bigint`, `avg(age)::float8`.
 //
 // Which failure is which kind:
-//   - `23505`: jumper::codes::duplicate_key. `23503`: broken_reference. Every other code that begins with `23`:
-//     broken_constraint. `40P01`: deadlock. `40001`: serialization_failure. `57014` and `55P03`: statement_timeout.
-//     Codes that begin with `08`, the codes `25P03`, `57P01`, `57P02` and `57P03`, and a connection that closes:
-//     lost_connection.
-//     Codes that begin with `22`, `26`, `28`, `42` or `0A`: statement_refused. Every other code: database_failed.
-//   - `sqlstate` is this code. PostgreSQL has no number of its own beside it, so a fault has no `vendor_code`.
-//   - `constraint` is the name that PostgreSQL gives for the broken rule. `said` is its message line. Its detail line,
-//     which repeats the values of the row, is dropped.
+//   - `23505`: jumper::codes::duplicate_key. `23503` and `23001`: broken_reference. Every other code that begins with
+//     `23`: broken_constraint. `40P01`: deadlock. `40001`: serialization_failure. `57014` and `55P03`:
+//     statement_timeout, and `55P03` also comes from `nowait`. Codes that begin with `22`: value_refused.
+//     Codes that begin with `08`, the codes `25P03`, `25P04`, `57P01`, `57P02`, `57P03` and `57P05`, and a connection
+//     that closes: lost_connection.
+//     Codes that begin with `26`, `28`, `42` or `0A`, and a `copy` from or to the program: statement_refused. Every
+//     other code: database_failed.
+//   - `sqlstate` is this code. PostgreSQL has no number of its own beside it, so a fault has no `vendor_code`. A
+//     connection that could not be opened has no `sqlstate` as a rule: the library gives its sentence, and no code.
+//   - `answered` is `no` for a connection that closes, and for `08007` and `40003`, with which PostgreSQL says that it
+//     does not know either.
+//   - `constraint` is the name that PostgreSQL gives for the broken rule. `said` is its message line, which can hold a
+//     value. Its detail line, which repeats the values of the row, is dropped.
+//   - After a failure inside a transaction, PostgreSQL takes nothing but the end of that transaction. The driver
+//     reports that state, and `jumper::SqlConnection` says what follows from it.
 //
-// A statement that must end early is given up with a cancel request, on a connection of its own, as PostgreSQL asks.
-// That connection is no connection of the pool, and it carries no statement.
+// What the driver does for the pool:
+//   - A statement that must end early is given up with a cancel request, on a connection of its own, as PostgreSQL
+//     asks. That connection is no connection of the pool, and it carries no statement. The request counts as taken
+//     when the server has closed that connection: from then on it can hit no later statement.
+//   - A session is put back with `discard all`.
+//   - A named lock is an advisory lock of the session. It keeps out the sessions of the same database, and no other.
+//     Its number is 77431708279161 plus the hash of the name, as Java's `String.hashCode` counts it. Flyway numbers
+//     its lock in this way, so jumper-migrate and a Flyway that runs at the same moment keep each other out.
 #pragma once
 
 #include <jumper/container/container.hpp>
