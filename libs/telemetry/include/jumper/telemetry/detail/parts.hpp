@@ -157,6 +157,11 @@ template <class N> constexpr std::uint64_t counted(N by) noexcept {
     else return 0;
 }
 
+// Takes any argument, and is the worst match for each: a function with these parameters catches what no other takes.
+struct anything {
+    template <class T> constexpr anything(const T&) noexcept {}
+};
+
 template <class R> inline constexpr bool is_a_pool_call = false; // What `jumper::blocking` gives.
 template <class R> inline constexpr bool is_a_pool_call<pool_call<R>> = true;
 

@@ -113,14 +113,14 @@ public:
     /// `Telemetry::span`.
     void fail(detail::error_type type) && noexcept { failed(type.text()); }
 
-    // Not offered: a span in a variable, and the names that other libraries have for `set`.
-    template <class... A> void set(A&&...) & {
-        static_assert(detail::never<A...>, "jumper: use the span in the line that gets it: jumper::Span::current().set(\"shop.lines\", 3). "
-                                           "A span that is kept may have ended, and after a co_await it may be the span of other work");
+    // Not offered: a span in a variable, a name that is no text in quotes, and the names that other libraries have for `set`.
+    template <class X = void> void set(detail::anything, detail::anything) const& {
+        static_assert(detail::never<X>, "jumper: use the span in the line that gets it, with a name in quotes: jumper::Span::current().set(\"shop.lines\", 3). "
+                                        "A span that is kept may have ended, and after a co_await it may be the span of other work");
     }
-    template <class... A> void fail(A&&...) & {
-        static_assert(detail::never<A...>, "jumper: use the span in the line that gets it: jumper::Span::current().fail(\"out_of_stock\"). "
-                                           "A span that is kept may have ended, and after a co_await it may be the span of other work");
+    template <class X = void> void fail(detail::anything) const& {
+        static_assert(detail::never<X>, "jumper: use the span in the line that gets it, with a word in quotes: jumper::Span::current().fail(\"out_of_stock\"). "
+                                        "A span that is kept may have ended, and after a co_await it may be the span of other work");
     }
     template <class... A> void set_attribute(A&&...) {
         static_assert(detail::never<A...>, "jumper: write set(name, value): jumper::Span::current().set(\"shop.lines\", 3)");
@@ -330,8 +330,9 @@ namespace starters {
 ///   - A point in the histogram `http.server.request.duration`, in seconds, for the same requests, with
 ///     `http.request.method`, `url.scheme`, `http.route`, `http.response.status_code` and `error.type`.
 ///   - A request that its time limit, a stop or its client ended has a span and a point without a status: the
-///     server sends its 503 after the work has ended. An answer that the server makes itself, before any
-///     middleware, has no span and no point: a request that it cannot read, or one that is too large (D-82).
+///     server sends its 503 after the work has ended. Ended by its limit or by a stop, it is an error, with
+///     `error.type` as `timeout` or `stopped`. Ended by its client, it is none. An answer that the server makes
+///     itself, before any middleware, has no span and no point: a request that it cannot read, or one too large.
 ///   - A span of the kind CLIENT, and a point in `http.client.request.duration`, for every call of
 ///     `jumper::HttpClient` and of its awaiting form. Its name is the method. It has `http.request.method`,
 ///     `server.address`, `server.port`, `url.full` and `http.response.status_code`, and the point has all of these
@@ -347,14 +348,14 @@ namespace starters {
 ///   - `tracestate` travels with the trace. The library does not read it, and sends it on. One of more than 512
 ///     characters loses whole members: first those of more than 128 characters, then from the end.
 ///   - Every call of `jumper::HttpClient` sends `traceparent`, with the id of its own client span, and `tracestate`.
-///   - Every log line has `trace_id` and `span_id` of the code that writes it (OPS-04). jumper-log does that, also
-///     without this starter. With it, the span id is that of the innermost span.
+///   - Every log line of code that runs in a trace has its `trace_id` and `span_id` (OPS-04). jumper-log does that,
+///     also without this starter. With it, the span id is that of the innermost span.
 ///
 /// The start and the stop:
 ///   - `jumper::Telemetry` starts and stops in the phase `infrastructure`: first up and last down, so a span of a
 ///     stop function still gets out (APP-02).
 ///   - Its stop function sends the metrics once, and then the spans that wait, and tries nothing twice. It has what
-///     is left of `jumper.stop.timeout` less half a second, and at most 2 seconds, in real time also under a
+///     is left of `jumper.stop.timeout` less a tenth of a second, and at most 2 seconds, in real time also under a
 ///     `jumper::TestClock`. What did not go is dropped and counted, and one log line says how many. So a collector
 ///     that does not answer never makes a stop incomplete.
 ///   - After a stop that another component made incomplete, this stop function may never run (APP-03). What waits is
@@ -373,9 +374,9 @@ namespace starters {
 ///   - `otel.exporter.otlp.endpoint`, `http://localhost:4318`. The path of the kind is added to it.
 ///     `otel.exporter.otlp.traces.endpoint` and `otel.exporter.otlp.metrics.endpoint` are used as they are. 0.1 has
 ///     no TLS (JUMPER-HTTP-0002), so an address with `https` stops the start: send to a collector on the same host or
-///     in the same pod. An address with a user in it stops the start too. No fault, no log line and no
-///     `--jumper-config` shows an endpoint whole: they show its scheme, host and port, and never its path or its
-///     query, which can hold a key.
+///     in the same pod. An address with a user in it stops the start too. No fault and no log line shows an
+///     endpoint whole: they show its scheme, host and port, and never its path or its query, which can hold a key.
+///     `--jumper-config` shows `******`.
 ///   - `otel.exporter.otlp.headers`, none: `key1=value1,key2=value2`, sent with every batch. A pair is split at its
 ///     first `=`, and the value is decoded from `%XX`, so a space is `%20` and a comma `%2C`. It is a secret: give it
 ///     in the environment, as `OTEL_EXPORTER_OTLP_HEADERS`. Without TLS it crosses the network in the clear.
@@ -405,8 +406,9 @@ namespace starters {
 ///     `tracecontext` stops the start.
 ///   - `jumper.telemetry.follow-caller`, true: whether the trace of a request is the caller's. With `true`, the
 ///     caller chooses the trace id and says whether the trace is sampled. That is right inside a cluster, and it is
-///     Spring Boot's way. A stranger can then make this service record every request of his, or none, and no
-///     sampler stops him: a sampler by ratio decides by the trace id, which he chose. With `false`, the service
+///     Spring Boot's way. A stranger can then make this service record every request of his, or none. Of the
+///     samplers only `always_on` and `always_off` take that choice from him: one with `parentbased_` does what his
+///     flag says, and one by ratio decides by the trace id, which he chose. With `false`, the service
 ///     reads neither `traceparent` nor `tracestate` of a request: each request begins a trace of its own, and the
 ///     sampler decides alone. Set `false` on a service that strangers reach, unless a proxy in front removes both
 ///     headers.

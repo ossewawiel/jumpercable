@@ -193,17 +193,13 @@ struct RecordedMetric {
 ///     time, and `advance` does not wait for them. So a test of a time limit sends its request from a second thread
 ///     and moves the clock from its own.
 ///   - A database: the settings name a database that is only for tests, and the start applies the migrations. 0.1
-///     gives a test no database of its own (D-82), so the test keeps itself apart:
-///       - Statements of the test's own run over one connection, between `begin` and `rollback`, and leave nothing:
-///         `jumper::SqlConnection one = app.component<jumper::SqlClient>().connection();`
-///       - Code that takes a `jumper::SqlClient&` commits, and its rows stay. Give each test keys of its own, and
-///         delete what must be gone at the beginning of the test, never at its end: a test that fails deletes nothing.
-///       - Tests that share one database do not run side by side.
+///     makes no database for a test. Two tests run at the same time when each works over one connection between
+///     `begin` and `rollback`, or when each has a database that the test runner made. Any others run one after the
+///     other. `examples/test-against-a-database.cpp` shows the three ways.
 ///
 /// It cannot be copied, moved or returned from a function. A fixture holds it as a member, below the fakes and the
-/// clock. Destroy it as what it is: `jumper::Application` has no virtual destructor, so no
-/// `std::unique_ptr<jumper::Application>` owns one. After an incomplete stop (JUMPER-APP-0003) the components that
-/// were left behind may still use the fakes: end the test process then.
+/// clock. After an incomplete stop (JUMPER-APP-0003) the components that were left behind may still use the fakes:
+/// end the test process then.
 ///
 ///     jumper::TestApplication app{jumper::Config::of({{"orders.api-key", "test"}}), jumper::starters::async, jumper::starters::web, orders, api};
 ///     app.start();
@@ -215,11 +211,13 @@ public:
     explicit TestApplication(Config config, const L&... list) : Application(detail::for_a_test(std::move(config)), detail::test_starter, list...) {
         provide<detail::test_record>(*this);
     }
-    // Not offered: a list without settings.
+    // Not offered: a list without settings, and a copy.
     template <class First, class... L>
         requires(!std::is_convertible_v<First &&, Config>)
     explicit TestApplication(First&&, const L&...) : TestApplication(Config::of({})) {
-        static_assert(detail::never<First>, "jumper: the settings come first: jumper::TestApplication app{jumper::Config::of({}), jumper::starters::web, orders}");
+        constexpr bool is_a_copy = std::is_base_of_v<Application, std::remove_cvref_t<First>>;
+        static_assert(is_a_copy, "jumper: the settings come first: jumper::TestApplication app{jumper::Config::of({}), jumper::starters::web, orders}");
+        static_assert(!is_a_copy, "jumper: a test application cannot be copied or moved. Build it where it is used, or hold it as a member of a fixture");
     }
 
     /// As `Application::start`. A start that fails throws the same `jumper::StartupFailed`, with the same faults.

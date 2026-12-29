@@ -4,6 +4,17 @@
 // for tests. The start applies the migrations, so the tables are those of production. Each test leaves no row behind:
 // it works over one connection, between `begin` and a `rollback`.
 // The first test needs no database at all: `check()` reads the settings and the migration files, and opens nothing.
+//
+// Two tests at the same time. 0.1 makes no database for a test, so there are three ways:
+//   1. Each test works over one connection, between `begin` and `rollback`, as the tests below do. Nobody else sees
+//      its rows, so such tests run at the same time on one database. Two starts at once wait for each other while
+//      the migrations run, and two tests that insert the same key wait for each other too.
+//   2. Code that takes a `jumper::SqlClient&` commits, and its rows stay. Tests of such code run at the same time only
+//      with a database each. The test runner makes the databases before the tests start, with `createdb shop_test_1`
+//      and so on, and gives each test process the name of its own: here as its first argument.
+//   3. On one database, tests of code that commits run one after the other. Each uses keys of its own, and deletes at
+//      its beginning what must be gone. Never at its end: a test that fails deletes nothing, and the next run meets
+//      its rows.
 #include <jumper/jumper.hpp>
 #include <jumper/migrate/migrate.hpp>
 #include <jumper/postgres/postgres.hpp>
@@ -24,9 +35,11 @@ constexpr auto describe(jumper::type<Account>) {
 
 void none(jumper::Registry&) {} // The application under test is the four starters alone.
 
+std::string database = "shop_test"; // The first argument of this program names another one: the second way above.
+
 // The settings of every test here: nothing of the machine leaks in, so the address of the test database stands here.
 jumper::Config settings() {
-    return jumper::Config::of({{"jumper.datasource.url", "postgresql://localhost:5432/shop_test"},
+    return jumper::Config::of({{"jumper.datasource.url", "postgresql://localhost:5432/" + database},
                                {"jumper.datasource.username", "shop_test"},
                                {"jumper.datasource.password", "shop_test"},
                                {"jumper.datasource.hikari.maximum-pool-size", "2"},
@@ -83,7 +96,8 @@ bool an_edited_migration_stops_the_start() {
     }
 }
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc > 1) database = argv[1];
     int failed = 0;
     if (!the_settings_and_the_migrations_have_no_fault()) ++failed, std::puts("the settings or the migrations have a fault");
     if (!a_row_becomes_a_struct()) ++failed, std::puts("a row does not become a struct");
