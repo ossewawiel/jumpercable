@@ -28,7 +28,7 @@ Contracts: DATA-03, DATA-04, DATA-05, CTX-05.
     of D-69 makes one of them more likely: `:n * 2` with an `int` of 2000000000 is `22003`. A handler that answered 400 for the whole code
     would hide a fault of the server from everybody.
   - *So the header says:* answer 400 only where the handler knows which value the failure is about, and `sqlstate` tells the case.
-    `examples/handle-a-database-failure.cpp` casts one text to a date, and answers 400 for `22007` and `22008` alone. A name that is too
+    `examples/handle-a-database-failure.cpp` casts one text to a date, and answers 400 for `22007`, `22008` and `22009` alone. A name that is too
     long passes on as a fault.
   - *Not chosen: two codes,* one for a text that does not fit its cast and one for the rest. The classes of PostgreSQL do not divide
     that way: `22003` is a caller's number in one statement and the program's sum in the next.

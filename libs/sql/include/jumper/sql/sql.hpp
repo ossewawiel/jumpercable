@@ -672,7 +672,8 @@ public:
     /// were. For every other statement it returns 0.
     /// It runs a statement of any kind, and drops rows that come back: `begin`, `call`, and a `select` that is run for
     /// what it does. One kind is refused, with JUMPER-SQL-0013: a statement that wants data from the program or sends
-    /// a stream, such as PostgreSQL's `copy ... from stdin`.
+    /// a stream, such as PostgreSQL's `copy ... from stdin`. Through the client, `set` and `begin` are refused too, as
+    /// `SqlClient::sql` says.
     std::int64_t update() const { return detail::sql_affected(*detail::sql_run(call_)); }
 
     explicit SqlStatement(detail::sql_call call) : call_(std::move(call)) {} // For the library.
@@ -711,8 +712,9 @@ private:
 ///     make it. The database has ended the transaction then, and the connection still wants its `rollback` before the
 ///     next `begin`.
 ///
-/// A connection that broke. After JUMPER-SQL-0011 a kept connection is of no more use. Every later statement on it
-/// throws JUMPER-SQL-0004 (`why` is `lost`), and nothing is sent: take a new connection.
+/// A connection that broke. After JUMPER-SQL-0011, and after JUMPER-SQL-0010 with `answered` as `no`, a kept connection
+/// is of no more use. Every later statement on it throws JUMPER-SQL-0004 (`why` is `lost`), and nothing is sent: take
+/// a new connection.
 ///
 /// Use. It is for one thread at a time, and one statement at a time: a second statement while the first has not ended
 /// throws JUMPER-SQL-0004. So does a statement that is kept longer than its connection.
@@ -785,9 +787,10 @@ private:
 /// Which code a call gets that found no connection. The state of the pool at that moment decides, whichever limit
 /// ended the wait: `connection-timeout`, or `timeout(...)` of the statement.
 ///   - The pool has a connection open: JUMPER-SQL-0012. Every connection was in use, or still being opened.
-///   - The pool has none open: JUMPER-SQL-0015, with what the last attempt to open one said. The database is the
-///     cause then, and not the load. An attempt that fails while none is open ends the calls that wait at once, with
-///     the same code: the library does not try again for them.
+///   - The pool has none open: JUMPER-SQL-0015, with what the last attempt to open one said. When no attempt has
+///     ended yet, `said` is absent: a short `timeout(...)` can end while a healthy database still logs in. An attempt
+///     that fails while none is open ends the calls that wait at once, with the same code: the library does not try
+///     again for them.
 ///
 /// A statement, and the work that runs it (DATA-05, CTX-05):
 ///   - A statement takes a connection, runs, and gives the connection back. It has no time limit of its own, unless
@@ -972,9 +975,10 @@ inline constexpr Starter sql{"sql", detail::sql_parts};
 } // namespace starters
 
 namespace codes {
-/// A statement that cannot be sent as it is written. It is found when the statement runs, before anything is sent,
-/// and only in the text and the values that would be sent. Details: `what`, and `name`
-/// where there is one. `what` is `value_missing` (the text holds a name that got no value), `value_unused` (a `param`
+/// A statement that cannot be sent as it is written. It is found before anything is sent. A number or a time that no
+/// database holds throws at `param`, and a text of more than 16 parts throws where the parts are joined. Every other
+/// case throws when the statement runs, and only for the text and the values that would be sent. Details: `what`, and
+/// `name` where there is one. `what` is `value_missing` (the text holds a name that got no value), `value_unused` (a `param`
 /// whose name stands in no part of the text), `empty_list`, `value` (a number or a time that no database holds, a
 /// text with a zero byte, or a field that is no single value), `text` (the database's own marker outside quotes, or a
 /// comment that the database would run as code), `limit` (a time limit that is not above zero) or `parts` (a text of
@@ -1050,8 +1054,8 @@ inline constexpr Code datasource_refused{"JUMPER-SQL-0016"};
 /// division by zero.
 /// It can be a value of the caller, and it can be a fault of the program: a division by zero, a sum that outgrew its
 /// type, a sequence at its end. So a handler answers 400 only where it knows which value the failure is about, and
-/// lets every other case pass as the fault that it is. `sqlstate` tells the case. With PostgreSQL: `22007` and `22008`
-/// for a text that is no date, `22P02` for a text that is no number or no UUID, `22001` for a text that is too long,
+/// lets every other case pass as the fault that it is. `sqlstate` tells the case. With PostgreSQL: `22007`, `22008` and
+/// `22009` for a text that is no date, `22P02` for a text that is no number or no UUID, `22001` for a text that is too long,
 /// `22003` for a number out of range, `22012` for a division by zero. The details are those of the failures above.
 inline constexpr Code value_refused{"JUMPER-SQL-0017"};
 } // namespace codes

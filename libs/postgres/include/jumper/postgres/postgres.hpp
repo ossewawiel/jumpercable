@@ -30,6 +30,8 @@
 //   - `PGTZ` and `PGDATESTYLE` have no parameter. The library sends them to the server after the driver's own
 //     settings, and the server takes the later ones. So the driver does not rely on what it sent: see "The session".
 //     `PGGEQO` is the third of that kind. It changes how the server plans a large join, and no result.
+//   - Without `sslrootcert`, the driver names a file that is not there. So a `root.crt` in the home folder of the user
+//     is not read, and decides nothing.
 //   - The driver sends no certificate of a client, and uses no encryption but TLS.
 //
 // Encryption, and the password:
@@ -48,7 +50,7 @@
 //     plain password there is refused with JUMPER-SQL-0015, and the fix names the two ways out: `sslmode=verify-full`
 //     with `sslrootcert`, or another way of login at the server. PostgreSQL's library alone would hand the password
 //     over, to whoever answers.
-//   - A server that asks for no password at all is accepted: nothing is sent to it. Who that server is, only
+//   - A server that asks for no password at all is accepted: no password is sent to it. Who that server is, only
 //     `verify-full` tells.
 //
 // The session, from its login on, and again after every `reset`:

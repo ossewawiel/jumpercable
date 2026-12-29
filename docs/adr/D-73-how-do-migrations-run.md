@@ -77,7 +77,9 @@ database that the Spring probe migrated, started with ours, and the other way ro
   empties the search path makes the insert into the table of the library fail, and the `create table` of the next file too (08,
   section 5). Flyway restores the role and the schema before each file (08, F-20). So the library puts the settings back as they were
   after the login, at both places. It must not lose the lock while it does: on PostgreSQL `reset all` keeps a lock of the session, and
-  `discard all` drops it (08, section 5). That is text of jumper-migrate, for the database that it runs on, as the statement that makes
+  `discard all` drops it (08, section 5). There it sends `set session authorization default`, `reset role` and `reset all`, because
+  `reset all` leaves a role as it is. Then it sets the four settings of the driver again, because `reset all` goes back to what `PGTZ` and
+  `PGDATESTYLE` gave (D-72). The first of the three statements was read in the server's source and not seen to work: the builder tests it. That is text of jumper-migrate, for the database that it runs on, as the statement that makes
   the table is. After the run the connection goes back to the pool like every kept one (D-70).
 - **The keys.** `jumper.flyway.enabled` and `jumper.flyway.locations`, which mean what Spring Boot's keys mean (D-39; 08, F-18), with one
   difference: a location is a folder on the disk. `filesystem:` before a path is read. `classpath:`, Spring's default, is a fault that says

@@ -116,6 +116,10 @@ P-13 to P-19. Nothing of it was run.
   and a connection must not depend on what it does not show. How the promise is kept, part by part:
   - *Every parameter.* The driver gives the library every parameter that the library knows, which the library lists itself, each from
     the settings or with the library's own default. A variable counts only for a parameter that was not given.
+    Two rules for the builder: `service` is left out, because an empty one fails the connection, and a parameter that is a number gets a
+    number, such as `connect_timeout=0`.
+  - *A certificate in the home folder.* Without `sslrootcert`, the library reads `root.crt` in the home folder of the user, and then checks
+    the server. With `prefer`, a check that fails makes it try again without encryption. So the driver names a file that is not there.
   - *An empty password.* When the parameters go as an array, an empty value counts as not given, and `PGPASSWORD` applies. In a
     connection string, `password=''` stays empty and wins (08, P-13). The password file is still read for an empty password, unless the
     parameter `passfile` names a file that is not there (08, P-14). So the driver sends a connection string, with both. The promise "an
