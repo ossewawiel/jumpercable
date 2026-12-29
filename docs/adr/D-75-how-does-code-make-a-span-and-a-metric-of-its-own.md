@@ -4,7 +4,7 @@ Proposed 2026-12-29 by the designer of issue #1, stage 2.
 The facts behind it are in `docs/research/09-operations-and-test-facts.md`, cited here as 09 with the number of a row.
 Not closed: only the owner closes a decision.
 
-Contracts: OPS-02, OPS-04, CTX-05.
+Contracts: OPS-02, OPS-04, and CN-20 with CTX-01 for the trace that the span belongs to.
 
 ## A span
 
@@ -21,13 +21,26 @@ Contracts: OPS-02, OPS-04, CTX-05.
   2. The two function forms. *Recommended.*
   3. A mark on a function, as Spring's `@Observed`. C++ has no such thing without reflection (D-04).
 - **The span that runs.** `jumper::Span::current()` gives it, for an attribute or a failure: `jumper::Span::current().set("shop.lines", 3)`.
-  It is a handle for one line and cannot be copied. Without a span, and without the starter, it does nothing. So a domain class can
-  set an attribute and still run in a unit test with no application.
+  It is a handle for one line. `set` and `fail` work only on the temporary that `current()` returns, so a span that is kept in a
+  variable does not compile: `auto here = jumper::Span::current(); co_await ...; here.set(...)` gets a sentence. A copy of the handle
+  would be a pointer to a span that may have ended, and after a `co_await` it could be the span of other work. Without a span, and
+  without the starter, the call does nothing. So a domain class can set an attribute and still run in a unit test with no application.
 - **A failure.** An exception that leaves the code makes the span an error, and passes on. `error.type` is the code of a
   `jumper::Error`, and `_OTHER` for any other exception (09, SC-22). The text of the exception is never sent (D-76).
-  `jumper::Span::current().fail("out_of_stock")` is for a failure that is no exception.
+  `jumper::Span::current().fail("out_of_stock")` is for a failure that is no exception. Its word stays when an exception leaves the
+  span afterwards.
+- **How the span learns of the exception.** Both forms are `try { ... } catch (...) { mark; throw; }`. The first design asked
+  `std::uncaught_exceptions()` in a destructor. A coroutine that is destroyed while another exception passes, and code that runs
+  inside a `catch` block, give that count the wrong answer. Inside the `catch` the library reads the exception that is caught, and
+  nothing else. A `jumper::Cancelled` marks nothing.
+- **The bodies are in a header.** The form for a task is a template over the result of the task, so its body is in
+  `telemetry/detail/parts.hpp`, as the bodies of jumper-async are in `async/detail/functions.hpp`. A library cannot hold it for a
+  type of the user. A sketch awaits a span around a task whose result is a type in an unnamed namespace: Clang refuses that file
+  when the body is missing.
 - **A call that blocks.** `jumper::blocking(...)` is no task (`async.hpp`), so it cannot be the work of a span. The span goes inside it,
-  around the plain code. The compiler says what `jumper::blocking` says everywhere.
+  around the plain code. The compiler says what `jumper::blocking` says everywhere. A lambda that returns `jumper::blocking(...)`
+  is refused with a sentence of its own: the span would end before the work begins. The signed `jumper::with` has the same hole for
+  such a lambda, and D-82 names it.
 - **Limits.** A span keeps 128 attributes, which is OpenTelemetry's default (09, OT-17). A text is cut at 1024 bytes. OpenTelemetry
   has no limit there by default: the number is this library's, so that one span cannot carry a whole document to the collector.
 - **The cost if we are wrong.** A span that begins in one function and ends in another cannot be written: a message that waits in a
@@ -44,12 +57,20 @@ Contracts: OPS-02, OPS-04, CTX-05.
 - **The value of an attribute** is a number, a `bool` or a text. A struct does not compile. For a counter and a histogram each
   different set of values is a sum of its own, and one instrument keeps 2000 sets (09, OT-26). The header says: never an id.
   The compiler cannot check that.
+- **An attribute is written in the call.** It holds a view of its text and no copy. The header says so at the class.
+- **The guesses that get a sentence.** A name of a counter, of a histogram or of an attribute that is made at run time,
+  `span("name")` without work, `span(name, a, b)`, attributes without braces, `increment`, `timer`, `gauge`, `start_span`,
+  `set_attribute` and `setAttribute`. One attribute in one pair of braces, `add(1, {"shop.channel", "web"})`, is the slip that a
+  newcomer made first, so it compiles and means what it says.
 
 ## A counter and a histogram
 
 - **The proposal.** `telemetry.counter("shop.orders.placed", "{order}")` and `telemetry.histogram("shop.pricing.duration", "s")` return a
   reference that is good until the application is destroyed. A component makes them once, in its constructor. `add` and `record`
   never wait and never throw.
+- **A counter only grows.** `add` takes any whole number. A number below zero adds nothing: with an unsigned parameter, `add(-1)`
+  would add about 1.8e19, and two of three compilers say nothing. A fraction does not compile. A histogram records no value
+  below zero, no infinite one and none that is no number.
 - **Two kinds, and no more in 0.1.** OpenTelemetry has seven (09, OT-24). A counter and a histogram carry the two contracts and the
   first judge, whose two metrics are counters. A gauge and an up-down counter are in D-82.
 - **No `Timer`.** Micrometer's timer keeps a count, a total and a maximum. OpenTelemetry has no timer: a duration is a histogram in
@@ -57,7 +78,7 @@ Contracts: OPS-02, OPS-04, CTX-05.
   `std::chrono` duration and turns it into seconds. `telemetry.timer(...)` does not compile, and says what to write.
 - **The bounds follow the unit.** A histogram with the unit `s` gets the bounds that the conventions advise for the duration of a
   request (09, SC-12). Any other gets OpenTelemetry's default bounds, which fit milliseconds and counts (09, OT-25). 0.1 has no way to
-  set bounds.
+  set bounds. The header lists both sets of bounds at `histogram()`, so that a reader sees how coarse they are for a weight in kilograms.
 - **The same name twice.** A second component that asks for the same name with the same kind and unit gets the same instrument. With
   another kind or unit, the call throws `JUMPER-TELEMETRY-0002`, in the constructor of the second component, so the start fails.
 - **A class that is built by hand** takes `jumper::Telemetry::none()`, as it takes `jumper::Logger::none()` (D-45).
@@ -81,7 +102,7 @@ A row with † is from the designer's memory of Spring, and no page was read for
 ## Where it shows
 
 `libs/telemetry/include/jumper/telemetry/telemetry.hpp`, `examples/trace-and-measure-your-own-work.cpp`, `examples/sketches/telemetry.cpp`,
-and seven files in `examples/wrong/`.
+and thirteen files in `examples/wrong/`.
 
 ## Codes
 

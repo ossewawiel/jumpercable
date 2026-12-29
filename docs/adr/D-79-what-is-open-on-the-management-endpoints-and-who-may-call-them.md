@@ -1,4 +1,4 @@
-# D-79. What is open on the management endpoints, on which port, and who may call them?
+# D-79. What is open on the management endpoints, and who may call them?
 
 Proposed 2026-12-29 by the designer of issue #1, stage 2.
 The facts behind it are in `docs/research/09-operations-and-test-facts.md`, cited here as 09 with the number of a row.
@@ -20,7 +20,11 @@ What a stranger could want from these endpoints:
 | Read a secret or a setting | An endpoint for the environment or the settings | 0.1 has none |
 | Read data of a customer | The text of a fault in a health answer. A value in a metric | A failed check shows a code, never a text. An attribute is what the program chose to record |
 | Make the service log everything | A POST to a logger | Off until a second setting allows it |
-| Wear the service out | Many calls of `health`, each of which asks the database | A check runs once a second at most (D-78) |
+| Hide what he does next | A POST that sets `root`, or `jumper.ops`, to `OFF` | The same setting. And each change writes its line whatever the levels are |
+| Fill the memory | A POST for each of a million names of loggers | The service keeps 1000 names that no code asked for. One more is 400 |
+| Use the browser of an operator | A page of another site that sends the POST | 415 without `content-type: application/json`, so the browser asks first, and nothing here says yes. DNS rebinding stays open: see below |
+| Wear the service out | Many calls of `health`, each of which asks the database | One run of a check at a time, and once a second at most (D-78) |
+| Restart the pod, or take it out of traffic, by load | Fill the pool that the probes need | Liveness and plain readiness wait for no pool. A check keeps its last answer for 30 s (D-78) |
 | Take the service out of traffic | Nothing: no endpoint changes readiness | |
 
 ## The proposal
@@ -33,12 +37,14 @@ What a stranger could want from these endpoints:
 4. **The one action is off by default.** `management.endpoint.loggers.access` is `read-only` unless the settings say `unrestricted`.
    Spring Boot's default is `unrestricted` (09, AC-3). A POST then answers 405 with `allow: GET`. Spring documents no status for
    this case, and its own test takes 404 or 405 (09, AC-4).
-5. **The port is the application's by default,** as in Spring Boot (09, AC-8). The endpoints are routes of the web starter, so they pass
-   the middleware of the application, as the Actuator passes the filters of a Spring application (09, JU-7).
-6. **`management.server.port` gives a port of its own,** which opens before the startup tasks and has none of the application's
-   middleware. It cannot be built on the signed `web.hpp` as it stands: D-82 has the need. Until then a value for the setting stops the
-   start, with `why` as `port`. A setting that is passed over would leave the endpoints on the public port of a program whose author
-   believes that they are elsewhere.
+5. **The port is the application's,** as it is by default in Spring Boot (09, AC-8). The endpoints are routes of the web starter, so
+   they pass the middleware of the application, as the Actuator passes the filters of a Spring application (09, JU-7).
+6. **0.1 has one port.** `management.server.port` and `management.server.address` stop the start with `JUMPER-OPS-0001`, `why` as
+   `port`. A setting that is passed over would leave the endpoints on the public port of a program whose author believes that they
+   are elsewhere. That holds for the address alone too: an operator who writes `127.0.0.1` there expects closed endpoints.
+   The first design described the second port at length, with a public type, and refused it in the same breath. A reader could
+   not follow its own security advice, "only with a port of its own". The section, the type `jumper::Management` and the sketch
+   are gone. A second port is a new design, when jumper-web can serve one (D-82).
 7. **Nothing that an endpoint answers holds** a setting, a secret, the text of a fault or of an exception, a value of an SQL statement,
    or a header or a body of a request.
 
@@ -52,16 +58,20 @@ What a stranger could want from these endpoints:
   the judge plants for OPS-05 sets `read-only` in the original, so the judge already knows the answer of a closed action.
   - *Option:* Spring Boot's default, `unrestricted`. Then exposing `loggers` on the application's port is enough to hand the action to
     everybody who reaches that port.
+  - *The advice in the header:* switch it on only where a proxy or a network rule keeps strangers from `/actuator/loggers`.
+  - *What stays open with `unrestricted`.* A page in a browser that reaches the port under a host name of its own (DNS rebinding)
+    counts as the same site, so the browser asks nobody. 0.1 does not check the `Host` header. The header names this stranger.
+  - *The media type.* A POST without `content-type: application/json` is 415. A browser sends `text/plain` to another site
+    without asking first, and asks first for JSON (09, R2-7 †). Spring Boot's Actuator also takes JSON only †.
 - **Point 5 follows Spring Boot** and the first judge. *The price:* a probe on the application's port waits behind the same event loops
   as the traffic. CN-03 asks for an answer within 50 ms at saturation. Liveness and readiness read memory, so the handler is fast.
-  The queue before it is not in the hands of this module. And a middleware that asks for a login asks the probes too: the header
-  says how to leave them open by name.
-  - *Option:* a port of its own by default. Then a probe never meets the traffic, and a program that only lists the starter has a
-    second open port that nobody chose. Spring Boot's documentation also warns that a probe on such a port can pass while the main
-    port takes nothing (09, AC-11).
-- **Point 6: on which address.** `management.server.address` is every address by default, as in Spring Boot (09, AC-8): a kubelet reaches
-  a pod by its address, and not by `127.0.0.1`. So the port of its own is no login. It is a door that a network policy can close, which
-  the application's port cannot be.
+  The queue before it is not in the hands of this module. And a middleware that asks for a login asks the probes too. The header
+  lists the three names to leave open, `GET /actuator/health`, `GET /actuator/health/liveness` and
+  `GET /actuator/health/readiness`, and says what happens otherwise: the platform restarts the pod again and again.
+  `examples/run-code-around-every-request.cpp` leaves them open in its login.
+- **Point 6.** *The price:* 0.1 has no door that a network policy can close for the endpoints alone. A proxy in front, or a
+  middleware of the program, is the only guard for `loggers`. Spring Boot's documentation also warns that a probe on a port of its
+  own can pass while the main port takes nothing (09, AC-11).
 - **Point 2.** *The price:* a file from Spring Boot with `*` stops the start, and the fault says to name the endpoints.
 
 ## Does the owner sign these headers?
@@ -83,7 +93,7 @@ known. The settings of this record stay, and get stricter companions.
 
 - If `read-only` annoys more than it protects, the default changes in one place, and that is a change of behaviour under a Spring name
   in the other direction: easy.
-- If the port of its own is needed for G1 (CN-03) and the need of D-82 is refused, 0.1 has no such port.
+- If a port of its own is needed for G1 (CN-03), 0.1 has none, and it is a design of its own.
 
 ## What would reopen it
 
@@ -99,16 +109,20 @@ The security review of 0.3. The lifecycle part of the probe judge, when it reads
 | `management.endpoint.loggers.access` is `unrestricted` by default (09, AC-3) | Change | `read-only` by default. A POST answers 405 until the settings say `unrestricted` |
 | An operation that the access forbids has no route; the status is not documented (09, AC-4) | Change | 405, with `allow: GET` |
 | The endpoints are on the application's port by default (09, AC-8) | Keep | The same |
-| `management.server.port` gives the endpoints a port of their own, and `-1` switches them off (09, AC-8) | Change | In 0.1 any value stops the start with JUMPER-OPS-0001, until jumper-web can serve a second port (D-82, 7a). The header says what the port does then |
+| `management.server.port` gives the endpoints a port of their own, and `-1` switches them off (09, AC-8) | Drop | 0.1 has one port. Any value stops the start with JUMPER-OPS-0001 |
+| `management.server.address` (09, AC-8) | Drop | It stops the start too |
+| A POST to a logger takes JSON † | Keep | 415 without `content-type: application/json` |
+| A level for any name of a logger † | Change | The same, for at most 1000 names that no code asked for. One more is 400 |
 | The Actuator passes the filters of the application (09, JU-7) | Keep | The endpoints pass the middleware of the application, on its port |
 | With Spring Security, every endpoint but `health` needs a login (09, AC-10) | Drop | 0.1 has no login. SEC-07 comes with 0.3 |
 | `/livez` and `/readyz` on the main port (09, AC-11) | Drop | Not in 0.1 |
 
 ## Where it shows
 
-"What is open, and who may call", "A port of its own" and "Where this differs from Spring Boot" at the top of
-`libs/ops/include/jumper/ops/ops.hpp`. `examples/change-a-log-level-while-running.cpp`.
+"What holds everywhere" at the top of `libs/ops/include/jumper/ops/ops.hpp`, and the endpoints and the settings at its starter.
+`examples/change-a-log-level-while-running.cpp`, and the login of `examples/run-code-around-every-request.cpp`.
 
 ## Codes
 
-`JUMPER-OPS-0001`, `management_setting_refused`. Details: `key`, `value`, `why`.
+`JUMPER-OPS-0001`, `management_setting_refused`. Details: `key`, `value`, and `why`: `wildcard`, `endpoint`, `access`, `details`,
+`member`, `telemetry` or `port`.

@@ -198,6 +198,7 @@ Research date: 2026-12-29. The headers of jumper-telemetry, jumper-ops and jumpe
 - AC-31, and the versions in which `info` and `env` changed their defaults.
 - AC-27 and AC-28 hold for Logback. Log4j2 was not read.
 - OT-28 is from memory.
+- Every row of section 10.
 - Whether opentelemetry-cpp counts the spans that its batch processor drops. Nobody read its code.
 - No collector was run. Nobody sent a batch and read what arrived.
 - Micrometer and Logback were read on their main branches, and not at the versions that Spring Boot 4.2.1 pins.
@@ -215,6 +216,26 @@ Research date: 2026-12-29. The headers of jumper-telemetry, jumper-ops and jumpe
 | JU-5 | A counter: `{"availableTags":[],"measurements":[{"statistic":"COUNT","value":28.0}],"name":"timewarp.events.received"}`. With a tag: `availableTags` holds `{"tag":"verdict","values":[...]}`, and `?tag=verdict:STORED` gives the count of that value alone. An unknown metric is 404 |
 | JU-6 | The answers for a logger and for a metric carry `Content-Disposition: inline;filename=f.txt`. Spring MVC adds it to a path whose last part has a dot |
 | JU-7 | The answers of the actuator carry the header that the application's own filter adds to every answer |
+| JU-8 | The values of the tag `verdict` come as `["STORED","BYTE_IDENTICAL","REJECTED"]`. That is the order in which the judge's requests first made each value |
+| JU-9 | The answer for a counter has no `baseUnit`: the counters of the original have no unit |
+
+## 10. Facts that the review of the headers added
+
+A reviewer attacked the first headers and named facts that this file did not have. The designer read none of these pages. Each row is
+a claim until a fact checker reads the page, so each carries †.
+
+| # | Fact | Where it comes from |
+|---|---|---|
+| R2-1 † | A resource names its SDK: `telemetry.sdk.name`, `telemetry.sdk.language` and `telemetry.sdk.version`. The language of C++ is `cpp` | The designer's memory of [O7] |
+| R2-2 † | The value of `OTEL_EXPORTER_OTLP_HEADERS` is a list of `key=value` with commas, in the form of W3C Baggage: a value is percent-encoded | The reviewer read [O3] |
+| R2-3 † | A `tracestate` that is too long loses whole members: first those of more than 128 characters, then members from the end | The reviewer read [W1] |
+| R2-4 † | A periodic metric reader sends once more when the SDK shuts down | The reviewer read [O12] |
+| R2-5 † | A sampler by ratio decides from the trace id alone. So a caller who chooses the trace id chooses the outcome | The reviewer ran the rule of [O8] by hand |
+| R2-6 † | Spring Boot gives a timer the `baseUnit` `seconds` | The reviewer's memory |
+| R2-7 † | A page in a browser can send a POST with `text/plain` to another site without asking that site first. With `application/json` the browser asks first | The reviewer's memory of the Fetch standard |
+| R2-8 † | `management.health.db.enabled` as `false` takes the indicator `db` away | The designer's memory of [R] endpoints.html |
+| R2-9 † | A Kubernetes probe asks every 10 seconds by default, and takes a pod out after three failures | The designer's memory |
+| R2-10 † | Spring Boot reads a key with dots in a YAML file as the same key in nested form | The designer's memory |
 
 ## References
 

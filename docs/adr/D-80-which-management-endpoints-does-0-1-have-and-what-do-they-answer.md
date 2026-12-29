@@ -9,7 +9,10 @@ Contracts: OPS-01, OPS-05, the endpoint half of OPS-02. Cloud rule: CN-23.
 ## The endpoints
 
 - **The proposal.** Five: `health`, `info`, `loggers`, `metrics` and `conditions`, at Spring Boot's paths under `/actuator`, with Spring
-  Boot's JSON. The header has the table.
+  Boot's JSON.
+- **The header shows the JSON itself.** For each endpoint it has the path, the status and one whole answer. A newcomer had to take
+  the members `statistic`, `value`, `details` and `components` from the knowledge of Spring Boot. A reader who does not have that
+  knowledge now finds each member in the header. The answers there are those that the first judge recorded (09, JU-1 to JU-5).
 - **The reason.** The map says "Keep" for the Actuator, CN-23 calls its health body the sensible default, and the first judge compares
   the answers byte for byte as JSON (09, JU-1 to JU-5). A probe, a dashboard or a script that knows the one then works with the other.
 - **Every answer is `application/json`.** Spring Boot has a media type of its own, with the word "spring" in it (09, AC-7), and
@@ -26,8 +29,12 @@ Contracts: OPS-01, OPS-05, the endpoint half of OPS-02. Cloud rule: CN-23.
   Both are what Spring Boot does with Logback (09, AC-25, AC-26, AC-28; JU-4).
 - **The levels** are the six of `jumper::Level`, read in any case (09, AC-27). `FATAL` is 400: jumper-log has no such level, and Logback
   turns it into ERROR in silence. The top logger is `root` in jumper-log, and `ROOT` names it too (09, AC-28).
-- **Each change writes a log line,** with the logger, the old level and the new one. An action that anybody on the port can take
-  should leave a trace.
+- **Each change writes a log line,** at `info` to the logger `jumper.ops`, with the logger, the old level and the new one. An action
+  that anybody on the port can take should leave a trace. The line is written whatever the levels are: a caller who sets `root` or
+  `jumper.ops` to `OFF` does not hide that he did it.
+- **The request is JSON.** Without `content-type: application/json` the POST is 415 (D-79).
+- **1000 names.** A POST for a name that no code has asked for keeps that name. The service keeps 1000 of them, and one more is
+  400. Without a limit, a caller grows the memory with one request for each name.
 - **A change lasts as long as the process.** Nothing writes it to a file.
 
 ## Metrics
@@ -36,6 +43,13 @@ Contracts: OPS-01, OPS-05, the endpoint half of OPS-02. Cloud rule: CN-23.
   the `tag=name:value` filter (09, AC-29, AC-30; JU-5). An attribute that a filter names is left out of `availableTags`, as in the
   original. A counter is one `COUNT`. A histogram is `COUNT` and `TOTAL`, or `TOTAL_TIME`
   when its unit is `s`.
+- **A counter that counted nothing yet** answers `COUNT` 0, and no 404: the instrument exists from the moment a component asked
+  for it. A name that no instrument has is 404.
+- **The order of the values of a tag** is the order in which they were first recorded. The judge compares the list, and its
+  answer has that order (09, JU-8). Spring Boot promises no order †, so this is stricter and still equal.
+- **`baseUnit`** is the unit as the instrument has it: `s`, `{order}`, `By`. It is left out when there is none, as in the judge's
+  answer (09, JU-9). Spring Boot writes `seconds` for a timer (09, R2-6 †). A dashboard that reads the unit sees the difference,
+  and the map has the row. So the two counters of the first judge get no unit in the port.
 - **The names are OpenTelemetry's** (D-76): `http.server.request.duration`. Spring Boot's default name is `http.server.requests`, and
   since 4.2 it has the OpenTelemetry names as an option (09, AC-33).
 - **No `MAX`.** Micrometer's timer keeps a maximum that decays. An OpenTelemetry histogram has a maximum for each interval of export, which
@@ -84,7 +98,8 @@ A row with † is from the designer's memory of Spring, and no page was read for
 | The level `FATAL` (09, AC-27) | Drop | 400. jumper-log has six levels |
 | Logger groups (09, AC-25) | Drop | Not in 0.1. `groups` is left out of the answer |
 | The top logger is `ROOT` (09, AC-28) | Change | `root`, and `ROOT` names it too |
-| `metrics`: names, one metric, the `tag` filter (09, AC-29, AC-30) | Keep | The same JSON, with OpenTelemetry's names |
+| `metrics`: names, one metric, the `tag` filter (09, AC-29, AC-30) | Keep | The same JSON, with OpenTelemetry's names. The values of a tag come in the order of first use |
+| `baseUnit` of a timer is `seconds` (09, R2-6 †) | Change | The unit as the instrument has it: `s` |
 | The statistic `MAX` of a timer (09, AC-32) | Drop | A histogram has `COUNT` and `TOTAL`, or `TOTAL_TIME` |
 | `info` shows every setting below `info.` when `management.info.env.enabled` is true, and the build and git facts (09, AC-34) | Change | Three settings under `info.app`, shown when set |
 | `conditions`: the report of the auto-configuration † | Change | The same path, with the report of `jumper::Application::conditions()` |
@@ -93,5 +108,5 @@ A row with † is from the designer's memory of Spring, and no page was read for
 
 ## Where it shows
 
-The table and the sections "Loggers", "Metrics" and "Info" at the top of `libs/ops/include/jumper/ops/ops.hpp`.
+The endpoints at the starter in `libs/ops/include/jumper/ops/ops.hpp`, each with its path, its status and one whole answer.
 `examples/change-a-log-level-while-running.cpp`.
