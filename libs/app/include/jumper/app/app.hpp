@@ -132,6 +132,7 @@ struct given_row {
     bool replaces;
     std::source_location at;
     const void* image;
+    collected_finder collected_in;
 };
 
 int run(int argc, const char* const* argv, std::initializer_list<listed> list);
@@ -166,6 +167,10 @@ public:
     /// components ask for in the brackets: `app.provide<Store>(legacy)`, or `app.provide<jumper::tagged<Archive, Store>>(old)`.
     /// The application uses the object and never destroys it. It must live until the application has stopped.
     /// A starter's default for the same type steps aside for the object, as it does for a component that a module adds.
+    /// The file that calls it includes the header of the class in the brackets. When that class has a virtual function, the
+    /// start asks the object for its whole class (JUMPER-WEB-0003). That needs run-time type information, the default of
+    /// every compiler. GCC and Clang do not link a class from a library that was built with -fno-rtti: "undefined
+    /// reference to typeinfo". Give an object of your own that holds it.
     template <class I> Application& provide(std::type_identity_t<detail::object_of<I>>& object, std::source_location at = std::source_location::current()) {
         give<I>(&object, false, at);
         return *this;
@@ -308,9 +313,16 @@ private:
     template <class I> void give(void* object, bool replaces, std::source_location at) {
         constexpr bool is_one = !detail::is_all<I>;
         static_assert(is_one, "jumper: give one object at a time. For several of one type, call provide once for each");
-        static_assert(detail::plain<detail::object_of<I>>, "jumper: write the plain type in the brackets, without &, * or const");
-        const detail::need_row given = detail::need<I>::row();
-        give({given.type, given.tag, object, replaces, at, &detail::image_mark});
+        using T = detail::object_of<I>;
+        static_assert(detail::plain<T>, "jumper: write the plain type in the brackets, without &, * or const");
+        constexpr bool is_whole = requires { sizeof(T); };
+        static_assert(is_whole, "jumper: include the header of the class in the brackets. A declaration is not enough, because the start looks at the whole object");
+        if constexpr (is_one && detail::plain<T> && is_whole) {
+            constexpr bool is_open = !detail::hides_collected<detail::class_of<T>>();
+            static_assert(is_open, "jumper: derive from jumper::Middleware once, and as a public base class: class Login : public jumper::Middleware");
+            const detail::need_row given = detail::need<I>::row();
+            if constexpr (is_open) give({given.type, given.tag, object, replaces, at, &detail::image_mark, detail::find_collected<T, true>()});
+        }
     }
     template <class I> Application& refuse_temporary() {
         static_assert(detail::never<I>, "jumper: the application keeps a reference to this object. Pass an object that lives until the application has stopped, not a temporary");

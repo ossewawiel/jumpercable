@@ -58,8 +58,7 @@ at run time, and JSON log lines. It uses no transactions, no login and no schedu
 **The thin slice goes wider than 0.1.** It also tries one transaction and one token check, because a design that cannot carry them must
 fail early. That code is a probe and does not ship in 0.1.
 
-**Before 0.1 is released,** `container.hpp` closes the two rare forms in which a forgotten middleware slips through (D-61). The owner signs that
-change.
+**A forgotten middleware stops the start** in every form that D-61 names. `container.hpp` and `app.hpp` changed for it after they were signed (issue #2).
 
 **0.1 has no login,** so it is not fit for an open network. The release notes say so.
 

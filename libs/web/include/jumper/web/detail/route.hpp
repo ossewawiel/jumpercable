@@ -42,7 +42,6 @@ namespace detail {
 
 struct taking; // One request on its way into a handler: its values, and every fault found in them. Only the library sees inside.
 struct chain;  // What is left of the middleware of one request.
-struct seat;   // Where the start finds a middleware that no chain holds.
 void web_parts(StarterRegistry& starter);
 // A component of the web starter that needs nothing. Each list of routes needs it, so routes without the starter in
 // the list are a missing component, which the start and the check report with the line of `jumper::routes`.

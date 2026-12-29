@@ -43,6 +43,7 @@
 #include <source_location>
 #include <string_view>
 #include <type_traits>
+#include <typeinfo>
 #include <utility>
 
 // A name in this header may be the same as a global name in the user's file. That is no fault, so the compiler stays quiet about it here.
@@ -224,6 +225,52 @@ template <bool Asked, class C, bool... L, class... D> constexpr bool constructor
     else return false;
 }
 
+// ---- Classes that are of no use until `All<...>` collects them, such as `jumper::Middleware` (D-61).
+
+// The base of such a class. The start asks every component and every given object for it, so none is forgotten.
+// It has a virtual function, because Visual Studio gives an empty base class one address in a static_cast and another in a dynamic_cast.
+class collected {
+protected:
+    collected() = default;
+    virtual ~collected() = default;
+};
+using collected_finder = collected* (*)(void* object); // Null in a row: this class can hold none.
+
+template <class T> consteval bool hides_collected() noexcept { return std::is_base_of_v<collected, T> && !std::is_convertible_v<T*, collected*>; }
+#if defined(__cpp_rtti)
+// Asks the object itself. One of a class that was compiled without run-time type information cannot answer: null, and no crash.
+template <class T> collected* ask_for_collected(void* object) {
+#if defined(_MSC_VER)
+    try {
+        return dynamic_cast<collected*>(static_cast<T*>(object));
+    } catch (const std::bad_typeid&) { // What Visual Studio throws for such an object.
+        return nullptr;
+    }
+#else
+    // An object with a virtual function begins with a pointer to a table, and the entry before the table is its type (Itanium C++ ABI, 2.5.2).
+    const void* const* table = nullptr;
+    std::memcpy(&table, object, sizeof table);
+    return table[-1] == nullptr ? nullptr : dynamic_cast<collected*>(static_cast<T*>(object));
+#endif
+}
+#endif
+// How to find the `collected` of an object that is held as a T. When T has it as a base class, the compiler knows the
+// place. When the object may be of a class derived from T, only the object itself knows.
+template <class T, bool MayBeDerived> consteval collected_finder find_collected() noexcept {
+    if constexpr (std::is_convertible_v<T*, collected*>) {
+        return [](void* object) -> collected* { return static_cast<T*>(object); };
+    } else if constexpr (MayBeDerived && std::is_polymorphic_v<T> && !std::is_final_v<T>) {
+#if defined(__cpp_rtti)
+        return &ask_for_collected<T>;
+#else
+        static_assert(never<T>, "jumper: compile this file with run-time type information, so without -fno-rtti or /GR-. The start asks this object for its whole class");
+        return nullptr;
+#endif
+    } else {
+        return nullptr;
+    }
+}
+
 // ---- The rows that a module writes. They are plain data, and the code that reads them is in the library (TL-06).
 
 struct component_row {
@@ -234,6 +281,7 @@ struct component_row {
     void (*destroy)(void* object) noexcept;
     std::source_location at;
     const void* image;
+    collected_finder collected_in;
 };
 
 struct settings_row {
@@ -562,6 +610,7 @@ template <class C, bool... L, class... D> std::size_t add_component(writer& to, 
     constexpr bool are_plain = (plain<C> && ... && plain<object_of<D>>);
     constexpr bool is_real = !std::is_abstract_v<C>;
     constexpr bool are_components = !((is_all<D> && L) || ...);
+    constexpr bool is_open = !hides_collected<class_of<C>>();
     constexpr bool fits = constructor_fits<are_plain && is_real && are_components, C>(lists<L...>{}, deps<D...>{});
     static_assert(are_plain, "jumper: write plain types here, without &, * or const: jumper::deps<Store, Clock>{}. The constructor still takes references");
     static_assert(!are_plain || is_real, "jumper: an abstract class cannot be built. Add the class that implements it, and then .as<TheInterface>()");
@@ -570,11 +619,12 @@ template <class C, bool... L, class... D> std::size_t add_component(writer& to, 
                   "jumper: the listed dependencies do not match a constructor of this component. Write jumper::deps<...>{} with the types that the "
                   "constructor takes by reference, in the same order. A component cannot arrive as a pointer, by value or as a converted copy. "
                   "A struct with a field list arrives as const T& or by value");
-    if constexpr (are_plain && is_real && fits) {
+    static_assert(!are_plain || !is_real || !fits || is_open, "jumper: derive from jumper::Middleware once, and as a public base class: class Login : public jumper::Middleware");
+    if constexpr (are_plain && is_real && fits && is_open) {
         static constexpr need_row needs[] = {need<D>::row(L)..., need_row{}};
         return to.component({&identity<C>, needs, sizeof...(D),
                              [](void* const* found) { return construct<C>(found, lists<L...>{}, deps<D...>{}, std::index_sequence_for<D...>{}); },
-                             [](void* object) noexcept { delete static_cast<C*>(object); }, at, &image_mark});
+                             [](void* object) noexcept { delete static_cast<C*>(object); }, at, &image_mark, find_collected<C, false>()});
     } else {
         return 0;
     }
@@ -594,11 +644,14 @@ template <class C, class F, bool... L, class... D> std::size_t add_made_componen
     constexpr bool is_whole = is_deleted_whole<makes_it, C, F, handed_as<L, D>...>();
     static_assert(!makes_it || is_whole, "jumper: the function returns a std::unique_ptr to a derived class, and the container deletes the object as the class in "
                                          "add<...>. Give that class a virtual destructor");
-    if constexpr (is_whole) {
+    constexpr bool is_open = !hides_collected<class_of<C>>();
+    static_assert(!is_whole || is_open, "jumper: derive from jumper::Middleware once, and as a public base class: class Login : public jumper::Middleware");
+    if constexpr (is_whole && is_open) {
+        constexpr bool may_be_derived = !std::is_same_v<std::invoke_result_t<F, handed_as<L, D>...>, C>;
         static constexpr need_row needs[] = {need<D>::row(L)..., need_row{}};
         return to.component({&identity<C>, needs, sizeof...(D),
                              [](void* const* found) { return construct_with<C, F>(found, lists<L...>{}, deps<D...>{}, std::index_sequence_for<D...>{}); },
-                             [](void* object) noexcept { delete static_cast<C*>(object); }, at, &image_mark});
+                             [](void* object) noexcept { delete static_cast<C*>(object); }, at, &image_mark, find_collected<C, may_be_derived>()});
     } else {
         return 0;
     }

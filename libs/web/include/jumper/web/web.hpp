@@ -290,8 +290,6 @@ private:
 ///
 ///   - Without `.as<jumper::Middleware>()` the class would be built and never called, and every route would be open.
 ///     So the start fails then, with JUMPER-WEB-0003, which names the class. See that code for what the start checks.
-///     Name `jumper::Middleware` first among the base classes, and not as a virtual one: the start then finds every
-///     such class.
 ///   - `handle` is an awaiting function on the event loop of the request. It must not block: wrap a call that blocks in
 ///     `jumper::blocking`. Write `co_return co_await next(...)`: without `co_await` the task is no answer.
 ///   - It runs for every request that the server did not refuse itself, and also for a request that no route matches.
@@ -315,9 +313,9 @@ private:
 ///     An answer that a middleware makes anew has none, so change the answer of `next`, and do not copy it by hand.
 ///   - After a cancellation nothing may wait. What must be undone then is undone by a destructor that does not wait:
 ///     hold a transaction in an object that rolls back when it is destroyed, and await only the commit.
-class Middleware {
+class Middleware : public detail::collected {
 public:
-    virtual ~Middleware();
+    ~Middleware() override;
     /// Lower runs first on the way in. Negative numbers are for what must see every request, such as a request id.
     virtual int order() const noexcept { return 0; }
     virtual Task<Response> handle(Request request, Next next) = 0;
@@ -325,10 +323,7 @@ public:
     Middleware& operator=(const Middleware&) = delete;
 
 protected:
-    Middleware();
-
-private:
-    std::shared_ptr<detail::seat> seat_; // How the start finds a middleware that no chain holds.
+    Middleware() = default;
 };
 
 namespace starters {
@@ -352,11 +347,10 @@ inline constexpr Code rival_routes{"JUMPER-WEB-0002"};
 /// `jumper::Middleware`, built by it or given with `provide` or `replace`, must be in the chain. A middleware that
 /// another one holds as a member is no component, and neither is an object that a test built and gave to nobody.
 /// `Application::check()` builds nothing, and does not see it. The start reads no object of another application.
-/// Two cases can be missed, both with `jumper::Middleware` as a later base class and not as the first: an object
-/// that was given with `provide` or `replace`, and a component that its making function built on another thread or
-/// as a class derived from the one in `add<...>`. One case is refused that is no mistake: a component that is no
-/// middleware, and that has one as its first member. A middleware that another one takes in its constructor is a
-/// component, and is refused too: hold it as a member.
+/// It asks each object for its class. So it does not matter which base class comes first, which thread built the object,
+/// or that a making function built a class derived from the one in `add<...>`. An object cannot be asked when the class
+/// in the brackets is no middleware itself, and has no virtual function or was built without run-time type information.
+/// A middleware that another one takes in its constructor is a component, and is refused too: hold it as a member.
 inline constexpr Code middleware_not_listed{"JUMPER-WEB-0003"};
 /// A middleware called `next` twice for one request. Details: `route`.
 inline constexpr Code next_called_twice{"JUMPER-WEB-0004"};

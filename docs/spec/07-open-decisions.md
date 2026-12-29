@@ -55,7 +55,6 @@ reopens a decision.
 | Trademark search for "Jumper" and "Jumpercable" (D-18). The first check is done | The owner | No date is set. The repository opens without waiting for it (D-24) |
 | The other points of D-48 to D-57. The headers that follow them are signed | The owner | Before step 7 builds them |
 | The other points of D-58 to D-66. The headers that follow them are signed | The owner | Before step 7 builds them |
-| The change to `container.hpp` that closes the two rare forms of a forgotten middleware (D-61) | The owner signs it | Before 0.1 is released |
 
 Issue #14 proposed these records on 2026-12-28, with the headers of stage 1. The owner signed the headers. These two are still proposals:
 
@@ -94,7 +93,7 @@ These records are closed in part. The owner decided these points on 2026-12-28, 
 | [D-58](../adr/D-58-how-is-a-route-written-and-what-does-a-wrong-handler-say.md) | How is a route written, and what does a wrong handler say? | In 0.1, `--jumper-check` does not see two routes with one path. The start reports them |
 | [D-59](../adr/D-59-what-does-a-handler-take-and-return.md) | What does a handler take and return, and what becomes of a value that a stranger sent? | 406 comes before the handler runs |
 | [D-60](../adr/D-60-what-does-a-refused-or-failed-request-look-like.md) | What does a refused or failed request look like on the wire? | Every refused value stands in `errors`, with `field` and `rule` |
-| [D-61](../adr/D-61-what-is-a-middleware.md) | What is a middleware, and what does it see of a failure? | A forgotten middleware stops the start. The two rare forms that slip through are closed in `container.hpp` before 0.1 is released |
+| [D-61](../adr/D-61-what-is-a-middleware.md) | What is a middleware, and what does it see of a failure? | A forgotten middleware stops the start. `container.hpp` and `app.hpp` tell the start where to look (issue #2) |
 | [D-62](../adr/D-62-how-does-a-struct-become-json-and-what-does-the-reader-refuse.md) | How does a struct become JSON, and what does the reader refuse? | `\u0000` in a text is refused |
 | [D-63](../adr/D-63-what-are-a-request-and-a-response-and-how-does-a-service-call-another.md) | What are a request and a response, and how does a service call another one? | Every status is an answer, and none throws |
 | [D-64](../adr/D-64-what-does-the-server-refuse-and-limit-by-default.md) | What does the server refuse and limit by default? | A caller that hangs up ends its request. The five default limits, and a refused `;` in a path |

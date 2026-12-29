@@ -6,8 +6,8 @@ only the points directly under the owner's answer. The rest is still a proposal,
 **The owner's answer, 2026-12-29:** "Yes to all seven design questions as you recommend them", and the signature of the headers.
 
 - The container does not add `.as<jumper::Middleware>()` by itself in 0.1. A forgotten one stops the start.
-- **One condition:** the two rare forms that the start misses are closed in `container.hpp` before 0.1 is released. They are named under "What it
-  does not find" below. That change was not part of the signed headers, and it needs a signature of its own.
+- **One condition:** the two rare forms that the start misses are closed in `container.hpp` before 0.1 is released. That change was not part of the
+  signed headers, and it needs a signature of its own. Issue #2 made it: see "How the start finds such a component" below.
 
 The rest of this record is the proposal. Only the points above are decided.
 
@@ -28,47 +28,43 @@ The rest of this record is the proposal. Only the points above are decided.
 - **A login that is never called.** A newcomer wrote `app.add<Login>()` without `.as<jumper::Middleware>()`. It compiled, the class was
   built and never called, and every route was open. It is the most dangerous finding of round 1. The same hole has a second door:
   `app.replace<Login>(fake)` leaves the listed component out with every interface that it gave, so the fake is in no chain either.
-  - *The rule, with no change to a signed header (round 3).* The start checks this before the port opens: every component of this
+  - *The rule.* The start checks this before the port opens: every component of this
     application whose class derives from `jumper::Middleware`, built by it or given with `provide` or `replace`, must be in the chain.
     A middleware that another one holds as a member is no component, and neither is an object that a test built and gave to nobody.
     `Application::check()` builds nothing, and does not see it. The header says so at the code JUMPER-WEB-0003.
-  - *How the start finds such a component.* The container holds a component as a `void*`, with no class. So the start must learn which
-    of its objects is a middleware. It may read no object of another application for that: an object that another thread is building
-    or destroying has no settled class, and a look at it is a data race.
-    1. The constructor of `jumper::Middleware` notes its own address in a list of the process, behind a lock. Its destructor takes the
-       address out. The list answers one question: does a middleware live exactly at this address? It compares addresses, and reads no
-       object.
-    2. The container opens a scope on its thread around each call of a `make` function, and the constructor also notes its address in
-       the scope that is open on its thread. When `make` has returned, the object is whole, and no other thread has it. The container
-       then looks at the middlewares of that scope which still live. One whose address is the address of the component, or whose whole
-       object (`dynamic_cast<void*>`) is the component, is the component itself.
-    3. For a component that step 2 did not settle, and for each object that was given, the container asks the list of step 1 for the
-       address that it holds. A given object is whole when it is given.
-    4. Each middleware that steps 2 and 3 found must be in the `jumper::All<jumper::Middleware>` of the router. One that is not stops
-       the start, with JUMPER-WEB-0003 and the class in the brackets of `add`, `provide` or `replace`.
-  - *What the header promises, and what the builder must do.* The header promises the rule and names what the check misses. The
-    builder writes steps 1 to 4. They need one call from jumper-web into the container, for the scope and for the objects of one
-    application. That call stands in no public header, and no signed line changes. `web.hpp` keeps the member `seat_` for step 1.
-  - *What it does not find.* Two cases, both with `jumper::Middleware` as a later base class and not as the first. The address of the
-    middleware is then not the address that the container holds. They are an object given with `provide` or `replace`, and a component
-    that its making function built on another thread, or as a class derived from the one in `add<...>`. One case is refused that is no
-    mistake: a component that is no middleware, and that has one as its first member, has the address of that member. The code names
-    all three. A middleware that another one takes in its constructor is a component, so it is refused too: hold it as a member. The
-    comment of `Middleware` says to name it first among the base classes, and not as a virtual one.
-  - *One assumption in step 2.* A making function that builds a middleware, hands it to another thread and lets that thread destroy it
-    while `make` still runs has its object read while it dies. The container asks the list first whether the object still lives, which
-    makes the moment short and does not close it. No program in view does this.
-  - *Shown by a program that runs:* `trials/web-routes/seats`, a stand-in for the container and the router. It gives the expected answer
-    for a middleware that holds another one, the forgotten `.as<>`, the middleware as the second base, `replace<Login>(fake)` with and
-    without `provide<jumper::Middleware>(fake)`, `provide<Login>(login)` with the start on another thread, an object that was given to
-    nobody, two applications in one host, and the three cases above. Two applications on two threads start 2000 times each, beside a
-    thread that builds and destroys middlewares of nobody: the thread sanitizer of Clang 21 reports nothing. The same program with a
-    walk over every living middleware of the process is reported at once, as a data race on the pointer to the virtual table.
+  - *How the start finds such a component (issue #2).* The container holds a component as a `void*`, with no class. So the header writes
+    down, while it still knows the class, how to find a middleware in that object. `jumper::Middleware` has a base class
+    `jumper::detail::collected`, and each row of `add`, `provide` and `replace` holds one function, or null:
+    1. The class in the brackets derives from `collected`: the compiler knows the place, and the function is a `static_cast`.
+    2. The object may be of a derived class, because a function made it as a `std::unique_ptr` or the caller gave it, and the class in the
+       brackets has a virtual function: the function asks the object, with a `dynamic_cast`.
+    3. Else the row holds null: the object can hold no middleware, or nothing can tell.
+    The start calls the function for each object of this application. What it finds must be in the `jumper::All<jumper::Middleware>` of
+    the router. A middleware that is not stops the start, with JUMPER-WEB-0003 and the class in the brackets.
+    So no list of the process is needed, no lock, and no look at an object of another application. The order of the base classes, a
+    virtual base and the thread that built the object make no difference. `web.hpp` lost the member `seat_`.
+  - *What this asks of a user.* `provide` and `replace` need the header of the class in the brackets, because a declared class shows no base
+    classes. They need run-time type information when that class has a virtual function, and so does a making function that returns a
+    `std::unique_ptr`. That is the default of every compiler, and a `static_assert` says so in a file without it. A private
+    `jumper::Middleware`, or one that is a base class twice, does not compile: the start could not reach it.
+  - *An object from a library that was built with `-fno-rtti` or `/GR-`.* Its class cannot answer. A bare `dynamic_cast` ends the process
+    on GCC and Clang, and throws with Visual Studio. So the header looks first, or catches, and the row then finds nothing. When the class in the brackets has
+    its virtual table in such a library, GCC and Clang do not link the program: "undefined reference to typeinfo". The comment of
+    `provide` says what to do.
+  - *What it does not find.* A middleware behind a class in the brackets that is no middleware itself, when that class has no virtual
+    function, when the object cannot answer, or when the class of the object hides `jumper::Middleware` as a private base.
+  - *Shown by a program that runs:* `trials/web-routes/seats/asked.cpp`, against the real headers, on GCC 14, Clang 21 and Visual Studio 2026. The
+    two forms, which `seats.cpp` shows slipping through the way of round 3, are refused.
+  - *One interface can use it.* A class with two different `collected` base classes would not compile. A second interface that
+    needs the check gets a type argument here first.
+  - *What round 3 did, and why it went.* The constructor of `jumper::Middleware` noted its address in a list of the process and in a scope
+    around each `make`, and the start compared addresses. It changed no signed header. It missed both forms, because the address of a later
+    base class is not the address that the container holds. It refused a component whose first member is a middleware, which is no mistake.
   - *What round 2 did, and why it went.* It checked by thread: every living middleware that was built on the starting thread had to be
     in a chain. That refused a middleware that holds another one, a host with two applications, and a fixture with a fake that it did
     not use. It missed an object given with `provide` when another thread starts the application.
   - *What no check of this kind can do.* It is one check for one interface: every later interface that is collected with `jumper::All`
-    has the same hole.
+    has the same hole until it uses `collected`.
   - *What was tried and not taken.* A function `jumper::middleware<M>(app, deps)` does not refuse `app.add<Login>()`. A base class that
     takes a component of the web starter in its constructor makes the mistake impossible to write, and costs one more parameter in every
     middleware, and a fake that a test can no longer build before the application exists. A base class with one more pure function that
@@ -117,7 +113,7 @@ The rest of this record is the proposal. Only the points above are decided.
 - **What would reopen it.** jumper-security, after 0.1, if a rule needs to know the handler's parameters, which a middleware cannot see.
   A measurement that shows the cost of one task for each middleware on a hot path: the chain allocates one frame for each.
 - **Decided: the container does not give a class to its interface by itself in 0.1.** The start refuses a forgotten `.as<jumper::Middleware>()`,
-  and the two rare forms are closed before 0.1 is released. The job that changes `container.hpp` chooses how. The lines
+  and the two rare forms are closed before 0.1 is released. Issue #2 chose how. The lines for `jumper_given_as`
   above do more than that: they make `.as<jumper::Middleware>()` needless, and 0.1 goes without that.
   *The cost if we are wrong:* the mistake is found by the first start and not by `--jumper-check`, and each later interface that is
   collected with `jumper::All` needs a check of its own.

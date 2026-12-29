@@ -120,3 +120,34 @@ ways apart.
 **Result.** The rule of D-61 can be kept with no look at an object of another application. The three rows in bold are what the header
 names as not found, and as refused without a mistake. With the layout of Visual Studio, the second of them is found: that compiler puts a
 base with virtual functions before one without, so the row uses a base that has one.
+
+## 7. The start asks each object for its class (issue #2)
+
+Section 6 leaves two forms that slip through. `seats/asked.cpp` closes them. It compiles against the real `container.hpp`, `app.hpp` and
+`web.hpp`, with a stand-in for the library behind them. Each row that a module or a host writes holds a function that finds the middleware
+in the object. `seats/asked.sh` runs it with an address sanitizer, and once more with nobody asking, where 14 of the cases must fail.
+GCC 14.4 and Clang 21.1.8 in the lanes, and Visual Studio 2026 (19.52) by hand:
+
+| The program | Section 6 | Now |
+|---|---|---|
+| Given with `provide` or `replace`, and the middleware is a later base | starts: not found | refused |
+| The making function returns a derived class, or built the object on another thread, and the middleware is a later base | starts: not found | refused |
+| A component that is no middleware, with one as its first member | refused: a false alarm | starts |
+| Given or made as a class that says nothing about a middleware, and it is one | not tried | refused |
+| The object comes from a library without run-time type information | not tried | starts: it cannot be asked |
+| Given as a class without a virtual function | not tried | starts: it cannot be asked |
+
+**Two things that only a run showed.** Visual Studio gives an empty base class one address in a `static_cast` and the next one in a
+`dynamic_cast`, so `collected` has a virtual destructor. A `dynamic_cast` of an object without run-time type information ends the process on GCC and
+Clang, so the header looks first.
+
+**The cost,** with Clang 21.1.8 on Windows, `-O2`, five runs each, for a file with 100 of a kind:
+
+| 100 of | Compile time before, after (middle run) | Object file, for each one |
+|---|---|---|
+| `add<C>()` | 2.13 s, 2.04 s | 9 bytes more |
+| `add<C>().as<jumper::Middleware>()` | 2.32 s, 2.50 s | 167 bytes less |
+| `provide<C>(object)`, C with a virtual function | 1.93 s, 2.02 s | 332 bytes more |
+| Only the includes | 1.52 s, 1.54 s | nothing |
+
+A `jumper::Middleware` is 16 bytes smaller, because the member `seat_` is gone. At the start, each row costs at most one call. Nothing runs for a request.

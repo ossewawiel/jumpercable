@@ -124,7 +124,7 @@ struct json_speller {
         return static_cast<unsigned char>(capital && letter >= 'a' && letter <= 'z' ? static_cast<char>(letter - 'a' + 'A') : letter);
     }
 };
-// What `json_name` gives (D-66, need 1). That option waits for the owner, so this file also builds without it.
+// What `json_name` gives (D-66, need 1).
 template <class W> constexpr std::string_view exact_json_name(const W& entry) noexcept {
     if constexpr (requires { entry.json; }) return entry.json;
     else return {};
