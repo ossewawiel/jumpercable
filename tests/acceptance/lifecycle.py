@@ -70,6 +70,21 @@ def stop_during_request(program, scenario, options):
     return {"running request": answer, "new request": during, "exit code": code, "journal": program.journal()}
 
 
+def event(program, scenario, options):
+    """Publishes one event. The names and the order of the listeners do not count: no contract fixes the order."""
+    program.ready()
+    status = program.ask("POST", scenario["publish"])[0]
+    program.ask_to_stop()  # Afterwards the journal is complete, also with the lines of a listener that ran too late.
+    program.ended()
+    lines = [line for line in program.journal() if line.startswith(("listener ", "publish "))]
+    ends = [n for n, line in enumerate(lines) if line.startswith("publish ")]
+    calls = [(n, line) for n, line in enumerate(lines) if line.startswith("listener ")]
+    return {"status": status, "publisher": [lines[n] for n in ends], "calls": len(calls),
+            "different listeners": len({line.split()[1] for _, line in calls}),
+            "calls after the publisher went on": sum(n > min(ends, default=len(lines)) for n, _ in calls),
+            "calls on another thread": sum(not line.endswith(" ran on the publisher's thread") for _, line in calls)}
+
+
 def fails(program, scenario, options):
     code = ended_badly(program)
     if code is None:
@@ -99,7 +114,7 @@ def conditions(program, scenario, options):
 
 
 STEPS = {"settings": settings, "greeting": greeting, "requests": requests, "readiness": readiness, "stop": stop,
-         "stop-during-request": stop_during_request, "fails": fails, "metadata": metadata, "conditions": conditions}
+         "stop-during-request": stop_during_request, "event": event, "fails": fails, "metadata": metadata, "conditions": conditions}
 
 
 # Two documents have their own form in each framework. A reader per kind of program turns them into one form.

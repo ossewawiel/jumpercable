@@ -41,6 +41,9 @@
   {"id": "stop-when-idle", "contracts": ["APP-02", "CTR-06"], "steps": ["stop"]},
   {"id": "stop-with-request-running", "contracts": ["APP-02"], "steps": ["stop-during-request"]},
 
+  {"id": "event-heard-by-every-listener", "contracts": ["APP-07"], "why": "Each of three listeners runs once, on the publisher's thread, before publish returns. Their order is free.", "publish": "/events/heard", "steps": ["event"]},
+  {"id": "event-listener-throws", "contracts": ["APP-07"], "why": "The listener that runs second throws, whichever it is. The publisher gets its exception, and the third listener does not run.", "publish": "/events/refused", "steps": ["event"]},
+
   {"id": "conditions-by-default", "contracts": ["APP-06"], "steps": ["greeting", "conditions"]},
   {"id": "starter-turned-on", "contracts": ["APP-06"], "arguments": {"probe.ledger.enabled": "true"}, "steps": ["conditions"]},
   {"id": "component-replaces-default", "contracts": ["CTR-08"], "arguments": {"probe.own-greeter": "true"}, "steps": ["greeting", "conditions"]},
@@ -65,6 +68,10 @@
   "CFG-10": "description-of-settings",
   "APP-01": ["ready-after-startup-task", "startup-task-fails"], "APP-02": "stop-with-request-running",
   "APP-06": ["conditions-by-default", "starter-turned-on"],
+  "APP-07 after the return": "event-heard-by-every-listener", "APP-07 another thread": "event-heard-by-every-listener",
+  "APP-07 one listener missing": "event-heard-by-every-listener", "APP-07 called twice": "event-heard-by-every-listener",
+  "APP-07 swallowed": "event-listener-throws", "APP-07 another exception": "event-listener-throws",
+  "APP-07 later listener runs": "event-listener-throws",
   "CTR-04": "cycle", "CTR-06": "stop-when-idle", "CTR-07 destruction": "constructor-throws", "CTR-07 exit code": "constructor-throws",
   "CTR-08": "component-replaces-default", "WEB-03": "most-specific-route", "WEB-04": "constraints"
  },

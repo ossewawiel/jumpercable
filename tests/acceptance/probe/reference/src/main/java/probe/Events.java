@@ -1,0 +1,116 @@
+package probe;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
+import org.springframework.context.event.SimpleApplicationEventMulticaster;
+import org.springframework.stereotype.Component;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** One event, three listeners and a publisher. No listener knows its place, because no contract gives it one. */
+class Events {
+  /** The listeners of one publish share the count of their calls. */
+  record Published(boolean refused, Thread publisher, AtomicInteger calls) {}
+
+  abstract static class Listener {
+    @EventListener
+    void hear(Published event) throws InterruptedException {
+      Thread.sleep(50); // A publisher that does not wait is then ahead of every listener.
+      boolean second = event.calls().incrementAndGet() == 2;
+      String thread = Thread.currentThread() == event.publisher() ? "the publisher's" : "another";
+      Probe.journal("listener " + getClass().getSimpleName().toLowerCase() + " ran on " + thread + " thread");
+      if (event.refused() && second) throw new IllegalStateException("the listener refused");
+    }
+  }
+
+  @Component
+  static class Red extends Listener {}
+
+  @Component
+  static class Green extends Listener {}
+
+  @Component
+  static class Blue extends Listener {}
+
+  @RestController
+  static class Publisher {
+    private final ApplicationEventPublisher events;
+    private final SimpleApplicationEventMulticaster delivery; // Only a planted fault uses it.
+    private final List<Runnable> late = new ArrayList<>();
+
+    Publisher(ApplicationEventPublisher events, SimpleApplicationEventMulticaster delivery) {
+      this.events = events;
+      this.delivery = delivery;
+    }
+
+    @PostMapping("/events/heard")
+    String heard() {
+      return publish(false);
+    }
+
+    @PostMapping("/events/refused")
+    String refused() {
+      return publish(true);
+    }
+
+    private String publish(boolean refused) {
+      Published event = new Published(refused, Thread.currentThread(), new AtomicInteger());
+      try {
+        if (System.getenv("PLANT") == null) events.publishEvent(event);
+        else publishWithFault(event);
+        Probe.journal("publish returned");
+      } catch (RuntimeException failure) {
+        Probe.journal("publish failed: " + failure.getMessage());
+      }
+      late.forEach(Runnable::run);
+      return "done";
+    }
+
+    /** Each fault breaks one thing that the scenarios claim, and leaves the others as they are. */
+    private void publishWithFault(Published event) {
+      List<RuntimeException> kept = new ArrayList<>();
+      AtomicInteger delivered = new AtomicInteger();
+      if (Probe.planted("APP-07 after the return")) delivery.setTaskExecutor(late::add);
+      if (Probe.planted("APP-07 another thread")) delivery.setTaskExecutor(Publisher::onAnotherThread);
+      if (Probe.planted("APP-07 one listener missing")) {
+        delivery.setTaskExecutor(
+            call -> {
+              if (delivered.incrementAndGet() < 3) call.run();
+            });
+      }
+      if (Probe.planted("APP-07 called twice")) {
+        delivery.setTaskExecutor(
+            call -> {
+              call.run();
+              call.run();
+            });
+      }
+      if (Probe.planted("APP-07 later listener runs")) {
+        delivery.setErrorHandler(failure -> kept.add((RuntimeException) failure));
+      }
+      try {
+        events.publishEvent(event);
+      } catch (RuntimeException failure) {
+        if (Probe.planted("APP-07 another exception")) throw new IllegalStateException("something failed");
+        if (!Probe.planted("APP-07 swallowed")) throw failure;
+      } finally {
+        delivery.setTaskExecutor(null);
+        delivery.setErrorHandler(null);
+      }
+      if (!kept.isEmpty()) throw kept.get(0);
+    }
+
+    private static void onAnotherThread(Runnable call) {
+      Thread other = new Thread(call);
+      other.start();
+      try {
+        other.join();
+      } catch (InterruptedException e) {
+        throw new IllegalStateException(e);
+      }
+    }
+  }
+}
