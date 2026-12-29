@@ -32,8 +32,9 @@
 //   1. SQL is text in quotes in the code. No call of this header takes SQL from a std::string, so no value of a
 //      request becomes a part of a statement. A value goes beside the text under a name, and the database receives
 //      the two apart.
-//   2. Nothing is converted without a word. A value that the database cannot take, and a column that does not fit
-//      what reads it, is a failure, and the fault names the column.
+//   2. The library converts nothing to make it fit. A column that does not fit what reads it is a failure, and the
+//      fault names the column. What a database does with a value on its way into a column is its own affair: the
+//      header of the driver says where it rounds.
 //   3. A moment in time is the same moment on both sides: every session of the pool counts in UTC.
 //   4. Every failure is a jumper::Error, and its code is its kind. The library repeats no statement. No failure
 //      becomes an answer to a client by itself: a handler that knows what a kind means for its caller catches it, and
@@ -154,7 +155,8 @@ public:
             if (((off_ >> part) & 1U) == 0) whole += parts_[part];
         return whole;
     }
-    /// The parts that are off, with a space between them. The library reads their names, and sends nothing of them.
+    /// For the library: the parts that are off, with a space between them. The pool reads their names, and sends
+    /// nothing of them.
     std::string absent() const {
         std::string whole;
         for (std::size_t part = 0; part < count_; ++part)
@@ -237,10 +239,11 @@ void sql_check_only_column(const sql_result& result, sql_target target);
 sql_cell sql_only_column(const sql_result& result, std::size_t row);
 sql_cell sql_column(const sql_result& result, std::size_t row, std::string_view name);
 void sql_read_fields(const sql_result& result, std::size_t row, const shape& fields, list_mark mark, std::string_view type, void* object);
-bool sql_is_null(sql_cell at);
+// Checks the kind of the column first, so it throws for a column that the target does not read, also where the value is null.
+bool sql_is_null(sql_cell at, sql_target target);
 bool sql_boolean(sql_cell at);
 std::int64_t sql_integer(sql_cell at, std::size_t bytes, bool is_signed);
-double sql_real(sql_cell at, std::size_t bytes); // 4: only a column of single precision, and a whole number that a float holds exactly.
+double sql_real(sql_cell at, std::size_t bytes); // 4: a column of single precision, and no other.
 std::string sql_text(sql_cell at);
 std::vector<std::byte> sql_bytes(sql_cell at);
 SqlValue sql_value(sql_cell at);
@@ -250,7 +253,7 @@ std::int64_t sql_moment(sql_cell at, std::intmax_t numerator, std::intmax_t deno
 // Binding. `sql_instant` throws JUMPER-SQL-0001 for a moment that a database cannot hold.
 std::int64_t sql_instant(std::intmax_t count, std::intmax_t numerator, std::intmax_t denominator);
 std::int64_t sql_whole(std::uint64_t value); // Throws JUMPER-SQL-0001 above the largest signed number.
-void sql_bind(sql_call& call, std::string_view name, std::vector<SqlValue> values, bool is_list); // Throws JUMPER-SQL-0001 for a text with a zero byte.
+void sql_bind(sql_call& call, std::string_view name, std::vector<SqlValue> values, bool is_list); // Keeps the values. What is wrong with one is found when the statement runs.
 void sql_bind_fields(sql_call& call, const shape& fields, list_mark mark, std::string_view type, const void* object);
 void sql_limit(sql_call& call, std::chrono::nanoseconds limit);
 
@@ -338,7 +341,7 @@ template <class T> std::vector<SqlValue> sql_values(const T& value) {
 
 template <class T> T sql_read(sql_cell at) {
     if constexpr (is_optional<T>::value) {
-        if (sql_is_null(at)) return std::nullopt;
+        if (sql_is_null(at, sql_target_of<T>())) return std::nullopt;
         return sql_read<typename T::value_type>(at);
     } else if constexpr (std::same_as<T, SqlValue>) return sql_value(at);
     else if constexpr (std::same_as<T, bool>) return sql_boolean(at);
@@ -412,13 +415,13 @@ template <class F> using sql_row_of = std::remove_cvref_t<std::invoke_result_t<F
 // The sentences that the calls below share.
 template <class T> constexpr bool sql_value_checked() {
     constexpr bool typed = !std::same_as<T, std::nullopt_t> && !std::same_as<T, std::nullptr_t>;
-    constexpr bool small = sql_is_list_of_small<T>;
+    constexpr bool narrow = sql_is_list_of_small<T>;
     constexpr bool fits = sql_can_be_sent<T> || sql_is_list_of_values<T>;
     static_assert(typed, "jumper: a null needs a type, because the database asks what it would have been. Give the std::optional that holds the value, "
                          "or an empty one: std::optional<long long>{}");
-    static_assert(!small, "jumper: bytes are a std::vector<std::byte>. A std::vector of numbers is a list for `in (:name)`, and a std::vector of char "
-                          "or of unsigned char is neither");
-    static_assert(!typed || small || fits,
+    static_assert(!narrow, "jumper: bytes are a std::vector<std::byte>. A std::vector of numbers is a list for `in (:name)`, and a std::vector of char "
+                           "or of unsigned char is neither");
+    static_assert(!typed || narrow || fits,
                   "jumper: a value for a statement is a bool, a whole number, a double, a text, a std::chrono::system_clock::time_point, a "
                   "std::vector<std::byte>, a std::optional of those, or a std::vector of those for `in (:name)`. Write an enum as its word, give "
                   "a number that must stay exact as a text with a cast in the statement, and give the fields of a struct with .param_source(object)");
@@ -483,7 +486,8 @@ public:
     /// what fits is at `SqlStatement::query`. For a column whose kind is not known before, T is jumper::SqlValue,
     /// which reads every column and every null.
     /// It throws jumper::Error with JUMPER-SQL-0002 for a column that is not there, that two columns share, that is of
-    /// another kind, or that is null for a T that is no std::optional.
+    /// another kind, or that is null for a T that is no std::optional. The kind is checked before the value: a column
+    /// of text that is read as a std::optional<long long> throws, also in a row where it is null.
     ///
     ///     row.get<std::optional<std::string>>("site_id")
     template <class T> T get(std::string_view column) const {
@@ -553,12 +557,16 @@ public:
     ///     are two types, and the header of the driver says where that shows. `long` has 32 bits on Windows and 64
     ///     elsewhere: write `int` or `long long`.
     ///   - A std::vector of values is a list: it becomes one value for each element, with commas between them. Its
-    ///     place is inside the brackets of `in (:ids)`. An empty list throws JUMPER-SQL-0001.
+    ///     place is inside the brackets of `in (:ids)`. An empty list throws JUMPER-SQL-0001 when the statement runs,
+    ///     and only when the text that is sent holds its name. So `Sql::when(!ids.empty(), " and id in (:ids)")` with
+    ///     `.param("ids", ids)` is right for an empty list too.
     ///   - In a value for `like`, `%` and `_` keep their meaning: the library escapes nothing. To find one of them as
     ///     itself, name an escape character in the statement, `like :start escape '!'`, and put it before each in the
     ///     value.
-    ///   - A text holds no zero byte: such a value throws JUMPER-SQL-0001. An array of characters is read up to its
-    ///     first zero, as C reads it.
+    ///   - A text holds no zero byte: such a value throws JUMPER-SQL-0001, when the statement runs and the text that
+    ///     is sent holds its name. An array of characters is read up to its first zero, as C reads it.
+    ///   - A text for a column of another type is cast in the statement: `:id::uuid`, `:born::date`. A text that does
+    ///     not fit its cast, such as `abc` for a UUID, fails in the database: see `jumper::codes::value_refused`.
     ///
     /// Which value counts. Every name in the text needs a value: a name without one throws JUMPER-SQL-0001 when the
     /// statement runs. So does a `param` whose name stands in no part of the text, on or off (`Sql::when`): a filter
@@ -603,9 +611,11 @@ public:
         return std::move(*this);
     }
     /// A time limit for this statement, on the clock of the application. It counts from the call that runs the
-    /// statement, so the wait for a connection is inside it. Past it, the library asks the database to give the
-    /// statement up, and the call ends when the database has answered: with JUMPER-SQL-0010, or with the result when
-    /// the statement had finished all the same. The database has 5 seconds of real time for that answer. After those
+    /// statement, so the wait for a connection is inside it. When it ends during that wait, no statement was sent,
+    /// and the call throws as every call that found no connection: see "Which code" at `jumper::SqlClient`.
+    /// When it ends while the statement runs, the library asks the database to give the statement up, and the call
+    /// ends when the database has answered: with JUMPER-SQL-0010, or with the result when the statement had finished
+    /// all the same. The database has 5 seconds of real time for that answer. After those
     /// the call throws JUMPER-SQL-0010 with `answered` as `no`, and the connection is closed.
     /// A limit that is not above zero throws jumper::Error with JUMPER-SQL-0001. `jumper::with_timeout` around an
     /// awaited statement works too. It ends the wait at once, with jumper::DeadlineExceeded and without the code of
@@ -683,14 +693,26 @@ private:
 /// Giving it back. The destructor gives the connection back, and does not wait. Before anybody else gets it, the pool
 /// undoes a transaction that is still open, and puts the session back as it was after the login: its settings, its
 /// locks and its temporary tables are gone. A connection that cannot be put back is closed. So a function that ends
-/// early, with an exception or without, commits nothing. There is one exception: a `commit` that was cancelled or
-/// lost its connection while it ran may have saved the work, or not. Its fault has `answered` as `no`.
+/// early, with an exception or without, commits nothing. There is one exception: a `commit` that did not come to its
+/// end may have saved the work, or not. When its connection was lost, the fault has `answered` as `no`. When its work
+/// was cancelled, the call ends with jumper::Cancelled, which tells nothing about it.
 ///
 /// A transaction that failed. When a statement fails inside a transaction, and the database has ended the transaction
 /// or takes nothing more in it, the connection takes one kind of statement only: one that begins with the word
 /// `rollback`. Every other one throws jumper::Error with JUMPER-SQL-0004 (`why` is `failed_transaction`), and is not
 /// sent. `commit` is among them: PostgreSQL answers a `commit` after a failure without an error and saves nothing, so
 /// a failure that the code swallowed would pass in silence.
+///   - The pool reads the first word of the statement for this. White space and comments before the word do not
+///     count, and neither do capital letters.
+///   - `rollback to savepoint` passes, and can make the transaction whole again: the database says so in its answer.
+///   - `abort`, which PostgreSQL takes for `rollback`, and `end`, which it takes for `commit`, are refused like every
+///     other statement. Write `rollback`.
+///   - The rule also holds after a `commit` that failed by itself, as a rule that the database checks at the end can
+///     make it. The database has ended the transaction then, and the connection still wants its `rollback` before the
+///     next `begin`.
+///
+/// A connection that broke. After JUMPER-SQL-0011 a kept connection is of no more use. Every later statement on it
+/// throws JUMPER-SQL-0004 (`why` is `lost`), and nothing is sent: take a new connection.
 ///
 /// Use. It is for one thread at a time, and one statement at a time: a second statement while the first has not ended
 /// throws JUMPER-SQL-0004. So does a statement that is kept longer than its connection.
@@ -742,22 +764,30 @@ private:
 ///     address with one is a fault, and the report of that fault does not repeat the address. `--jumper-config` prints
 ///     this setting as it was written.
 ///   - `jumper.datasource.username` and `jumper.datasource.password`. The password is a secret: no fault, no log line and
-///     no dump of the settings shows it.
+///     no dump of the settings shows it. Keep it out of a file: the variable `JUMPER_DATASOURCE_PASSWORD` of the
+///     environment sets it.
 ///   - `jumper.datasource.hikari.maximum-pool-size`, 10, and at least 1: the most connections that are open at one
 ///     time. The pool opens its first connection at the start, and the start fails with JUMPER-SQL-0015 when it
 ///     cannot. It opens the others when they are needed. A driver may open one more for a moment, to ask the database
 ///     to give a statement up. No statement runs on that one.
 ///   - `jumper.datasource.hikari.connection-timeout`, 30s, and at least 250ms: how long a call waits for a connection.
-///     Past it, the call throws JUMPER-SQL-0012, and the fault states the size of the pool and how many connections
-///     are in use (DATA-04).
+///     Past it, the call throws, as a rule with JUMPER-SQL-0012, and the fault states the size of the pool and how
+///     many connections are in use (DATA-04).
 ///
 /// Its times. Two are counted on the clock of the application (`jumper::Clock`), as every limit of work is, so a test
 /// with a clock of its own moves them: `connection-timeout` as the wait of a caller, and `timeout(...)` of a statement.
 /// Three are real time, because a database does not follow the clock of a test:
-///   - Opening one connection, with its login, takes at most `connection-timeout`. Past it, the attempt is given up,
-///     and whoever waited for that connection gets JUMPER-SQL-0015.
-///   - A database that was asked to give a statement up has 5 seconds to answer.
+///   - Opening one connection, with its login, takes at most `connection-timeout`. Past it, the attempt is given up.
+///   - A database that was asked to give a statement up has 5 seconds to answer. So has one that is asked to put a
+///     kept connection back.
 ///   - A connection that nobody used for 10 minutes is closed.
+///
+/// Which code a call gets that found no connection. The state of the pool at that moment decides, whichever limit
+/// ended the wait: `connection-timeout`, or `timeout(...)` of the statement.
+///   - The pool has a connection open: JUMPER-SQL-0012. Every connection was in use, or still being opened.
+///   - The pool has none open: JUMPER-SQL-0015, with what the last attempt to open one said. The database is the
+///     cause then, and not the load. An attempt that fails while none is open ends the calls that wait at once, with
+///     the same code: the library does not try again for them.
 ///
 /// A statement, and the work that runs it (DATA-05, CTX-05):
 ///   - A statement takes a connection, runs, and gives the connection back. It has no time limit of its own, unless
@@ -781,11 +811,16 @@ public:
     ///
     ///     db_.sql("select id, last_name, city from owners where last_name like :start").param("start", start + "%").query<Owner>().list()
     ///
-    /// Such a statement must leave nothing on its connection for the next caller, and the library cannot check that:
-    /// `set`, `set role`, a lock of the session and a temporary table stay where they were made. They belong on a kept
-    /// connection, which is put back as it was when it is given back. One thing is checked: a statement that leaves a
-    /// transaction open, such as `begin`, throws JUMPER-SQL-0004 (`why` is `transaction_left_open`), and the pool
-    /// undoes that transaction.
+    /// Such a statement must leave nothing on its connection for the next caller. Two things are checked:
+    ///   - A statement whose first word is `set` is refused, with JUMPER-SQL-0004 (`why` is `session_setting`), and is
+    ///     not sent: `set role`, `set search_path`, a setting for a tenant. It would change a session that the next
+    ///     caller gets, and the next statement of this caller can run on another one. White space, comments and
+    ///     capital letters before the word do not count.
+    ///   - A statement that leaves a transaction open, such as `begin`, throws JUMPER-SQL-0004 (`why` is
+    ///     `transaction_left_open`), and the pool undoes that transaction.
+    /// The library cannot see the rest: `select set_config(...)`, a lock of the session and a temporary table stay
+    /// where they were made. All of these belong on a kept connection, which is put back as it was when it is given
+    /// back: `jumper::SqlConnection one = db.connection();`.
     SqlStatement sql(Sql text) const { return SqlStatement{detail::sql_call{state_, nullptr, text, {}}}; }
     /// Takes one connection out of the pool, and waits for one as a statement does.
     SqlConnection connection() const { return SqlConnection{detail::sql_take(*state_)}; }
@@ -937,7 +972,8 @@ inline constexpr Starter sql{"sql", detail::sql_parts};
 } // namespace starters
 
 namespace codes {
-/// A statement that cannot be sent as it is written. It is found before anything is sent. Details: `what`, and `name`
+/// A statement that cannot be sent as it is written. It is found when the statement runs, before anything is sent,
+/// and only in the text and the values that would be sent. Details: `what`, and `name`
 /// where there is one. `what` is `value_missing` (the text holds a name that got no value), `value_unused` (a `param`
 /// whose name stands in no part of the text), `empty_list`, `value` (a number or a time that no database holds, a
 /// text with a zero byte, or a field that is no single value), `text` (the database's own marker outside quotes, or a
@@ -955,8 +991,10 @@ inline constexpr Code wrong_number_of_rows{"JUMPER-SQL-0003"};
 /// The pool or a kept connection was used in a way that it cannot serve. Nothing was sent, with one exception.
 /// Details: `why`. `busy`: a second statement on a kept connection while the first has not ended. `given_back`: a
 /// statement that outlived its connection. `not_running`: a statement before the pool started, or after it stopped.
-/// `failed_transaction`: the transaction of this connection has failed, and only `rollback` is taken. The exception is
-/// `transaction_left_open`: a statement through the client opened a transaction. It ran, and the pool undid it.
+/// `failed_transaction`: the transaction of this connection has failed, and only `rollback` is taken. `lost`: the kept
+/// connection broke earlier. `session_setting`: a statement through the client began with `set`, and the fix says to
+/// keep a connection. The exception is `transaction_left_open`: a statement through the client opened a transaction.
+/// It ran, and the pool undid it.
 inline constexpr Code connection_misused{"JUMPER-SQL-0004"};
 
 // What the database refused, or what happened on the way (DATA-03). Each fault of these has the details `sqlstate`
@@ -986,7 +1024,8 @@ inline constexpr Code serialization_failure{"JUMPER-SQL-0009"};
 inline constexpr Code statement_timeout{"JUMPER-SQL-0010"};
 /// The connection broke before the answer was there. The pool drops that connection.
 inline constexpr Code lost_connection{"JUMPER-SQL-0011"};
-/// No connection of the pool came free in time (DATA-04). Details: `size` (the connections that are open), `in_use`,
+/// No connection of the pool came free in time (DATA-04), and the pool had one open: with none open the code is
+/// JUMPER-SQL-0015. Details: `size` (the connections that are open), `in_use`,
 /// `opening` (those that the pool is opening), `waiting` (the calls that wait for one), `waited`, and `limit`
 /// (`jumper.datasource.hikari.maximum-pool-size`). The reason states the size and the use in words.
 inline constexpr Code no_free_connection{"JUMPER-SQL-0012"};
@@ -995,19 +1034,25 @@ inline constexpr Code no_free_connection{"JUMPER-SQL-0012"};
 inline constexpr Code statement_refused{"JUMPER-SQL-0013"};
 /// Any other failure that the database reports.
 inline constexpr Code database_failed{"JUMPER-SQL-0014"};
-/// No connection could be opened, or not in time. Details: `url` (the address as the settings give it, which holds no
+/// No connection could be opened, or not in time: at the start, and later for a call that found the pool with no
+/// connection open. Details: `url` (the address as the settings give it, which holds no
 /// password), `stage` (`address`, `connect` or `login`), `said`, and `sqlstate` where the database gave one: for a
 /// login that it refused it often gives none. Never the password.
 inline constexpr Code cannot_connect{"JUMPER-SQL-0015"};
 /// A setting under `jumper.datasource` that no connection can be made from. It is found without a connection.
 /// Details: `key`, `driver`, and `why`: `form` (the driver does not read this kind of address), `part` (a part is
-/// missing, in the address or beside it), `password` (a user or a password stands inside the address) or `parameter`
-/// (one that the driver does not know).
+/// missing, in the address or beside it), `password` (a user or a password stands inside the address), `parameter`
+/// (one that the driver does not know, or two that do not go together) or `environment` (a variable of the
+/// environment that the driver cannot overrule is set: the detail `variable` names it).
 inline constexpr Code datasource_refused{"JUMPER-SQL-0016"};
 /// The database cannot take a value as what the statement makes of it: a text that is no date, no number or no UUID
 /// where the statement casts it to one, a text that is too long for its column, a number that is out of range, a
-/// division by zero. Most often the value came from a caller, and a handler answers 400 for it: `sqlstate` tells
-/// which case it is. The details are those of the failures above.
+/// division by zero.
+/// It can be a value of the caller, and it can be a fault of the program: a division by zero, a sum that outgrew its
+/// type, a sequence at its end. So a handler answers 400 only where it knows which value the failure is about, and
+/// lets every other case pass as the fault that it is. `sqlstate` tells the case. With PostgreSQL: `22007` and `22008`
+/// for a text that is no date, `22P02` for a text that is no number or no UUID, `22001` for a text that is too long,
+/// `22003` for a number out of range, `22012` for a division by zero. The details are those of the failures above.
 inline constexpr Code value_refused{"JUMPER-SQL-0017"};
 } // namespace codes
 

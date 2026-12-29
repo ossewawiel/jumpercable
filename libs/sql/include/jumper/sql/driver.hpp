@@ -27,12 +27,16 @@
 //   - The pool finds the names in the text of a statement, and gives the driver the text with the driver's own
 //     markers and the values in their order. A list of values has one marker for each value, with commas between
 //     them. `SqlDialect` tells the pool how the database writes a marker, a quoted text and a comment.
-//   - The pool sends one statement of its own: `rollback`, through `run`, with no values. Every other text is the
-//     user's. A driver reads the state of a transaction from the answer of the database, and never from the text.
+//   - The pool sends one statement of its own: `rollback`, through `run`, with no values. Every other text comes
+//     from the code of a user, or from jumper-migrate: that sends the statements for its table through `run`, and
+//     the file of a migration through `run_script`. A driver reads the state of a transaction from the answer of the
+//     database, and never from the text.
 //   - The pool keeps the time limits. When a call must end early, it calls `give_up` and goes on awaiting the call,
 //     which then ends as the database answers. It uses the session again only when both have ended. When no answer
 //     comes in 5 seconds, or `give_up` says that it could not ask, the pool cancels what is in flight and destroys
 //     the session.
+//   - A call of `reset` is no statement that can be given up. When it has not answered in 5 seconds, the pool
+//     cancels it and destroys the session.
 //   - The pool puts a session that somebody kept back with `reset`, and asks `usable` before it hands out a session
 //     that was idle.
 //
@@ -62,8 +66,9 @@
 //     has today.
 //   - A new field of a struct comes at its end, with a default that means what the pool did before. Fill these
 //     structs by the names of their fields.
-//   - A new kind of value reaches only a driver that can take it: see the six kinds above, and `Kind::other` for the
-//     way back.
+//   - A new kind of value can reach a driver that does not know it, and that driver refuses it, as the promise
+//     above says. So write a `default` in every `switch` over a kind: without one, a new kind stops the build of the
+//     driver where warnings are errors. `Kind::other` is the way back for a type that has no kind.
 #pragma once
 
 #include <jumper/async/async.hpp>
@@ -139,7 +144,7 @@ struct SqlFailure {
     std::string constraint;  ///< The name of the rule that was broken, where the database tells it.
     std::string said;        ///< What the database or its client library said, without a line that only repeats the values of a row.
     std::string stage;       ///< For `cannot_connect`: `address`, `connect` or `login`.
-    std::string fix;         ///< What to do about it, where the driver knows: "set sslmode=require". It becomes the fix of the fault.
+    std::string fix;         ///< What to do about it, where the driver knows: "set sslmode=verify-full and sslrootcert". It becomes the fix of the fault.
 };
 
 /// One column of an answer.
@@ -203,9 +208,13 @@ public:
     /// It gives false when the request could not be made. The pool then closes the session.
     /// The default body gives false.
     virtual Task<bool> give_up();
-    /// Puts the session back as it was after the login: no transaction, no setting of the session, no lock of the
-    /// session, no temporary table. An answer with `idle` says that it did. With any other answer the pool closes the
-    /// session. The default body answers `lost`, which is always right, and costs a new connection each time.
+    /// Puts the session back as it was after the login: no setting of the session, no lock of the session, no
+    /// temporary table. An answer with `idle` says that it did. With any other answer the pool closes the session.
+    /// The pool calls it for each kept connection that is given back, and only with no transaction open: where one
+    /// is open, it sends `rollback` first. So a reset costs one round trip for each kept connection, and whatever the
+    /// database must build again after it: PostgreSQL forgets the plans of the session. It is not given up with
+    /// `give_up`: after 5 seconds without an answer the pool cancels the call and destroys the session.
+    /// The default body answers `lost`, which is always right, and costs a new connection each time.
     virtual Task<SqlAnswer> reset();
     /// Whether the connection still stands, as far as the driver can tell without asking the database and without a
     /// wait: a connection that the other side has closed is not usable. The default body says true.

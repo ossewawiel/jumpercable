@@ -37,8 +37,15 @@ public:
         try {
             db_.sql("insert into account (email, name, born) values (:email, :name, :born::date)").param_source(account).update();
         } catch (const jumper::Error& error) {
-            // The database cannot take a value, and every value here came from the caller: 400.
-            if (error.code() == jumper::codes::value_refused) throw jumper::Problem{400, "The birthday is no date."};
+            // The database cannot take a value. That is the caller's mistake only where the handler knows which value
+            // it is. `born` is the one text that the statement casts, and PostgreSQL has two codes for a text that is
+            // no date: 22007 for "soon", and 22008 for 2026-02-30. Every other case passes on as the fault that it is:
+            // a name that is too long for its column has 22001.
+            if (error.code() == jumper::codes::value_refused) {
+                const jumper::Fault::Detail* state = error.faults().front().detail("sqlstate");
+                if (state && (state->value == "22007" || state->value == "22008")) throw jumper::Problem{400, "The birthday is no date."};
+                throw;
+            }
             if (error.code() != jumper::codes::duplicate_key) throw;
             // error.report() is, in the log and never in an answer:
             //   JUMPER-SQL-0005: the database refused the statement: a value is there already

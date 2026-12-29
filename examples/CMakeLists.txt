@@ -16,6 +16,11 @@ endforeach()
 file(GLOB sketches CONFIGURE_DEPENDS sketches/*.cpp)
 jumper_type_check(jumper-sketches ${sketches} checks/common_names.cpp)
 
+# On Windows, every public header of every module builds after <windows.h>, whose macros take everyday words.
+if(WIN32)
+    jumper_type_check(jumper-after-windows checks/after_windows.cpp)
+endif()
+
 # The domain of the examples builds without the jumper include path (P-02).
 add_library(jumper-examples-domain OBJECT checks/domain_without_jumper.cpp)
 set_target_properties(jumper-examples-domain PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
