@@ -87,7 +87,7 @@ public:
 
     jumper::Task<long long> unpaid() { co_return co_await db_.sql("select count(*) from orders where paid_by is null").query<long long>().single(); }
 
-    // A column that no field list can hold yet, such as a time, is read by name in a function of your own.
+    // A row that no struct fits, such as one column of a sum or of a `max`, is read by name in a function of your own.
     jumper::Task<std::optional<std::chrono::system_clock::time_point>> last_order(std::string customer) {
         co_return co_await db_.sql("select max(placed_at) as last from orders where customer = :customer")
             .param("customer", customer)

@@ -194,10 +194,13 @@ private:
 /// `Request::query` decodes it, with `+` as a space, and then read as the text of a setting is: `50`, `true`, `30s`.
 /// A comma never splits a value. A parameter that is absent keeps the default of the struct, and fails a field marked
 /// `required`. A parameter that is there without a value, `?pageSize=` or `?flag`, is an empty text: that is a fault
-/// for a number, a bool and a duration, also in a std::optional. A name that no field has is ignored. When a name comes
-/// several times, a `std::vector` takes each value, and every other field reads the values joined with `,`.
+/// for a number, a bool, a duration and a moment in time, also in a std::optional. A name that no field has is
+/// ignored. When a name comes several times, a `std::vector` takes each value, and every other field reads the
+/// values joined with `,`.
 /// The rules of the list are checked for every field, also for one that kept its default. A field is a bool, a number,
-/// a std::string or a duration, or a std::optional or std::vector of one: a struct inside does not compile.
+/// a std::string, a duration or a moment in time, or a std::optional or std::vector of one: a struct inside and
+/// bytes do not compile. A moment in time is sent with `Z`, `?since=2026-12-01T00:00:00Z`: the `+` of an offset
+/// would arrive as a space, so a client writes it as `%2B`.
 template <class T> struct Query {
     T value{};
     T* operator->() noexcept { return &value; }

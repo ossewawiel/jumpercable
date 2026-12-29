@@ -77,7 +77,13 @@ the two headers of jumper-sql the same day. `docs/research/08-data-access-facts.
 
 | ID | Question | Recommended |
 |---|---|---|
-| [D-69](../adr/D-69-what-is-a-row-and-what-is-a-value.md) | What is a row, and what is a value? | A struct by the names of its fields, one value, or a row function. Nothing is converted, and a result is checked once. The C++ type of a whole number decides its width. Every session counts in UTC. A field list needs a time |
+| [D-69](../adr/D-69-what-is-a-row-and-what-is-a-value.md) | What is a row, and what is a value? | A struct by the names of its fields, one value, or a row function. Nothing is converted, and a result is checked once. The C++ type of a whole number decides its width. Every session counts in UTC. A field list holds a time and bytes with D-83 |
+
+Issue #14 of this repository proposed this record on 2026-12-29. It changes signed headers, so the owner signs it:
+
+| ID | Question | Recommended |
+|---|---|---|
+| [D-83](../adr/D-83-how-does-a-struct-hold-a-moment-in-time-and-raw-bytes.md) | How does a struct hold a moment in time and raw bytes? | `std::chrono::system_clock::time_point` as RFC 3339 text, and `std::vector<std::byte>` as Base64. No date yet. Digits below a microsecond are cut off, and nothing is rounded |
 
 Stage 2 of issue #1 proposed D-75 to D-82 on 2026-12-29, with the headers of jumper-telemetry, jumper-ops and jumper-test. D-79 is about
 security, and recommends that the owner signs `ops.hpp` and `telemetry.hpp` (D-09). `docs/research/09-operations-and-test-facts.md` has the

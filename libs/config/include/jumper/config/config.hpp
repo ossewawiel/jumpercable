@@ -12,6 +12,8 @@
 //   - A duration reads `200ms`, `5s`, `2m`, `1h`, `1d` or `PT1M30S`, and a bare number is milliseconds. A field marked
 //     `bytes` reads `512KB` or `10MB`, and a bare number is bytes (CFG-06). A value that the unit of the field cannot hold
 //     exactly is refused with JUMPER-CFG-0002: `90m` for a field in hours.
+//   - A moment in time reads `2026-12-29T10:15:30Z`, and bytes read Base64, `3q2+7w==`: <jumper/base/describe.hpp> has
+//     both forms and what is refused. A file may write either with quotes or without. What is refused has JUMPER-CFG-0002.
 //   - A `bool` reads `true`, `on`, `yes` and `1`, and `false`, `off`, `no` and `0`, in small or capital letters. The
 //     four words for false also switch off a condition on a property: `jumper::property("mail.enabled")`.
 //   - A list reads a YAML list, the keys `tags[0]` and `tags[1]` (`ORDERS_TAGS_0` in the environment), or one value with commas.

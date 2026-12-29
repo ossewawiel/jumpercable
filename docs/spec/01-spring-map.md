@@ -338,3 +338,23 @@ A row with † is still from the designer's memory. Check such a row before the 
 | Annotations for JUnit (09, TE-21) | 3.14 | Change | No test framework. Values and exceptions | D-81 |
 | `@ServiceConnection` and Testcontainers (09, TE-14) | 3.14 | Drop | Not in 0.1 (D-82) | D-81 |
 | A transactional test that rolls back (09, TE-10, TE-13) | 3.14 | Drop | Not in 0.1 (D-82) | D-81 |
+
+Issue #14 of this repository proposed these rows with the record D-83, on 2026-12-29, with a moment in time and bytes as kinds of field in
+`describe.hpp`. Every row is a proposal. Spring Boot 4.2.1 pins Jackson 3.1.9: the designer read Jackson, Spring Framework 7.1.1, Spring Boot
+4.2.1, Jakarta Validation 3.1.1 and JDK 25 at those release tags, and D-83 has the links. A row cites a fact as D-83 with its number.
+Nobody ran them: a behaviour that is read from code can differ when it runs. A claim with † is from memory, as above.
+
+| Spring | Section | Verdict | Jumpercable | Record |
+|---|---|---|---|---|
+| An `Instant` is written to JSON as a text in UTC with `Z`, with seconds and 0, 3, 6 or 9 digits of a second (D-83, T-1, T-2) | 3.7 | Keep | The same text, for a `std::chrono::system_clock::time_point`, in the years 0000 to 9999 | D-83 |
+| An `Instant` beyond the year 9999 is written with a sign, `+10000-…` (D-83, T-2) | 3.7 | Change | `null`, as for not-a-number. It reads back as the default of the struct, so a time that may be "never" is a `std::optional` | D-83 |
+| Jackson reads an empty text, and one of white space only, for an `Instant` as null (D-83, T-6) | 3.7 | Change | A fault that names the field. `null`, or no member at all, says that there is no time | D-83 |
+| Jackson reads an `Instant` from a text with `Z` or an offset, and also from a number, from digits in quotes and from a text with white space around it. A whole number counts seconds (D-83, T-3). Java reads the second 60 as 59, and the hour 24 as the next day (D-83, T-2) | 3.7 | Change | The date-time of RFC 3339 and nothing else. A number, a second 60, an hour 24 and a text without `Z` or an offset are faults | D-83 |
+| An `Instant` in a setting is read from ISO text, from the form of an HTTP date, and from a whole number, which counts milliseconds there (D-83, T-4). A request parameter is read in the same way † | 3.7 | Change | The same text as in JSON, and nothing else | D-83 |
+| An `Instant` holds nanoseconds in every program | 3.7 | Change | The C++ type of the field decides the unit. Digits below a microsecond that it cannot hold are cut off, toward the past. Everything else that it cannot hold is a fault, and nothing is rounded | D-83 |
+| A `LocalDate` as a field: `"2010-09-07"` | 3.7 | Change | Not in 0.1: a `std::chrono::sys_days` or a `std::chrono::year_month_day` does not compile, and the sentence says to use a `std::string` | D-83 |
+| A `byte[]` is written to JSON as Base64 with `+`, `/` and `=`, and with no line break (D-83, B-1) | 3.7 | Keep | The same text, for a `std::vector<std::byte>` | D-83 |
+| Jackson reads a `byte[]` from Base64 with white space between its groups, from a last group with spare bits set, and from a list of numbers (D-83, B-2, B-3) | 3.7 | Change | Only the text that the writer makes. White space, spare bits and a list of numbers are faults | D-83 |
+| A `byte[]` in a setting gets the bytes of the characters of the text (D-83, B-4). So does one in a request parameter † | 3.7 | Change | Base64 in a setting. A query reads no bytes: such a struct does not compile | D-83 |
+| `@Size` and `@NotEmpty` on an array count its elements (D-83, V-1) | 3.7 | Keep | `size(1, 30)` and `not_empty` count the bytes of a `std::vector<std::byte>` | D-83 |
+| `@Past`, `@Future` and their two relatives on an `Instant` (D-83, V-2) | 3.7 | Drop | No rule for a moment in time in 0.1. The handler compares with `jumper::Clock` | D-83 |

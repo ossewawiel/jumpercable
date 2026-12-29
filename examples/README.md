@@ -33,6 +33,7 @@ Each file is one task, written as a user writes it. Start from the file whose na
 | Test a service over HTTP, in ten lines | `test-a-service-in-ten-lines.cpp` | **A test:** `jumper::TestApplication`: a free port, one component replaced, a call, and the log line of the handler |
 | Test one layer alone | `test-a-slice.cpp` | **A test:** a shorter list of modules, and `provide` for what they need. **A failure:** a slice that lacks a component |
 | Test two services together | `test-two-services-together.cpp` | **A test:** two applications in one process, a stand-in for a called service, and one trace across both |
+| Keep a time and bytes in a struct | `keep-a-time-and-bytes.cpp` | A moment in time and raw bytes in a field list: one struct from a row and as JSON, a time in a query, both in settings. **A failure:** a time without an offset and bytes that are no Base64. **A test:** a struct that reads back |
 
 - A program includes `<jumper/jumper.hpp>`: the five foundation modules in one include.
 - A program that awaits also includes `<jumper/async/async.hpp>`, and lists `jumper::starters::async` in `main`.
@@ -48,7 +49,8 @@ Each file is one task, written as a user writes it. Start from the file whose na
 - `sketches/` holds the short sketches from which the headers were derived (AG-01), one file for each module.
 - `wrong/` holds one file for each likely mistake. Each must fail to compile, in the line that ends with `// wrong`, with the words of its first
   line (AG-06). `wrong/check.py` tests that.
-- `checks/` holds two build checks: the headers beside everyday global names and the `min` and `max` macros, and the domain without the framework.
+- `checks/` holds three build checks: the headers beside everyday global names and the `min` and `max` macros, the domain without the framework,
+  and what a field does with a moment in time that its type cannot hold exactly.
 
 `scripts/check.sh fast` type-checks every file here against the public headers. Nothing is linked, because no module is built yet. So the examples
 compile, and they do not run yet.
