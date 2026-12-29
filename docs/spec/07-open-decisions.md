@@ -82,7 +82,7 @@ Issue #14 of this repository proposed this record on 2026-12-29. It changes sign
 
 | ID | Question | Recommended |
 |---|---|---|
-| [D-83](../adr/D-83-how-does-a-struct-hold-a-moment-in-time-and-raw-bytes.md) | How does a struct hold a moment in time and raw bytes? | `std::chrono::system_clock::time_point` as RFC 3339 text, and `std::vector<std::byte>` as Base64. No date yet. Nothing is rounded |
+| [D-83](../adr/D-83-how-does-a-struct-hold-a-moment-in-time-and-raw-bytes.md) | How does a struct hold a moment in time and raw bytes? | `std::chrono::system_clock::time_point` as RFC 3339 text, and `std::vector<std::byte>` as Base64. No date yet. Digits below a microsecond are cut off, and nothing is rounded |
 
 These records are closed in part. The owner decided these points on 2026-12-28, and those of D-58 to D-74 on
 2026-12-29. The record says what is still a proposal:

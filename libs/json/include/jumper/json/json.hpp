@@ -18,7 +18,8 @@
 //     the same value, and always with a fraction: `0.0`, `9.0003`. Not-a-number and infinity are written as `null`.
 //   - A duration is written as a text in ISO 8601: `"PT1M30S"`.
 //   - A moment in time is written as a text in UTC, `"2026-12-29T10:15:30Z"`, and bytes as a text in Base64,
-//     `"3q2+7w=="`: <jumper/base/describe.hpp> has both forms. A moment outside the years 0000 to 9999 is written as `null`.
+//     `"3q2+7w=="`: <jumper/base/describe.hpp> has both forms. A moment outside the years 0000 to 9999 is written as
+//     `null`, and `null` reads back as the default of the struct. For a time that may be "never", use a std::optional.
 //   - A std::string holds UTF-8. A byte that is no UTF-8 is written as U+FFFD, so the output is always JSON.
 //
 // What is read. The text comes from outside, so every rule here is a refusal or a limit:

@@ -19,6 +19,7 @@ add_library(jumper_build_flags INTERFACE)
 if(MSVC)
     target_compile_options(jumper_build_flags INTERFACE
         /W4 /permissive- /utf-8 /Zc:__cplusplus /Zc:preprocessor /EHsc /guard:cf
+        /we4062 # A `switch` over an enum that names no `default` and forgets a value: off at /W4, and GCC and Clang stop there too (D-83).
         $<$<BOOL:${JUMPER_WARNINGS_AS_ERRORS}>:/WX>)
 else()
     target_compile_options(jumper_build_flags INTERFACE

@@ -22,24 +22,28 @@
 //   - A moment in time is a std::chrono::system_clock::time_point, or another std::chrono::sys_time that counts whole
 //     seconds or a decimal part of them in 64 bits: std::chrono::sys_seconds, std::chrono::sys_time<std::chrono::milliseconds>.
 //     It is a moment in UTC, and it keeps no zone and no offset.
-//   - The type of the field decides the unit and the range. A reader refuses a moment that the type cannot hold exactly,
-//     and rounds nothing: half a second for a field in whole seconds, the year 9999 for a field in nanoseconds. The unit
-//     of std::chrono::system_clock::time_point is the compiler's own choice. Name the unit where that matters:
-//     std::chrono::sys_time<std::chrono::microseconds> is what a database holds.
+//   - The type of the field decides the unit and the range. Digits below a microsecond that the type cannot hold are
+//     cut off, toward the past, as on the way into a database. Everything else that it cannot hold is refused: half a
+//     second for a field in whole seconds. The unit of std::chrono::system_clock::time_point is the compiler's own
+//     choice, and with GCC it ends in the year 2262. For one unit with every compiler and for a later year, such as
+//     9999, write std::chrono::sys_time<std::chrono::microseconds>, which is what a database holds, and fill it with
+//     std::chrono::floor<std::chrono::microseconds>(clock.now()).
 //   - A date without a time is no field in 0.1: a std::chrono::sys_days or a std::chrono::year_month_day does not
 //     compile. The field is a std::string that holds `2010-09-07`.
-//   - Bytes are a std::vector<std::byte>, and no other type. A std::vector of numbers is a list of numbers. A
-//     std::vector of char, of signed char or of unsigned char is neither, and does not compile.
+//   - Bytes are a std::vector<std::byte>, and no other type: bytes of a fixed size take `size(16, 16)`. A std::vector
+//     of numbers is a list of numbers. A std::vector of char, of signed char, of unsigned char or of char8_t is
+//     neither, and does not compile.
 //   - As text, in JSON and in settings, a moment is the date-time of RFC 3339, section 5.6. The query of a request
 //     reads it too.
 //       - Written: in UTC, with seconds, and with 3, 6 or 9 digits of a second, as few as hold the value, and none for
 //         a whole second: `2026-12-29T10:15:30Z`, `2026-12-29T10:15:30.250Z`.
 //       - Read: with `Z` or with an offset, `2026-12-29T12:15:30+02:00`, and with 1 to 9 digits of a second. `t` and
 //         `z` are read as `T` and `Z`.
-//       - Refused: a text without `Z` or an offset, an offset without its colon or without its minutes, a second 60, an
-//         hour 24, a day that its month does not have, more than 9 digits of a second, a year that is not four
-//         digits, a space in place of the `T`, white space around the text, and a moment that in UTC lies outside
-//         the years 0000 to 9999. A number is no moment either: nobody can tell seconds from milliseconds.
+//       - Refused: the empty text, a text without `Z` or an offset, an offset without its colon or without its minutes,
+//         a time without its seconds, a second 60, an hour 24, a day that its month does not have, more than 9 digits
+//         of a second, a year that is not four digits, a space in place of the `T`, white space around the text, and
+//         a moment that in UTC lies outside the years 0000 to 9999. A number is no moment either: nobody can tell
+//         seconds from milliseconds.
 //   - As text, in JSON and in settings, bytes are Base64 by RFC 4648, section 4: `3q2+7w==`. The query of a request
 //     reads no bytes.
 //       - Written: the letters, the digits, `+` and `/`, with `=` to fill the last group of four, and no line break.
@@ -80,8 +84,8 @@ namespace detail {
 
 // ---- The table that the readers walk. It is plain data and a few small functions, so no reader needs a template.
 
-// A new kind comes at the end. A reader in the library names every kind in a `switch` without a `default`, so GCC and
-// Clang stop the build of a reader that forgot one. A kind that a reader does not read is a fault of that reader, as
+// A new kind comes at the end. A reader in the library names every kind in a `switch` without a `default`, so every
+// compiler of the build stops at a reader that forgot one. A kind that a reader does not read is a fault of that reader, as
 // its header says: it is never read as another kind. `moment` is a moment in time, and `bytes` a std::vector<std::byte>.
 enum class field_kind : unsigned char { boolean, integer, real, text, duration, object, list, optional, moment, bytes };
 
@@ -148,7 +152,7 @@ struct shape {
     void (*clear)(void*) = nullptr;                         // list, optional
     bool (*set_nanoseconds)(void*, std::int64_t) = nullptr; // duration. False when the field's unit is too coarse.
     std::int64_t (*get_nanoseconds)(const void*) = nullptr; // duration
-    bool (*set_moment)(void*, moment_parts) = nullptr;      // moment. False when the field's type cannot hold the moment exactly.
+    bool (*set_moment)(void*, moment_parts) = nullptr;      // moment. False when the type cannot hold the moment. See `moment_count`.
     moment_parts (*get_moment)(const void*) = nullptr;      // moment
 };
 
@@ -328,7 +332,7 @@ inline constexpr no_field why_no_field<std::chrono::time_point<C, D>> = is_momen
 template <class T> inline constexpr no_field why_no_field<std::optional<T>> = why_no_field<T>;
 template <class T>
 inline constexpr no_field why_no_field<std::vector<T>> =
-    std::is_same_v<T, char> || std::is_same_v<T, signed char> || std::is_same_v<T, unsigned char> ? no_field::small_numbers : why_no_field<T>;
+    std::is_same_v<T, char> || std::is_same_v<T, signed char> || std::is_same_v<T, unsigned char> || std::is_same_v<T, char8_t> ? no_field::small_numbers : why_no_field<T>;
 
 template <class Option>
 inline constexpr bool is_option = std::is_convertible_v<Option, std::string_view> || std::is_same_v<Option, named> || std::is_same_v<Option, json_name> ||
@@ -420,15 +424,16 @@ template <auto Pointer, class... Options> consteval auto field(Options... option
     constexpr bool fitting = !is_field || !known || refused != detail::no_field::none || (detail::fits<typename made::value, Options>() && ...);
     static_assert(is_field, "jumper: write field<&T::name>(), with the address of a field of the struct");
     static_assert(refused != detail::no_field::date, "jumper: a date without a time is no field in 0.1. Make the field a std::string that holds 2010-09-07, and cast "
-                                                     "it in a statement: :birth_date::date. A moment in time is a std::chrono::system_clock::time_point");
+                                                     "it in a statement: :birth_date::date on the way in, and birth_date::text on the way out. A moment in "
+                                                     "time is a std::chrono::system_clock::time_point");
     static_assert(refused != detail::no_field::other_time,
                   "jumper: this time is no moment that a field can hold. A moment in time is a std::chrono::system_clock::time_point, or another "
-                  "std::chrono::sys_time that counts whole seconds or a decimal part of them: std::chrono::sys_seconds, "
+                  "std::chrono::sys_time that counts whole seconds or a decimal part of them in 64 bits: std::chrono::sys_seconds, "
                   "std::chrono::sys_time<std::chrono::milliseconds>. A time of another clock, a time without a zone and a time that is "
                   "counted in fractions are none");
     static_assert(refused != detail::no_field::small_numbers,
-                  "jumper: bytes are a std::vector<std::byte>. A std::vector of char or of unsigned char is neither bytes nor a list of numbers: "
-                  "for a list of small numbers, write std::vector<int>");
+                  "jumper: bytes are a std::vector<std::byte>. A std::vector of char, of unsigned char or of char8_t is neither bytes nor a list of "
+                  "numbers: for a list of small numbers, write std::vector<int>");
     static_assert(!is_field || known, "jumper: after field<&T::name> come a description in quotes, named{...}, json_name{...}, secret, required, bytes, or a rule: "
                                       "at_least(1), at_most(99), not_empty, not_blank, size(1, 30)");
     static_assert(fitting, "jumper: this rule does not fit the type of the field. A number takes at_least(1) and at_most(99), a float or a double also "
@@ -558,6 +563,22 @@ template <class S> struct table_for {
 };
 template <class S> constinit const std::array<member, table_for<S>::size> table_for<S>::members = table_for<S>::make(table_for<S>::list);
 
+// The moment as `count` ticks of 1 / `in_a_second` seconds. Of what a tick cannot hold, less than a microsecond is cut
+// off, toward the past, and a microsecond or more is refused. Each step is checked before it is taken, so nothing overflows.
+constexpr bool moment_count(moment_parts at, std::int64_t in_a_second, std::int64_t& count) noexcept {
+    const std::int64_t step = 1'000'000'000 / in_a_second;
+    if (at.nanoseconds < 0 || at.nanoseconds > 999'999'999 || at.nanoseconds % step >= 1000) return false;
+    const std::int64_t part = at.nanoseconds / step;
+    if (at.seconds >= 0) {
+        if (at.seconds > (INT64_MAX - part) / in_a_second) return false;
+        count = at.seconds * in_a_second + part;
+    } else {
+        if (at.seconds + 1 < (INT64_MIN + (in_a_second - part)) / in_a_second) return false;
+        count = (at.seconds + 1) * in_a_second - (in_a_second - part);
+    }
+    return true;
+}
+
 template <class T> constexpr shape make_shape() {
     using std::chrono::nanoseconds;
     if constexpr (std::is_same_v<T, bool>) {
@@ -580,23 +601,12 @@ template <class T> constexpr shape make_shape() {
                     },
                 .get_nanoseconds = [](const void* field) { return std::int64_t{std::chrono::duration_cast<nanoseconds>(*static_cast<const T*>(field)).count()}; }};
     } else if constexpr (is_moment<T>::value) {
-        // `count` ticks of 1 / `in_a_second` seconds. Each step is checked before it is taken, so nothing overflows.
         return {.kind = field_kind::moment,
-                .name = "time_point",
+                .name = "date_time",
                 .set_moment =
                     [](void* field, moment_parts at) {
-                        constexpr std::int64_t in_a_second = T::period::den, step = 1'000'000'000 / in_a_second;
-                        constexpr std::int64_t lowest = INT64_MIN, highest = INT64_MAX;
-                        if (at.nanoseconds < 0 || at.nanoseconds > 999'999'999 || at.nanoseconds % step != 0) return false;
-                        const std::int64_t part = at.nanoseconds / step;
                         std::int64_t count = 0;
-                        if (at.seconds >= 0) {
-                            if (at.seconds > (highest - part) / in_a_second) return false;
-                            count = at.seconds * in_a_second + part;
-                        } else {
-                            if (at.seconds + 1 < (lowest + (in_a_second - part)) / in_a_second) return false;
-                            count = (at.seconds + 1) * in_a_second - (in_a_second - part);
-                        }
+                        if (!moment_count(at, T::period::den, count)) return false;
                         *static_cast<T*>(field) = T{typename T::duration{static_cast<typename T::rep>(count)}};
                         return true;
                     },
@@ -609,7 +619,7 @@ template <class T> constexpr shape make_shape() {
                         return moment_parts{seconds, static_cast<std::int32_t>(part * step)};
                     }};
     } else if constexpr (is_bytes<T>) {
-        return {.kind = field_kind::bytes, .name = "bytes"};
+        return {.kind = field_kind::bytes, .name = "base64"};
     } else if constexpr (is_list<T>::value) {
         using item = typename T::value_type;
         static_assert(!std::is_same_v<item, bool>, "jumper: a std::vector<bool> has no items to point at. Use another type for this field");
@@ -633,7 +643,8 @@ template <class T> constexpr shape make_shape() {
         static_assert(described<T> || why_no_field<T> != no_field::none,
                       "jumper: this type has no field list. A field is a bool, a number, a std::string, a std::chrono duration, a "
                       "std::chrono::system_clock::time_point, a std::vector<std::byte>, a std::vector or std::optional of those, or a struct with "
-                      "constexpr auto describe(jumper::type<T>) before its first use");
+                      "constexpr auto describe(jumper::type<T>) before its first use. Bytes of a fixed size are a std::vector<std::byte> with "
+                      "size(16, 16), and a std::chrono::zoned_time is held as its get_sys_time()");
         if constexpr (described<T>) return {.kind = field_kind::object, .name = type_name<T>(), .members = table_for<T>::members, .mark = own_mark(table_for<T>::list)};
         else return {.kind = field_kind::object, .name = {}};
     }

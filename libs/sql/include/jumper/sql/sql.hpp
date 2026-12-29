@@ -250,7 +250,8 @@ SqlValue sql_value(sql_cell at);
 // The moment as a count of `numerator / denominator` seconds since 1970-01-01T00:00:00Z. A moment that this unit cannot
 // hold exactly, or not in 64 bits, is refused: a database counts in microseconds.
 std::int64_t sql_moment(sql_cell at, std::intmax_t numerator, std::intmax_t denominator);
-// Binding. `sql_instant` throws JUMPER-SQL-0001 for a moment that a database cannot hold.
+// Binding. `sql_instant` throws JUMPER-SQL-0001 for a moment that a database cannot hold. What is below a microsecond
+// is cut off toward the past, also before 1970, as `moment_parts` does: a field and a value of its own send the same moment.
 std::int64_t sql_instant(std::intmax_t count, std::intmax_t numerator, std::intmax_t denominator);
 std::int64_t sql_whole(std::uint64_t value); // Throws JUMPER-SQL-0001 above the largest signed number.
 void sql_bind(sql_call& call, std::string_view name, std::vector<SqlValue> values, bool is_list); // Keeps the values. What is wrong with one is found when the statement runs.
@@ -987,7 +988,8 @@ inline constexpr Code statement_cannot_be_sent{"JUMPER-SQL-0001"};
 /// A row does not fit what reads it (DATA-02). Details: `column`, `field` and `type` (the struct) when a field list
 /// reads it, `column_type` (as the database names it), and `why`. Found once for a result, before its rows: `missing`,
 /// `kind`, `twice`, `columns` (one value was asked from a result of several columns) and `field` (the field is a
-/// duration, a list or a struct). Found at a row: `null` and `range`. The statement has run by then.
+/// duration, a list or a struct). Found at a row: `null`, `range`, and `kind` for a value that its kind cannot hold,
+/// such as `infinity` in a time, also for a std::optional: it is never read as empty. The statement has run by then.
 inline constexpr Code row_does_not_fit{"JUMPER-SQL-0002"};
 /// `single()` found no row or several, or `optional()` found several. Details: `found` (`0` or `several`). The
 /// statement has run by then.
