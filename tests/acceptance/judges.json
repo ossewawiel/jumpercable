@@ -1,0 +1,10 @@
+{
+ "compare.py": {"file": "tests/acceptance/timewarp/requests.json", "tests": "cases",
+  "uses": ["tests/acceptance/harness.py", "tests/acceptance/record.py", "tests/acceptance/test_compare.py",
+   "tests/acceptance/timewarp/answers/default.json", "tests/acceptance/timewarp/answers/problem-details.json"]},
+ "lifecycle.py": {"file": "tests/acceptance/probe/scenarios.json", "tests": "scenarios",
+  "uses": ["tests/acceptance/harness.py", "tests/acceptance/probe/answers.json"]},
+ "database.py": {"file": "tests/acceptance/database-probe/scenarios.json", "tests": "scenarios",
+  "uses": ["tests/acceptance/harness.py", "tests/acceptance/database-probe/answers.json",
+   "tests/acceptance/database-probe/reference/Dockerfile"]}
+}

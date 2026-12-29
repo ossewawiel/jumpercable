@@ -1,0 +1,11 @@
+probe:
+  order: { b: packaged, c: packaged, d: packaged, e: packaged, f: packaged }
+spring:
+  mvc:
+    problemdetails:
+      enabled: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,conditions

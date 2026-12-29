@@ -1,0 +1,567 @@
+{
+ "component-replaces-default": {
+  "conditions": {
+   "greeting": {
+    "active": false,
+    "has a reason": true,
+    "the reason names": [
+     "ownGreeter"
+    ]
+   },
+   "ledger": {
+    "active": false,
+    "has a reason": true,
+    "the reason names": [
+     "probe.ledger.enabled"
+    ]
+   }
+  },
+  "greeting": "the program's greeting"
+ },
+ "conditions-by-default": {
+  "conditions": {
+   "greeting": {
+    "active": true,
+    "has a reason": true,
+    "the reason names": []
+   },
+   "ledger": {
+    "active": false,
+    "has a reason": true,
+    "the reason names": [
+     "probe.ledger.enabled"
+    ]
+   }
+  },
+  "greeting": "the starter's greeting"
+ },
+ "constraints": {
+  "requests": [
+   {
+    "handler": "accepted",
+    "request": "POST /orders {\"name\": \"a\", \"count\": 1}",
+    "status": 200
+   },
+   {
+    "handler": "accepted",
+    "request": "POST /orders {\"name\": \"a\", \"count\": 5}",
+    "status": 200
+   },
+   {
+    "handler": null,
+    "request": "POST /orders {\"name\": \"a\", \"count\": 6}",
+    "status": 400
+   },
+   {
+    "handler": null,
+    "request": "POST /orders {\"name\": \"a\", \"count\": 0}",
+    "status": 400
+   },
+   {
+    "handler": null,
+    "request": "POST /orders {\"name\": \" \", \"count\": 1}",
+    "status": 400
+   },
+   {
+    "handler": null,
+    "request": "POST /orders {\"count\": 1}",
+    "status": 400
+   },
+   {
+    "handler": null,
+    "request": "POST /orders {\"name\": \"a\"}",
+    "status": 400
+   },
+   {
+    "handler": null,
+    "request": "POST /orders {\"name\": \"\", \"count\": 9}",
+    "status": 400
+   },
+   {
+    "handler": null,
+    "request": "POST /orders {\"name\": \"a\", \"count\": \"many\"}",
+    "status": 400
+   }
+  ]
+ },
+ "constructor-throws": {
+  "fails": {
+   "exit code is zero": false,
+   "journal": [
+    "built store",
+    "built cache",
+    "destroyed cache",
+    "destroyed store"
+   ],
+   "named in the report": [
+    "the reporter cannot be built"
+   ],
+   "said ready": false
+  }
+ },
+ "cycle": {
+  "fails": {
+   "exit code is zero": false,
+   "said ready": false,
+   "whole path in the report": true
+  }
+ },
+ "default-profile": {
+  "settings": {
+   "maxLines": 10,
+   "order": {
+    "a": "code",
+    "b": "default profile",
+    "c": "packaged",
+    "d": "packaged",
+    "e": "packaged",
+    "f": "packaged"
+   },
+   "sizesInBytes": [],
+   "tags": [],
+   "waitsInMilliseconds": []
+  }
+ },
+ "description-of-settings": {
+  "metadata": {
+   "probe.fault": {
+    "default": null,
+    "description": "Makes the start fail: cycle, constructor or startup-task.",
+    "type": "text"
+   },
+   "probe.ledger.enabled": {
+    "default": false,
+    "description": "Turns the ledger starter on.",
+    "type": "true or false"
+   },
+   "probe.max-lines": {
+    "default": 10,
+    "description": "Most lines in one order.",
+    "type": "integer"
+   },
+   "probe.order.a": {
+    "default": "code",
+    "description": "Set in the code only.",
+    "type": "text"
+   },
+   "probe.order.b": {
+    "default": "code",
+    "description": "Set up to the packaged file.",
+    "type": "text"
+   },
+   "probe.order.c": {
+    "default": "code",
+    "description": "Set up to the file outside.",
+    "type": "text"
+   },
+   "probe.order.d": {
+    "default": "code",
+    "description": "Set up to the profile file.",
+    "type": "text"
+   },
+   "probe.order.e": {
+    "default": "code",
+    "description": "Set up to the environment.",
+    "type": "text"
+   },
+   "probe.order.f": {
+    "default": "code",
+    "description": "Set up to the command line.",
+    "type": "text"
+   },
+   "probe.own-greeter": {
+    "default": false,
+    "description": "Registers the program's own greeter.",
+    "type": "true or false"
+   },
+   "probe.sizes": {
+    "default": null,
+    "description": "Sizes in every accepted form.",
+    "type": "list of size"
+   },
+   "probe.startup-task": {
+    "default": "0s",
+    "description": "How long the startup task runs.",
+    "type": "duration"
+   },
+   "probe.tags": {
+    "default": null,
+    "description": "Any words.",
+    "type": "list of text"
+   },
+   "probe.waits": {
+    "default": null,
+    "description": "Times in every accepted form.",
+    "type": "list of duration"
+   }
+  }
+ },
+ "environment-name-with-underscore-for-dash": {
+  "settings": {
+   "maxLines": 8,
+   "order": {
+    "a": "code",
+    "b": "packaged",
+    "c": "packaged",
+    "d": "packaged",
+    "e": "packaged",
+    "f": "packaged"
+   },
+   "sizesInBytes": [],
+   "tags": [],
+   "waitsInMilliseconds": []
+  }
+ },
+ "environment-names": {
+  "settings": {
+   "maxLines": 7,
+   "order": {
+    "a": "environment",
+    "b": "packaged",
+    "c": "packaged",
+    "d": "packaged",
+    "e": "packaged",
+    "f": "packaged"
+   },
+   "sizesInBytes": [],
+   "tags": [
+    "x",
+    "y"
+   ],
+   "waitsInMilliseconds": []
+  }
+ },
+ "file-in-config-folder": {
+  "settings": {
+   "maxLines": 10,
+   "order": {
+    "a": "code",
+    "b": "file",
+    "c": "config folder",
+    "d": "packaged",
+    "e": "packaged",
+    "f": "packaged"
+   },
+   "sizesInBytes": [],
+   "tags": [],
+   "waitsInMilliseconds": []
+  }
+ },
+ "file-name-forms": {
+  "settings": {
+   "maxLines": 9,
+   "order": {
+    "a": "code",
+    "b": "packaged",
+    "c": "packaged",
+    "d": "packaged",
+    "e": "packaged",
+    "f": "packaged"
+   },
+   "sizesInBytes": [],
+   "tags": [
+    "a",
+    "b"
+   ],
+   "waitsInMilliseconds": []
+  }
+ },
+ "last-profile-wins": {
+  "settings": {
+   "maxLines": 10,
+   "order": {
+    "a": "code",
+    "b": "one",
+    "c": "two",
+    "d": "two",
+    "e": "packaged",
+    "f": "packaged"
+   },
+   "sizesInBytes": [],
+   "tags": [],
+   "waitsInMilliseconds": []
+  }
+ },
+ "most-specific-route": {
+  "requests": [
+   {
+    "handler": "/items/special",
+    "request": "GET /items/special",
+    "status": 200
+   },
+   {
+    "handler": "/items/{id}",
+    "request": "GET /items/abc",
+    "status": 200
+   },
+   {
+    "handler": "/items/{id}",
+    "request": "GET /items/xyz",
+    "status": 200
+   },
+   {
+    "handler": "/items/**",
+    "request": "GET /items/a/b",
+    "status": 200
+   },
+   {
+    "handler": "/items/**",
+    "request": "GET /items",
+    "status": 200
+   },
+   {
+    "handler": "/{kind}/special",
+    "request": "GET /other/special",
+    "status": 200
+   },
+   {
+    "handler": "/{kind}/longest",
+    "request": "GET /items/longest",
+    "status": 200
+   },
+   {
+    "handler": "/files/x*",
+    "request": "GET /files/xyz",
+    "status": 200
+   },
+   {
+    "handler": "/files/**",
+    "request": "GET /files/abc",
+    "status": 200
+   },
+   {
+    "handler": "/items/{id}/parts/first",
+    "request": "GET /items/7/parts/first",
+    "status": 200
+   },
+   {
+    "handler": "/items/{id}/parts/{part}",
+    "request": "GET /items/7/parts/last",
+    "status": 200
+   },
+   {
+    "handler": "/items/{id}/parts/first",
+    "request": "GET /items/special/parts/first",
+    "status": 200
+   }
+  ]
+ },
+ "no-files": {
+  "settings": {
+   "maxLines": 10,
+   "order": {
+    "a": "code",
+    "b": "packaged",
+    "c": "packaged",
+    "d": "packaged",
+    "e": "packaged",
+    "f": "packaged"
+   },
+   "sizesInBytes": [],
+   "tags": [],
+   "waitsInMilliseconds": []
+  }
+ },
+ "order-of-sources": {
+  "settings": {
+   "maxLines": 10,
+   "order": {
+    "a": "code",
+    "b": "packaged",
+    "c": "file",
+    "d": "profile",
+    "e": "environment",
+    "f": "command line"
+   },
+   "sizesInBytes": [],
+   "tags": [],
+   "waitsInMilliseconds": []
+  }
+ },
+ "packaged-profile-below-file-outside": {
+  "settings": {
+   "maxLines": 10,
+   "order": {
+    "a": "code",
+    "b": "packaged profile",
+    "c": "file",
+    "d": "packaged",
+    "e": "packaged",
+    "f": "packaged"
+   },
+   "sizesInBytes": [],
+   "tags": [],
+   "waitsInMilliseconds": []
+  }
+ },
+ "profile-from-environment": {
+  "settings": {
+   "maxLines": 10,
+   "order": {
+    "a": "code",
+    "b": "one",
+    "c": "packaged",
+    "d": "packaged",
+    "e": "packaged",
+    "f": "packaged"
+   },
+   "sizesInBytes": [],
+   "tags": [],
+   "waitsInMilliseconds": []
+  }
+ },
+ "profile-without-file": {
+  "settings": {
+   "maxLines": 10,
+   "order": {
+    "a": "code",
+    "b": "packaged",
+    "c": "packaged",
+    "d": "packaged",
+    "e": "packaged",
+    "f": "packaged"
+   },
+   "sizesInBytes": [],
+   "tags": [],
+   "waitsInMilliseconds": []
+  }
+ },
+ "profiles-from-command-line-replace-environment": {
+  "settings": {
+   "maxLines": 10,
+   "order": {
+    "a": "code",
+    "b": "packaged",
+    "c": "two",
+    "d": "packaged",
+    "e": "packaged",
+    "f": "packaged"
+   },
+   "sizesInBytes": [],
+   "tags": [],
+   "waitsInMilliseconds": []
+  }
+ },
+ "ready-after-startup-task": {
+  "readiness": {
+   "startup task finished first": true
+  }
+ },
+ "size-unit-in-lower-case": {
+  "fails": {
+   "exit code is zero": false,
+   "named in the report": [
+    "probe.sizes",
+    "10mb"
+   ],
+   "said ready": false
+  }
+ },
+ "starter-turned-on": {
+  "conditions": {
+   "greeting": {
+    "active": true,
+    "has a reason": true,
+    "the reason names": []
+   },
+   "ledger": {
+    "active": true,
+    "has a reason": true,
+    "the reason names": [
+     "probe.ledger.enabled"
+    ]
+   }
+  }
+ },
+ "startup-task-fails": {
+  "fails": {
+   "exit code is zero": false,
+   "named in the report": [
+    "startup task failed"
+   ],
+   "said ready": false
+  }
+ },
+ "stop-when-idle": {
+  "stop": {
+   "exit code": 143,
+   "journal": [
+    "built store",
+    "built cache",
+    "built reporter",
+    "startup task finished",
+    "ready",
+    "not ready",
+    "destroyed reporter",
+    "destroyed cache",
+    "destroyed store"
+   ]
+  }
+ },
+ "stop-with-request-running": {
+  "stop-during-request": {
+   "exit code": 143,
+   "journal": [
+    "built store",
+    "built cache",
+    "built reporter",
+    "startup task finished",
+    "ready",
+    "request started",
+    "not ready",
+    "request finished",
+    "destroyed reporter",
+    "destroyed cache",
+    "destroyed store"
+   ],
+   "new request": "refused",
+   "running request": [
+    200,
+    "done"
+   ]
+  }
+ },
+ "unit-unknown": {
+  "fails": {
+   "exit code is zero": false,
+   "named in the report": [
+    "probe.waits",
+    "5parsecs"
+   ],
+   "said ready": false
+  }
+ },
+ "units": {
+  "settings": {
+   "maxLines": 10,
+   "order": {
+    "a": "code",
+    "b": "packaged",
+    "c": "packaged",
+    "d": "packaged",
+    "e": "packaged",
+    "f": "packaged"
+   },
+   "sizesInBytes": [
+    10485760,
+    1024,
+    3,
+    2147483648,
+    1099511627776,
+    512
+   ],
+   "tags": [],
+   "waitsInMilliseconds": [
+    5000,
+    200,
+    180000,
+    7200000,
+    86400000,
+    7,
+    1,
+    90000,
+    -1000
+   ]
+  }
+ }
+}

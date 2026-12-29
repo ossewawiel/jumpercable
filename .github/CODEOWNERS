@@ -1,0 +1,12 @@
+# The files that judge the work belong to the owner (BD-03).
+/docs/spec/          @ossewawiel
+/docs/adr/           @ossewawiel
+/tests/acceptance/   @ossewawiel
+/libs/*/include/     @ossewawiel
+/.github/            @ossewawiel
+/.claude/            @ossewawiel
+/cmake/              @ossewawiel
+/scripts/            @ossewawiel
+/tools/              @ossewawiel
+/CMakePresets.json   @ossewawiel
+/AGENTS.md           @ossewawiel

@@ -1,0 +1,82 @@
+{
+ "names": {
+  "spring": {"profiles": "spring.profiles.active", "port": "server.port"}
+ },
+ "scenarios": [
+  {"id": "order-of-sources", "contracts": ["CFG-01"], "why": "Setting a comes from the code, b from the packaged file, c from the file outside, d from a profile file, e from the environment and f from the command line. Each higher place also sets every later letter.",
+   "files": {
+    "application.yaml": "probe:\n  order: { c: file, d: file, e: file, f: file }\n",
+    "application-one.yaml": "probe:\n  order: { d: profile, e: profile, f: profile }\n"},
+   "environment": {"PROBE_ORDER_E": "environment", "PROBE_ORDER_F": "environment"},
+   "arguments": {"{profiles}": "one", "probe.order.f": "command line"}, "steps": ["settings"]},
+  {"id": "no-files", "contracts": ["CFG-01"], "steps": ["settings"]},
+  {"id": "packaged-profile-below-file-outside", "contracts": ["CFG-01", "CFG-03"], "why": "The packaged profile file sets b and c. The file outside sets c.",
+   "files": {"application.yaml": "probe:\n  order: { c: file }\n"}, "arguments": {"{profiles}": "packed"}, "steps": ["settings"]},
+  {"id": "file-in-config-folder", "contracts": ["CFG-01"],
+   "files": {"application.yaml": "probe:\n  order: { b: file, c: file }\n", "config/application.yaml": "probe:\n  order: { c: config folder }\n"}, "steps": ["settings"]},
+
+  {"id": "last-profile-wins", "contracts": ["CFG-03"],
+   "files": {"application-one.yaml": "probe:\n  order: { b: one, c: one }\n", "application-two.yaml": "probe:\n  order: { c: two, d: two }\n"},
+   "arguments": {"{profiles}": "one,two"}, "steps": ["settings"]},
+  {"id": "profiles-from-command-line-replace-environment", "contracts": ["CFG-03"],
+   "files": {"application-one.yaml": "probe:\n  order: { b: one }\n", "application-two.yaml": "probe:\n  order: { c: two }\n"},
+   "environment": {"{profiles}": "one"}, "arguments": {"{profiles}": "two"}, "steps": ["settings"]},
+  {"id": "profile-from-environment", "contracts": ["CFG-03"], "files": {"application-one.yaml": "probe:\n  order: { b: one }\n"},
+   "environment": {"{profiles}": "one"}, "steps": ["settings"]},
+  {"id": "default-profile", "contracts": ["CFG-03"], "files": {"application-default.yaml": "probe:\n  order: { b: default profile }\n"}, "steps": ["settings"]},
+  {"id": "profile-without-file", "contracts": ["CFG-03"], "arguments": {"{profiles}": "nothing"}, "steps": ["settings"]},
+
+  {"id": "environment-names", "contracts": ["CFG-02"], "environment": {"PROBE_MAXLINES": "7", "PROBE_ORDER_A": "environment", "PROBE_TAGS_0": "x", "PROBE_TAGS_1": "y"}, "steps": ["settings"]},
+  {"id": "environment-name-with-underscore-for-dash", "contracts": ["CFG-02"], "environment": {"PROBE_MAX_LINES": "8"}, "steps": ["settings"]},
+  {"id": "file-name-forms", "contracts": ["CFG-02"], "files": {"application.yaml": "probe:\n  maxLines: 9\n  tags: [file]\n"}, "environment": {"PROBE_TAGS": "a,b"}, "steps": ["settings"]},
+
+  {"id": "units", "contracts": ["CFG-06"], "arguments": {"probe.waits": "5s,200ms,3m,2h,1d,7,1500us,PT1M30S,-1s", "probe.sizes": "10MB,1KB,3B,2GB,1TB,512"}, "steps": ["settings"]},
+  {"id": "unit-unknown", "contracts": ["CFG-06"], "files": {"application.yaml": "probe:\n  waits: 5parsecs\n"}, "steps": ["fails"], "named": ["probe.waits", "5parsecs"]},
+  {"id": "size-unit-in-lower-case", "contracts": ["CFG-06"], "files": {"application.yaml": "probe:\n  sizes: 10mb\n"}, "steps": ["fails"], "named": ["probe.sizes", "10mb"]},
+
+  {"id": "description-of-settings", "contracts": ["CFG-10"], "steps": ["metadata"]},
+
+  {"id": "ready-after-startup-task", "contracts": ["APP-01"], "arguments": {"probe.startup-task": "1s"}, "steps": ["readiness"]},
+  {"id": "startup-task-fails", "contracts": ["APP-01"], "arguments": {"probe.fault": "startup-task"}, "steps": ["fails"], "named": ["startup task failed"]},
+  {"id": "stop-when-idle", "contracts": ["APP-02", "CTR-06"], "steps": ["stop"]},
+  {"id": "stop-with-request-running", "contracts": ["APP-02"], "steps": ["stop-during-request"]},
+
+  {"id": "conditions-by-default", "contracts": ["APP-06"], "steps": ["greeting", "conditions"]},
+  {"id": "starter-turned-on", "contracts": ["APP-06"], "arguments": {"probe.ledger.enabled": "true"}, "steps": ["conditions"]},
+  {"id": "component-replaces-default", "contracts": ["CTR-08"], "arguments": {"probe.own-greeter": "true"}, "steps": ["greeting", "conditions"]},
+
+  {"id": "cycle", "contracts": ["CTR-04"], "arguments": {"probe.fault": "cycle"}, "steps": ["fails"], "path": ["alpha", "beta", "gamma"]},
+  {"id": "constructor-throws", "contracts": ["CTR-07"], "arguments": {"probe.fault": "constructor"}, "journal": true, "steps": ["fails"], "named": ["the reporter cannot be built"]},
+
+  {"id": "most-specific-route", "contracts": ["WEB-03"], "steps": ["requests"], "requests": [
+   ["GET", "/items/special"], ["GET", "/items/abc"], ["GET", "/items/xyz"], ["GET", "/items/a/b"], ["GET", "/items"],
+   ["GET", "/other/special"], ["GET", "/items/longest"], ["GET", "/files/xyz"], ["GET", "/files/abc"], ["GET", "/items/7/parts/first"], ["GET", "/items/7/parts/last"], ["GET", "/items/special/parts/first"]]},
+  {"id": "constraints", "contracts": ["WEB-04"], "steps": ["requests"], "requests": [
+   ["POST", "/orders", {"name": "a", "count": 1}], ["POST", "/orders", {"name": "a", "count": 5}], ["POST", "/orders", {"name": "a", "count": 6}],
+   ["POST", "/orders", {"name": "a", "count": 0}], ["POST", "/orders", {"name": " ", "count": 1}], ["POST", "/orders", {"count": 1}],
+   ["POST", "/orders", {"name": "a"}], ["POST", "/orders", {"name": "", "count": 9}], ["POST", "/orders", {"name": "a", "count": "many"}]]}
+ ],
+ "planted": {
+  "CFG-01": "order-of-sources", "CFG-01 packaged": ["no-files", "packaged-profile-below-file-outside", "file-in-config-folder"],
+  "CFG-02": ["environment-names", "environment-name-with-underscore-for-dash", "file-name-forms"],
+  "CFG-03": "last-profile-wins", "CFG-03 other profile": "profile-without-file",
+  "CFG-03 choice": ["profiles-from-command-line-replace-environment", "profile-from-environment", "default-profile"],
+  "CFG-06 durations": "units", "CFG-06 sizes": "units", "CFG-06 refusal": ["unit-unknown", "size-unit-in-lower-case"],
+  "CFG-10": "description-of-settings",
+  "APP-01": ["ready-after-startup-task", "startup-task-fails"], "APP-02": "stop-with-request-running",
+  "APP-06": ["conditions-by-default", "starter-turned-on"],
+  "CTR-04": "cycle", "CTR-06": "stop-when-idle", "CTR-07 destruction": "constructor-throws", "CTR-07 exit code": "constructor-throws",
+  "CTR-08": "component-replaces-default", "WEB-03": "most-specific-route", "WEB-04": "constraints"
+ },
+ "stricter": [
+  {"scenario": "stop-when-idle", "step": "stop", "expected": {"exit code": 0}, "why": "APP-02. Java ends with 143 after SIGTERM. The contract asks for 0."},
+  {"scenario": "stop-with-request-running", "step": "stop-during-request", "expected": {"exit code": 0}, "why": "APP-02, as above."}
+ ],
+ "not_judged": {
+  "CFG-01": "Overrides from a test. They exist only inside a test program.",
+  "CFG-10": "The constraint of a setting and the version of the document. Spring's document has neither.",
+  "APP-02": "Whether readiness turns false before the program stops accepting: from outside, both happen at once. Nor the optional delay, the closing of pools and the last telemetry.",
+  "CTR-07": "Whether a failed start ends in good order. A crash after the report also counts as non-zero. Nor whether components are destroyed after a failed startup task.",
+  "WEB-11": "All of it. The public headers have not fixed how the body lists the failing fields, and Spring does not list them."
+ }
+}

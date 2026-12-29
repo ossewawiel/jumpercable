@@ -1,0 +1,1 @@
+SELECT id FROM fruits WHERE name = $1 FOR UPDATE

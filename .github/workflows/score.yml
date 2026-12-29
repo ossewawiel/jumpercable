@@ -1,0 +1,33 @@
+# Works out features.json after each merge, and is the only place that writes it (BD-05).
+name: score
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: score
+jobs:
+  # Jumpercable has no program to judge yet. The job that runs the judges comes here, with read access only. It hands over
+  # the files that they write with --result, because code under test never runs beside the right to write.
+  # Both jobs must then use the same commit, and each result must name the program that it judged.
+  score:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: main }
+      - run: |
+          python3 -B scripts/contracts.py --score >"$RUNNER_TEMP/features.json"
+          mv "$RUNNER_TEMP/features.json" features.json
+          git add features.json
+          if git diff --cached --quiet; then echo "The score is the same."; exit 0; fi
+          git diff --cached
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Update the score"
+          git push

@@ -1,0 +1,2996 @@
+{
+ "employee-create-1": {
+  "status": 201,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "fixed-1"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"employeeId\":\"E-001\",\"name\":\"Employee One\",\"defaultSiteId\":\"ZA-JHB-01\"}"
+ },
+ "employee-create-2": {
+  "status": 201,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"employeeId\":\"E-002\",\"name\":\"Employee Two\",\"defaultSiteId\":\"ZA-JHB-01\"}"
+ },
+ "employee-create-3": {
+  "status": 201,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"employeeId\":\"E-003\",\"name\":\"Employee Three\",\"defaultSiteId\":\"ZA-JHB-01\"}"
+ },
+ "employee-create-4": {
+  "status": 201,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"employeeId\":\"E-004\",\"name\":\"Employee Four\",\"defaultSiteId\":\"NG-LOS-01\"}"
+ },
+ "employee-create-6": {
+  "status": 201,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"employeeId\":\"E-006\",\"name\":\"Employee Six\",\"defaultSiteId\":\"MG-TNR-01\"}"
+ },
+ "employee-create-7": {
+  "status": 201,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"employeeId\":\"E-007\",\"name\":\"Employee Seven\",\"defaultSiteId\":\"MG-TNR-01\"}"
+ },
+ "employee-create-8": {
+  "status": 201,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"employeeId\":\"E-008\",\"name\":\"Employee Eight\",\"defaultSiteId\":\"ZA-JHB-01\"}"
+ },
+ "employee-create-again": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"employeeId\":\"E-001\",\"name\":\"Employee One\",\"defaultSiteId\":\"ZA-JHB-01\"}"
+ },
+ "employee-non-ascii-name": {
+  "status": 201,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"employeeId\":\"E-020\",\"name\":\"Zoë Ångström 日本 😀 \\\"quoted\\\" \\\\ / \\t\",\"defaultSiteId\":\"ZA-JHB-01\"}"
+ },
+ "employee-field-missing": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"message\":\"name is required\"}"
+ },
+ "employee-field-null": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"message\":\"employeeId is required\"}"
+ },
+ "employee-field-blank": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"message\":\"defaultSiteId is required\"}"
+ },
+ "employee-unknown-site": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"message\":\"no site with id \\\"XX-NOP-01\\\"\"}"
+ },
+ "employee-unknown-member": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"employeeId\":\"E-001\",\"name\":\"Employee One\",\"defaultSiteId\":\"ZA-JHB-01\"}"
+ },
+ "employee-number-for-text": {
+  "status": 201,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"employeeId\":\"E-022\",\"name\":\"42\",\"defaultSiteId\":\"ZA-JHB-01\"}"
+ },
+ "employee-object-for-text": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"detail\":\"Failed to read request\",\"instance\":\"/api/v1/employees\",\"status\":400,\"title\":\"Bad Request\"}"
+ },
+ "employee-array-body": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"detail\":\"Failed to read request\",\"instance\":\"/api/v1/employees\",\"status\":400,\"title\":\"Bad Request\"}"
+ },
+ "employee-null-body": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"detail\":\"Failed to read request\",\"instance\":\"/api/v1/employees\",\"status\":400,\"title\":\"Bad Request\"}"
+ },
+ "employee-empty-body": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"detail\":\"Failed to read request\",\"instance\":\"/api/v1/employees\",\"status\":400,\"title\":\"Bad Request\"}"
+ },
+ "employee-malformed-json": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"detail\":\"Failed to read request\",\"instance\":\"/api/v1/employees\",\"status\":400,\"title\":\"Bad Request\"}"
+ },
+ "employee-single-quotes": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"detail\":\"Failed to read request\",\"instance\":\"/api/v1/employees\",\"status\":400,\"title\":\"Bad Request\"}"
+ },
+ "employee-second-document": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"detail\":\"Failed to read request\",\"instance\":\"/api/v1/employees\",\"status\":400,\"title\":\"Bad Request\"}"
+ },
+ "employee-member-twice": {
+  "status": 201,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"employeeId\":\"E-024\",\"name\":\"Second\",\"defaultSiteId\":\"ZA-JHB-01\"}"
+ },
+ "employee-invalid-utf8": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"detail\":\"Failed to read request\",\"instance\":\"/api/v1/employees\",\"status\":400,\"title\":\"Bad Request\"}"
+ },
+ "employee-media-type-text": {
+  "status": 415,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Accept",
+    "application/json, application/*+json"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"Content-Type 'text/plain;charset=UTF-8' is not supported.\",\"instance\":\"/api/v1/employees\",\"status\":415,\"title\":\"Unsupported Media Type\"}"
+ },
+ "employee-media-type-form": {
+  "status": 415,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Accept",
+    "application/json, application/*+json"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"Content-Type 'application/x-www-form-urlencoded;charset=UTF-8' is not supported.\",\"instance\":\"/api/v1/employees\",\"status\":415,\"title\":\"Unsupported Media Type\"}"
+ },
+ "employee-media-type-absent": {
+  "status": 415,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Accept",
+    "application/json, application/*+json"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"Content-Type 'application/octet-stream' is not supported.\",\"instance\":\"/api/v1/employees\",\"status\":415,\"title\":\"Unsupported Media Type\"}"
+ },
+ "employee-media-type-nonsense": {
+  "status": 415,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Accept",
+    "application/json, application/*+json"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"Could not parse Content-Type.\",\"instance\":\"/api/v1/employees\",\"status\":415,\"title\":\"Unsupported Media Type\"}"
+ },
+ "employee-media-type-charset": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"employeeId\":\"E-001\",\"name\":\"Employee One\",\"defaultSiteId\":\"ZA-JHB-01\"}"
+ },
+ "employee-media-type-suffix": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"employeeId\":\"E-001\",\"name\":\"Employee One\",\"defaultSiteId\":\"ZA-JHB-01\"}"
+ },
+ "employee-accept-xml": {
+  "status": 406,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Accept",
+    "application/json, application/*+json"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"Acceptable representations: [application/json, application/*+json].\",\"instance\":\"/api/v1/employees\",\"status\":406,\"title\":\"Not Acceptable\"}"
+ },
+ "employee-new-accept-xml": {
+  "status": 406,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Accept",
+    "application/json, application/*+json"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"Acceptable representations: [application/json, application/*+json].\",\"instance\":\"/api/v1/employees\",\"status\":406,\"title\":\"Not Acceptable\"}"
+ },
+ "employee-new-accept-xml-again": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"employeeId\":\"E-025\",\"name\":\"Not Shown\",\"defaultSiteId\":\"ZA-JHB-01\"}"
+ },
+ "employee-media-type-and-json-wrong": {
+  "status": 415,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Accept",
+    "application/json, application/*+json"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"Content-Type 'text/plain;charset=UTF-8' is not supported.\",\"instance\":\"/api/v1/employees\",\"status\":415,\"title\":\"Unsupported Media Type\"}"
+ },
+ "employee-method-and-media-type-wrong": {
+  "status": 405,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Allow",
+    "POST"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"Method 'PUT' is not supported.\",\"instance\":\"/api/v1/employees\",\"status\":405,\"title\":\"Method Not Allowed\"}"
+ },
+ "employee-method-get": {
+  "status": 405,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Allow",
+    "POST"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"Method 'GET' is not supported.\",\"instance\":\"/api/v1/employees\",\"status\":405,\"title\":\"Method Not Allowed\"}"
+ },
+ "employee-method-put": {
+  "status": 405,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Allow",
+    "POST"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"Method 'PUT' is not supported.\",\"instance\":\"/api/v1/employees\",\"status\":405,\"title\":\"Method Not Allowed\"}"
+ },
+ "employee-method-head": {
+  "status": 405,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Allow",
+    "POST"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": ""
+ },
+ "employee-method-options": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Allow",
+    "POST,OPTIONS"
+   ],
+   [
+    "Accept-Patch",
+    ""
+   ],
+   [
+    "Content-Length",
+    "0"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": ""
+ },
+ "employee-method-unknown": {
+  "status": 405,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Allow",
+    "POST"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"Method 'BREW' is not supported.\",\"instance\":\"/api/v1/employees\",\"status\":405,\"title\":\"Method Not Allowed\"}"
+ },
+ "employee-method-trace": {
+  "status": 405,
+  "headers": [
+   [
+    "Allow",
+    "HEAD, DELETE, POST, GET, OPTIONS, PUT"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"timestamp\":\"<time>\",\"status\":405,\"error\":\"Method Not Allowed\",\"path\":\"/api/v1/employees\"}"
+ },
+ "events-batch-1": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Content-Length",
+    "316"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"received\":7,\"stored\":7,\"rejected\":0,\"results\":[{\"eventId\":\"abc-1\",\"status\":\"STORED\"},{\"eventId\":\"abc-1\",\"status\":\"STORED\"},{\"eventId\":\"abc-2\",\"status\":\"STORED\"},{\"eventId\":\"abc-2\",\"status\":\"STORED\"},{\"eventId\":\"def-1\",\"status\":\"STORED\"},{\"eventId\":\"def-2\",\"status\":\"STORED\"},{\"eventId\":\"ghi-1\",\"status\":\"STORED\"}]}"
+ },
+ "events-batch-1-again": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Content-Length",
+    "142"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"received\":2,\"stored\":0,\"rejected\":0,\"results\":[{\"eventId\":\"abc-1\",\"status\":\"BYTE_IDENTICAL\"},{\"eventId\":\"ghi-1\",\"status\":\"BYTE_IDENTICAL\"}]}"
+ },
+ "events-batch-2-unknown-employee": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Content-Length",
+    "260"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"received\":4,\"stored\":4,\"rejected\":0,\"results\":[{\"eventId\":\"lag-1\",\"status\":\"STORED\"},{\"eventId\":\"lag-2\",\"status\":\"STORED\"},{\"eventId\":\"lag-3\",\"status\":\"STORED\",\"warning\":\"UNKNOWN_EMPLOYEE\"},{\"eventId\":\"lag-4\",\"status\":\"STORED\",\"warning\":\"UNKNOWN_EMPLOYEE\"}]}"
+ },
+ "events-batch-3": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Content-Length",
+    "164"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"received\":3,\"stored\":3,\"rejected\":0,\"results\":[{\"eventId\":\"tnr-1\",\"status\":\"STORED\"},{\"eventId\":\"tnr-2\",\"status\":\"STORED\"},{\"eventId\":\"tnr-3\",\"status\":\"STORED\"}]}"
+ },
+ "events-batch-4": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Content-Length",
+    "126"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"received\":2,\"stored\":2,\"rejected\":0,\"results\":[{\"eventId\":\"jhb-1\",\"status\":\"STORED\"},{\"eventId\":\"jhb-2\",\"status\":\"STORED\"}]}"
+ },
+ "events-one-of-each-fault": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Content-Length",
+    "693"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"received\":9,\"stored\":1,\"rejected\":8,\"results\":[{\"status\":\"REJECTED\",\"reason\":\"event must be a JSON object\"},{\"status\":\"REJECTED\",\"reason\":\"event must be a JSON object\"},{\"status\":\"REJECTED\",\"reason\":\"event_id is required\"},{\"eventId\":\"bad-1\",\"status\":\"REJECTED\",\"reason\":\"employee_id is required\"},{\"eventId\":\"bad-2\",\"status\":\"REJECTED\",\"reason\":\"ts is required\"},{\"eventId\":\"bad-3\",\"status\":\"REJECTED\",\"reason\":\"ts is not a valid ISO-8601 instant: yesterday\"},{\"eventId\":\"bad-4\",\"status\":\"REJECTED\",\"reason\":\"type must be clock_in or clock_out, was: lunch\"},{\"eventId\":\"bad-5\",\"status\":\"REJECTED\",\"reason\":\"type must be clock_in or clock_out, was: null\"},{\"eventId\":\"7\",\"status\":\"STORED\"}]}"
+ },
+ "events-empty-array": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Content-Length",
+    "51"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"received\":0,\"stored\":0,\"rejected\":0,\"results\":[]}"
+ },
+ "events-object-for-array": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"detail\":\"request body must be a JSON array\",\"instance\":\"/api/v1/events\",\"status\":400,\"title\":\"Bad Request\"}"
+ },
+ "events-malformed-json": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"detail\":\"Failed to read request\",\"instance\":\"/api/v1/events\",\"status\":400,\"title\":\"Bad Request\"}"
+ },
+ "events-empty-body": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"detail\":\"Failed to read request\",\"instance\":\"/api/v1/events\",\"status\":400,\"title\":\"Bad Request\"}"
+ },
+ "events-database-refuses": {
+  "status": 500,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"timestamp\":\"<time>\",\"status\":500,\"error\":\"Internal Server Error\",\"path\":\"/api/v1/events\"}"
+ },
+ "events-media-type-text": {
+  "status": 415,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Accept",
+    "application/json, application/*+json"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"Content-Type 'text/plain;charset=UTF-8' is not supported.\",\"instance\":\"/api/v1/events\",\"status\":415,\"title\":\"Unsupported Media Type\"}"
+ },
+ "events-method-get": {
+  "status": 405,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Allow",
+    "POST"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"Method 'GET' is not supported.\",\"instance\":\"/api/v1/events\",\"status\":405,\"title\":\"Method Not Allowed\"}"
+ },
+ "events-method-delete": {
+  "status": 405,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Allow",
+    "POST"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"Method 'DELETE' is not supported.\",\"instance\":\"/api/v1/events\",\"status\":405,\"title\":\"Method Not Allowed\"}"
+ },
+ "events-method-options": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Allow",
+    "POST,OPTIONS"
+   ],
+   [
+    "Accept-Patch",
+    ""
+   ],
+   [
+    "Content-Length",
+    "0"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": ""
+ },
+ "history-conflicting-times": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Content-Length",
+    "983"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "[{\"eventId\":\"abc-1\",\"punchedAt\":\"2026-08-01T06:59:58Z\",\"receivedAt\":\"<time>\",\"type\":\"CLOCK_IN\",\"source\":\"mobile\",\"siteId\":null,\"verdict\":\"STORED\",\"reason\":\"Kept and carried forward to pairing.\"},{\"eventId\":\"abc-1\",\"punchedAt\":\"2026-08-01T07:00:01Z\",\"receivedAt\":\"<time>\",\"type\":\"CLOCK_IN\",\"source\":\"mobile\",\"siteId\":null,\"verdict\":\"CONFLICTING_TIMESTAMP\",\"reason\":\"Same event id as an earlier punch, at a different instant; the earliest was kept.\"},{\"eventId\":\"abc-2\",\"punchedAt\":\"2026-08-01T15:59:59Z\",\"receivedAt\":\"<time>\",\"type\":\"CLOCK_OUT\",\"source\":\"mobile\",\"siteId\":null,\"verdict\":\"STORED\",\"reason\":\"Kept and carried forward to pairing.\"},{\"eventId\":\"abc-2\",\"punchedAt\":\"2026-08-01T16:00:00Z\",\"receivedAt\":\"<time>\",\"type\":\"CLOCK_OUT\",\"source\":\"mobile\",\"siteId\":null,\"verdict\":\"CONFLICTING_TIMESTAMP\",\"reason\":\"Same event id as an earlier punch, at a different instant; the earliest was kept.\"}]"
+ },
+ "history-unknown-employee": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Content-Length",
+    "2"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "[]"
+ },
+ "history-escaped-id": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Content-Length",
+    "983"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "[{\"eventId\":\"abc-1\",\"punchedAt\":\"2026-08-01T06:59:58Z\",\"receivedAt\":\"<time>\",\"type\":\"CLOCK_IN\",\"source\":\"mobile\",\"siteId\":null,\"verdict\":\"STORED\",\"reason\":\"Kept and carried forward to pairing.\"},{\"eventId\":\"abc-1\",\"punchedAt\":\"2026-08-01T07:00:01Z\",\"receivedAt\":\"<time>\",\"type\":\"CLOCK_IN\",\"source\":\"mobile\",\"siteId\":null,\"verdict\":\"CONFLICTING_TIMESTAMP\",\"reason\":\"Same event id as an earlier punch, at a different instant; the earliest was kept.\"},{\"eventId\":\"abc-2\",\"punchedAt\":\"2026-08-01T15:59:59Z\",\"receivedAt\":\"<time>\",\"type\":\"CLOCK_OUT\",\"source\":\"mobile\",\"siteId\":null,\"verdict\":\"STORED\",\"reason\":\"Kept and carried forward to pairing.\"},{\"eventId\":\"abc-2\",\"punchedAt\":\"2026-08-01T16:00:00Z\",\"receivedAt\":\"<time>\",\"type\":\"CLOCK_OUT\",\"source\":\"mobile\",\"siteId\":null,\"verdict\":\"CONFLICTING_TIMESTAMP\",\"reason\":\"Same event id as an earlier punch, at a different instant; the earliest was kept.\"}]"
+ },
+ "history-escaped-slash": {
+  "status": 400,
+  "headers": [
+   [
+    "Content-Type",
+    "text/html;charset=utf-8"
+   ],
+   [
+    "Content-Language",
+    "en"
+   ],
+   [
+    "Content-Length",
+    "435"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "<!doctype html><html lang=\"en\"><head><title>HTTP Status 400 – Bad Request</title><style type=\"text/css\">body {font-family:Tahoma,Arial,sans-serif;} h1, h2, h3, b {color:white;background-color:#525D76;} h1 {font-size:22px;} h2 {font-size:16px;} h3 {font-size:14px;} p {font-size:12px;} a {color:black;} .line {height:1px;background-color:#525D76;border:none;}</style></head><body><h1>HTTP Status 400 – Bad Request</h1></body></html>"
+ },
+ "history-no-range": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"message\":\"from is required\"}"
+ },
+ "history-bad-date": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"message\":\"from is not a valid date (expected yyyy-MM-dd): 2026-02-30\"}"
+ },
+ "history-range-reversed": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"message\":\"to (2026-08-01) must not be before from (2026-08-02)\"}"
+ },
+ "history-method-post": {
+  "status": 405,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Allow",
+    "GET"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"Method 'POST' is not supported.\",\"instance\":\"/api/v1/employees/E-001/events\",\"status\":405,\"title\":\"Method Not Allowed\"}"
+ },
+ "history-method-head": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Content-Length",
+    "983"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": ""
+ },
+ "history-method-options": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Allow",
+    "GET,HEAD,OPTIONS"
+   ],
+   [
+    "Accept-Patch",
+    ""
+   ],
+   [
+    "Content-Length",
+    "0"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": ""
+ },
+ "history-accept-xml": {
+  "status": 406,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Accept",
+    "application/json, application/*+json"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"Acceptable representations: [application/json, application/*+json].\",\"instance\":\"/api/v1/employees/E-001/events\",\"status\":406,\"title\":\"Not Acceptable\"}"
+ },
+ "summary-all": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"attention\":{\"payment\":5,\"dataQuality\":3},\"range\":{\"from\":\"2026-08-01\",\"to\":\"2026-08-03\"},\"days\":[{\"employeeId\":\"E-001\",\"date\":\"2026-08-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":9.0003,\"segments\":[{\"from\":\"2026-08-01T06:59:58Z\",\"to\":\"2026-08-01T15:59:59Z\"}]},{\"employeeId\":\"E-001\",\"date\":\"2026-08-02\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-001\",\"date\":\"2026-08-03\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-002\",\"date\":\"2026-08-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-002\",\"date\":\"2026-08-02\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":8.0,\"segments\":[{\"from\":\"2026-08-01T22:00:00Z\",\"to\":\"2026-08-02T06:00:00Z\"}]},{\"employeeId\":\"E-002\",\"date\":\"2026-08-03\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-003\",\"date\":\"2026-08-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-003\",\"date\":\"2026-08-02\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-003\",\"date\":\"2026-08-03\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-004\",\"date\":\"2026-08-01\",\"siteId\":\"NG-LOS-01\",\"zoneId\":\"Africa/Lagos\",\"payableHours\":2.0,\"segments\":[{\"from\":\"2026-08-01T21:00:00Z\",\"to\":\"2026-08-01T23:00:00Z\"}]},{\"employeeId\":\"E-004\",\"date\":\"2026-08-02\",\"siteId\":\"NG-LOS-01\",\"zoneId\":\"Africa/Lagos\",\"payableHours\":6.0,\"segments\":[{\"from\":\"2026-08-01T23:00:00Z\",\"to\":\"2026-08-02T05:00:00Z\"}]},{\"employeeId\":\"E-004\",\"date\":\"2026-08-03\",\"siteId\":\"NG-LOS-01\",\"zoneId\":\"Africa/Lagos\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-006\",\"date\":\"2026-08-01\",\"siteId\":\"MG-TNR-01\",\"zoneId\":\"Indian/Antananarivo\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-006\",\"date\":\"2026-08-02\",\"siteId\":\"MG-TNR-01\",\"zoneId\":\"Indian/Antananarivo\",\"payableHours\":8.0,\"segments\":[{\"from\":\"2026-08-01T21:00:00Z\",\"to\":\"2026-08-02T05:00:00Z\"}]},{\"employeeId\":\"E-006\",\"date\":\"2026-08-03\",\"siteId\":\"MG-TNR-01\",\"zoneId\":\"Indian/Antananarivo\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-007\",\"date\":\"2026-08-01\",\"siteId\":\"MG-TNR-01\",\"zoneId\":\"Indian/Antananarivo\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-007\",\"date\":\"2026-08-02\",\"siteId\":\"MG-TNR-01\",\"zoneId\":\"Indian/Antananarivo\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-007\",\"date\":\"2026-08-03\",\"siteId\":\"MG-TNR-01\",\"zoneId\":\"Indian/Antananarivo\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-008\",\"date\":\"2026-08-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":1.0,\"segments\":[{\"from\":\"2026-08-01T21:00:00Z\",\"to\":\"2026-08-01T22:00:00Z\"}]},{\"employeeId\":\"E-008\",\"date\":\"2026-08-02\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":7.0,\"segments\":[{\"from\":\"2026-08-01T22:00:00Z\",\"to\":\"2026-08-02T05:00:00.123456Z\"}]},{\"employeeId\":\"E-008\",\"date\":\"2026-08-03\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-020\",\"date\":\"2026-08-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-020\",\"date\":\"2026-08-02\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-020\",\"date\":\"2026-08-03\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-022\",\"date\":\"2026-08-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-022\",\"date\":\"2026-08-02\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-022\",\"date\":\"2026-08-03\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-024\",\"date\":\"2026-08-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-024\",\"date\":\"2026-08-02\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-024\",\"date\":\"2026-08-03\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-025\",\"date\":\"2026-08-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-025\",\"date\":\"2026-08-02\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-025\",\"date\":\"2026-08-03\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]}],\"anomalies\":[{\"employeeId\":\"E-007\",\"date\":\"2026-08-01\",\"type\":\"UNMATCHED_CLOCK_IN\",\"kind\":\"PAYMENT\",\"eventId\":\"tnr-3\",\"detail\":\"No clock_out within 16h\",\"suggestedResolution\":{\"clockOutAt\":\"2026-08-01T13:00:00Z\"}},{\"employeeId\":\"E-005\",\"date\":\"2026-08-01\",\"type\":\"UNMATCHED_CLOCK_IN\",\"kind\":\"PAYMENT\",\"eventId\":\"lag-3\",\"detail\":\"Not paired: no resolvable worksite\"},{\"employeeId\":\"E-005\",\"date\":\"2026-08-01\",\"type\":\"UNRESOLVED_SITE\",\"kind\":\"DATA_QUALITY\",\"eventId\":\"lag-3\",\"detail\":\"No site on the event and no default site for the employee\"},{\"employeeId\":\"E-003\",\"date\":\"2026-08-01\",\"type\":\"UNMATCHED_CLOCK_IN\",\"kind\":\"PAYMENT\",\"eventId\":\"ghi-1\",\"detail\":\"No clock_out within 16h\",\"suggestedResolution\":{\"clockOutAt\":\"2026-08-01T16:00:00Z\"}},{\"employeeId\":\"E-005\",\"date\":\"2026-08-01\",\"type\":\"UNMATCHED_CLOCK_OUT\",\"kind\":\"PAYMENT\",\"eventId\":\"lag-4\",\"detail\":\"Not paired: no resolvable worksite\"},{\"employeeId\":\"E-005\",\"date\":\"2026-08-01\",\"type\":\"UNRESOLVED_SITE\",\"kind\":\"DATA_QUALITY\",\"eventId\":\"lag-4\",\"detail\":\"No site on the event and no default site for the employee\"},{\"employeeId\":\"E-001\",\"date\":\"2026-08-03\",\"type\":\"UNMATCHED_CLOCK_IN\",\"kind\":\"PAYMENT\",\"eventId\":\"7\",\"detail\":\"Not paired: no resolvable worksite\"},{\"employeeId\":\"E-001\",\"date\":\"2026-08-03\",\"type\":\"UNRESOLVED_SITE\",\"kind\":\"DATA_QUALITY\",\"eventId\":\"7\",\"detail\":\"Unknown site XX-NOP-01\"}],\"diagnostics\":{\"eventsRead\":17,\"exactDuplicates\":2,\"likelyResends\":0}}"
+ },
+ "employee-create-5-late": {
+  "status": 201,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"employeeId\":\"E-005\",\"name\":\"Employee Five\",\"defaultSiteId\":\"NG-LOS-01\"}"
+ },
+ "summary-after-late-employee": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"attention\":{\"payment\":0,\"dataQuality\":0},\"range\":{\"from\":\"2026-08-01\",\"to\":\"2026-08-02\"},\"days\":[{\"employeeId\":\"E-005\",\"date\":\"2026-08-01\",\"siteId\":\"NG-LOS-01\",\"zoneId\":\"Africa/Lagos\",\"payableHours\":8.0,\"segments\":[{\"from\":\"2026-08-01T06:00:00Z\",\"to\":\"2026-08-01T14:00:00Z\"}]},{\"employeeId\":\"E-005\",\"date\":\"2026-08-02\",\"siteId\":\"NG-LOS-01\",\"zoneId\":\"Africa/Lagos\",\"payableHours\":0.0,\"segments\":[]}],\"anomalies\":[],\"diagnostics\":{\"eventsRead\":2,\"exactDuplicates\":0,\"likelyResends\":0}}"
+ },
+ "summary-outside-data": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"attention\":{\"payment\":0,\"dataQuality\":0},\"range\":{\"from\":\"2020-01-01\",\"to\":\"2020-01-02\"},\"days\":[{\"employeeId\":\"E-001\",\"date\":\"2020-01-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-001\",\"date\":\"2020-01-02\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-002\",\"date\":\"2020-01-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-002\",\"date\":\"2020-01-02\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-003\",\"date\":\"2020-01-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-003\",\"date\":\"2020-01-02\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-004\",\"date\":\"2020-01-01\",\"siteId\":\"NG-LOS-01\",\"zoneId\":\"Africa/Lagos\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-004\",\"date\":\"2020-01-02\",\"siteId\":\"NG-LOS-01\",\"zoneId\":\"Africa/Lagos\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-005\",\"date\":\"2020-01-01\",\"siteId\":\"NG-LOS-01\",\"zoneId\":\"Africa/Lagos\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-005\",\"date\":\"2020-01-02\",\"siteId\":\"NG-LOS-01\",\"zoneId\":\"Africa/Lagos\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-006\",\"date\":\"2020-01-01\",\"siteId\":\"MG-TNR-01\",\"zoneId\":\"Indian/Antananarivo\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-006\",\"date\":\"2020-01-02\",\"siteId\":\"MG-TNR-01\",\"zoneId\":\"Indian/Antananarivo\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-007\",\"date\":\"2020-01-01\",\"siteId\":\"MG-TNR-01\",\"zoneId\":\"Indian/Antananarivo\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-007\",\"date\":\"2020-01-02\",\"siteId\":\"MG-TNR-01\",\"zoneId\":\"Indian/Antananarivo\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-008\",\"date\":\"2020-01-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-008\",\"date\":\"2020-01-02\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-020\",\"date\":\"2020-01-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-020\",\"date\":\"2020-01-02\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-022\",\"date\":\"2020-01-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-022\",\"date\":\"2020-01-02\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-024\",\"date\":\"2020-01-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-024\",\"date\":\"2020-01-02\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-025\",\"date\":\"2020-01-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-025\",\"date\":\"2020-01-02\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]}],\"anomalies\":[],\"diagnostics\":{\"eventsRead\":0,\"exactDuplicates\":0,\"likelyResends\":0}}"
+ },
+ "summary-csv-by-format": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Disposition",
+    "attachment; filename=\"summary_2026-08-01_2026-08-02.csv\""
+   ],
+   [
+    "Content-Type",
+    "text/csv"
+   ],
+   [
+    "Content-Length",
+    "1308"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "employee_id,date,site_id,zone_id,payable_hours,anomaly_count\nE-001,2026-08-01,ZA-JHB-01,Africa/Johannesburg,9.0003,0\nE-001,2026-08-02,ZA-JHB-01,Africa/Johannesburg,0.0,0\nE-002,2026-08-01,ZA-JHB-01,Africa/Johannesburg,0.0,0\nE-002,2026-08-02,ZA-JHB-01,Africa/Johannesburg,8.0,0\nE-003,2026-08-01,ZA-JHB-01,Africa/Johannesburg,0.0,1\nE-003,2026-08-02,ZA-JHB-01,Africa/Johannesburg,0.0,0\nE-004,2026-08-01,NG-LOS-01,Africa/Lagos,2.0,0\nE-004,2026-08-02,NG-LOS-01,Africa/Lagos,6.0,0\nE-005,2026-08-01,NG-LOS-01,Africa/Lagos,8.0,0\nE-005,2026-08-02,NG-LOS-01,Africa/Lagos,0.0,0\nE-006,2026-08-01,MG-TNR-01,Indian/Antananarivo,0.0,0\nE-006,2026-08-02,MG-TNR-01,Indian/Antananarivo,8.0,0\nE-007,2026-08-01,MG-TNR-01,Indian/Antananarivo,0.0,1\nE-007,2026-08-02,MG-TNR-01,Indian/Antananarivo,0.0,0\nE-008,2026-08-01,ZA-JHB-01,Africa/Johannesburg,1.0,0\nE-008,2026-08-02,ZA-JHB-01,Africa/Johannesburg,7.0,0\nE-020,2026-08-01,ZA-JHB-01,Africa/Johannesburg,0.0,0\nE-020,2026-08-02,ZA-JHB-01,Africa/Johannesburg,0.0,0\nE-022,2026-08-01,ZA-JHB-01,Africa/Johannesburg,0.0,0\nE-022,2026-08-02,ZA-JHB-01,Africa/Johannesburg,0.0,0\nE-024,2026-08-01,ZA-JHB-01,Africa/Johannesburg,0.0,0\nE-024,2026-08-02,ZA-JHB-01,Africa/Johannesburg,0.0,0\nE-025,2026-08-01,ZA-JHB-01,Africa/Johannesburg,0.0,0\nE-025,2026-08-02,ZA-JHB-01,Africa/Johannesburg,0.0,0\n"
+ },
+ "summary-csv-by-accept": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Disposition",
+    "attachment; filename=\"summary_2026-08-01_2026-08-02.csv\""
+   ],
+   [
+    "Content-Type",
+    "text/csv"
+   ],
+   [
+    "Content-Length",
+    "1308"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "employee_id,date,site_id,zone_id,payable_hours,anomaly_count\nE-001,2026-08-01,ZA-JHB-01,Africa/Johannesburg,9.0003,0\nE-001,2026-08-02,ZA-JHB-01,Africa/Johannesburg,0.0,0\nE-002,2026-08-01,ZA-JHB-01,Africa/Johannesburg,0.0,0\nE-002,2026-08-02,ZA-JHB-01,Africa/Johannesburg,8.0,0\nE-003,2026-08-01,ZA-JHB-01,Africa/Johannesburg,0.0,1\nE-003,2026-08-02,ZA-JHB-01,Africa/Johannesburg,0.0,0\nE-004,2026-08-01,NG-LOS-01,Africa/Lagos,2.0,0\nE-004,2026-08-02,NG-LOS-01,Africa/Lagos,6.0,0\nE-005,2026-08-01,NG-LOS-01,Africa/Lagos,8.0,0\nE-005,2026-08-02,NG-LOS-01,Africa/Lagos,0.0,0\nE-006,2026-08-01,MG-TNR-01,Indian/Antananarivo,0.0,0\nE-006,2026-08-02,MG-TNR-01,Indian/Antananarivo,8.0,0\nE-007,2026-08-01,MG-TNR-01,Indian/Antananarivo,0.0,1\nE-007,2026-08-02,MG-TNR-01,Indian/Antananarivo,0.0,0\nE-008,2026-08-01,ZA-JHB-01,Africa/Johannesburg,1.0,0\nE-008,2026-08-02,ZA-JHB-01,Africa/Johannesburg,7.0,0\nE-020,2026-08-01,ZA-JHB-01,Africa/Johannesburg,0.0,0\nE-020,2026-08-02,ZA-JHB-01,Africa/Johannesburg,0.0,0\nE-022,2026-08-01,ZA-JHB-01,Africa/Johannesburg,0.0,0\nE-022,2026-08-02,ZA-JHB-01,Africa/Johannesburg,0.0,0\nE-024,2026-08-01,ZA-JHB-01,Africa/Johannesburg,0.0,0\nE-024,2026-08-02,ZA-JHB-01,Africa/Johannesburg,0.0,0\nE-025,2026-08-01,ZA-JHB-01,Africa/Johannesburg,0.0,0\nE-025,2026-08-02,ZA-JHB-01,Africa/Johannesburg,0.0,0\n"
+ },
+ "summary-format-json-accept-csv": {
+  "status": 406,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Accept",
+    "application/json, application/*+json"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"Acceptable representations: [application/json, application/*+json].\",\"instance\":\"/api/v1/summary\",\"status\":406,\"title\":\"Not Acceptable\"}"
+ },
+ "summary-format-csv-accept-json": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Disposition",
+    "attachment; filename=\"summary_2026-08-01_2026-08-01.csv\""
+   ],
+   [
+    "Content-Type",
+    "text/csv"
+   ],
+   [
+    "Content-Length",
+    "117"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "employee_id,date,site_id,zone_id,payable_hours,anomaly_count\nE-001,2026-08-01,ZA-JHB-01,Africa/Johannesburg,9.0003,0\n"
+ },
+ "summary-format-upper-case": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Disposition",
+    "attachment; filename=\"summary_2026-08-01_2026-08-01.csv\""
+   ],
+   [
+    "Content-Type",
+    "text/csv"
+   ],
+   [
+    "Content-Length",
+    "117"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "employee_id,date,site_id,zone_id,payable_hours,anomaly_count\nE-001,2026-08-01,ZA-JHB-01,Africa/Johannesburg,9.0003,0\n"
+ },
+ "summary-format-unknown": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"attention\":{\"payment\":1,\"dataQuality\":1},\"range\":{\"from\":\"2026-08-01\",\"to\":\"2026-08-01\"},\"days\":[{\"employeeId\":\"E-001\",\"date\":\"2026-08-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":9.0003,\"segments\":[{\"from\":\"2026-08-01T06:59:58Z\",\"to\":\"2026-08-01T15:59:59Z\"}]}],\"anomalies\":[{\"employeeId\":\"E-001\",\"date\":\"2026-08-03\",\"type\":\"UNMATCHED_CLOCK_IN\",\"kind\":\"PAYMENT\",\"eventId\":\"7\",\"detail\":\"Not paired: no resolvable worksite\"},{\"employeeId\":\"E-001\",\"date\":\"2026-08-03\",\"type\":\"UNRESOLVED_SITE\",\"kind\":\"DATA_QUALITY\",\"eventId\":\"7\",\"detail\":\"Unknown site XX-NOP-01\"}],\"diagnostics\":{\"eventsRead\":5,\"exactDuplicates\":2,\"likelyResends\":0}}"
+ },
+ "summary-csv-named-with-low-weight": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Disposition",
+    "attachment; filename=\"summary_2026-08-01_2026-08-01.csv\""
+   ],
+   [
+    "Content-Type",
+    "text/csv"
+   ],
+   [
+    "Content-Length",
+    "117"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "employee_id,date,site_id,zone_id,payable_hours,anomaly_count\nE-001,2026-08-01,ZA-JHB-01,Africa/Johannesburg,9.0003,0\n"
+ },
+ "summary-accept-xml": {
+  "status": 406,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Accept",
+    "application/json, application/*+json"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"Acceptable representations: [application/json, application/*+json].\",\"instance\":\"/api/v1/summary\",\"status\":406,\"title\":\"Not Acceptable\"}"
+ },
+ "summary-accept-nonsense": {
+  "status": 500,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Length",
+    "0"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": ""
+ },
+ "summary-from-missing": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"message\":\"from is required\"}"
+ },
+ "summary-to-missing": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"message\":\"to is required\"}"
+ },
+ "summary-from-empty": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"message\":\"from is required\"}"
+ },
+ "summary-from-twice": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"message\":\"from is not a valid date (expected yyyy-MM-dd): 2026-08-01,2026-08-02\"}"
+ },
+ "summary-to-wrong-form": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"message\":\"to is not a valid date (expected yyyy-MM-dd): 01/08/2026\"}"
+ },
+ "summary-range-reversed": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"message\":\"to (2026-08-01) must not be before from (2026-08-02)\"}"
+ },
+ "summary-csv-with-error": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"message\":\"from is required\"}"
+ },
+ "summary-head": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": ""
+ },
+ "summary-method-post": {
+  "status": 405,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Allow",
+    "GET"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"Method 'POST' is not supported.\",\"instance\":\"/api/v1/summary\",\"status\":405,\"title\":\"Method Not Allowed\"}"
+ },
+ "summary-method-options": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Allow",
+    "GET,HEAD,OPTIONS"
+   ],
+   [
+    "Accept-Patch",
+    ""
+   ],
+   [
+    "Content-Length",
+    "0"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": ""
+ },
+ "route-unknown": {
+  "status": 404,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"No static resource api/v1/nothing.\",\"instance\":\"/api/v1/nothing\",\"status\":404,\"title\":\"Not Found\"}"
+ },
+ "route-root": {
+  "status": 404,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"No static resource .\",\"instance\":\"/\",\"status\":404,\"title\":\"Not Found\"}"
+ },
+ "route-unknown-html": {
+  "status": 404,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"No static resource api/v1/nothing.\",\"instance\":\"/api/v1/nothing\",\"status\":404,\"title\":\"Not Found\"}"
+ },
+ "route-trailing-slash": {
+  "status": 404,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"No static resource api/v1/summary.\",\"instance\":\"/api/v1/summary/\",\"status\":404,\"title\":\"Not Found\"}"
+ },
+ "route-upper-case": {
+  "status": 404,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"No static resource api/v1/SUMMARY.\",\"instance\":\"/api/v1/SUMMARY\",\"status\":404,\"title\":\"Not Found\"}"
+ },
+ "route-double-slash": {
+  "status": 404,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"No static resource api/v1/summary.\",\"instance\":\"/api//v1/summary\",\"status\":404,\"title\":\"Not Found\"}"
+ },
+ "route-dot-segments": {
+  "status": 404,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"No static resource api/v1/employees/../summary.\",\"instance\":\"/api/v1/employees/../summary\",\"status\":404,\"title\":\"Not Found\"}"
+ },
+ "route-path-parameter": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"attention\":{\"payment\":1,\"dataQuality\":1},\"range\":{\"from\":\"2026-08-01\",\"to\":\"2026-08-01\"},\"days\":[{\"employeeId\":\"E-001\",\"date\":\"2026-08-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":9.0003,\"segments\":[{\"from\":\"2026-08-01T06:59:58Z\",\"to\":\"2026-08-01T15:59:59Z\"}]}],\"anomalies\":[{\"employeeId\":\"E-001\",\"date\":\"2026-08-03\",\"type\":\"UNMATCHED_CLOCK_IN\",\"kind\":\"PAYMENT\",\"eventId\":\"7\",\"detail\":\"Not paired: no resolvable worksite\"},{\"employeeId\":\"E-001\",\"date\":\"2026-08-03\",\"type\":\"UNRESOLVED_SITE\",\"kind\":\"DATA_QUALITY\",\"eventId\":\"7\",\"detail\":\"Unknown site XX-NOP-01\"}],\"diagnostics\":{\"eventsRead\":5,\"exactDuplicates\":2,\"likelyResends\":0}}"
+ },
+ "route-bad-escape": {
+  "status": 400,
+  "headers": [
+   [
+    "Content-Type",
+    "text/html;charset=utf-8"
+   ],
+   [
+    "Content-Language",
+    "en"
+   ],
+   [
+    "Content-Length",
+    "435"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "<!doctype html><html lang=\"en\"><head><title>HTTP Status 400 – Bad Request</title><style type=\"text/css\">body {font-family:Tahoma,Arial,sans-serif;} h1, h2, h3, b {color:white;background-color:#525D76;} h1 {font-size:22px;} h2 {font-size:16px;} h3 {font-size:14px;} p {font-size:12px;} a {color:black;} .line {height:1px;background-color:#525D76;border:none;}</style></head><body><h1>HTTP Status 400 – Bad Request</h1></body></html>"
+ },
+ "correlation-unsafe": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"attention\":{\"payment\":0,\"dataQuality\":0},\"range\":{\"from\":\"2020-01-01\",\"to\":\"2020-01-01\"},\"days\":[{\"employeeId\":\"E-001\",\"date\":\"2020-01-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-002\",\"date\":\"2020-01-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-003\",\"date\":\"2020-01-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-004\",\"date\":\"2020-01-01\",\"siteId\":\"NG-LOS-01\",\"zoneId\":\"Africa/Lagos\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-005\",\"date\":\"2020-01-01\",\"siteId\":\"NG-LOS-01\",\"zoneId\":\"Africa/Lagos\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-006\",\"date\":\"2020-01-01\",\"siteId\":\"MG-TNR-01\",\"zoneId\":\"Indian/Antananarivo\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-007\",\"date\":\"2020-01-01\",\"siteId\":\"MG-TNR-01\",\"zoneId\":\"Indian/Antananarivo\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-008\",\"date\":\"2020-01-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-020\",\"date\":\"2020-01-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-022\",\"date\":\"2020-01-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-024\",\"date\":\"2020-01-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]},{\"employeeId\":\"E-025\",\"date\":\"2020-01-01\",\"siteId\":\"ZA-JHB-01\",\"zoneId\":\"Africa/Johannesburg\",\"payableHours\":0.0,\"segments\":[]}],\"anomalies\":[],\"diagnostics\":{\"eventsRead\":0,\"exactDuplicates\":0,\"likelyResends\":0}}"
+ },
+ "limit-header-under": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"attention\":{\"payment\":0,\"dataQuality\":0},\"range\":{\"from\":\"2020-01-01\",\"to\":\"2020-01-01\"},\"days\":[],\"anomalies\":[],\"diagnostics\":{\"eventsRead\":0,\"exactDuplicates\":0,\"likelyResends\":0}}"
+ },
+ "limit-header-over": {
+  "status": 400,
+  "headers": [
+   [
+    "Content-Type",
+    "text/html;charset=utf-8"
+   ],
+   [
+    "Content-Language",
+    "en"
+   ],
+   [
+    "Content-Length",
+    "435"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "<!doctype html><html lang=\"en\"><head><title>HTTP Status 400 – Bad Request</title><style type=\"text/css\">body {font-family:Tahoma,Arial,sans-serif;} h1, h2, h3, b {color:white;background-color:#525D76;} h1 {font-size:22px;} h2 {font-size:16px;} h3 {font-size:14px;} p {font-size:12px;} a {color:black;} .line {height:1px;background-color:#525D76;border:none;}</style></head><body><h1>HTTP Status 400 – Bad Request</h1></body></html>"
+ },
+ "limit-nesting-under": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Content-Length",
+    "111"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"received\":1,\"stored\":0,\"rejected\":1,\"results\":[{\"status\":\"REJECTED\",\"reason\":\"event must be a JSON object\"}]}"
+ },
+ "limit-nesting-over": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"detail\":\"Failed to read request\",\"instance\":\"/api/v1/events\",\"status\":400,\"title\":\"Bad Request\"}"
+ },
+ "health": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"groups\":[\"liveness\",\"readiness\"],\"status\":\"UP\"}"
+ },
+ "health-liveness": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"status\":\"UP\"}"
+ },
+ "health-readiness": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"status\":\"UP\"}"
+ },
+ "health-unknown-group": {
+  "status": 404,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Length",
+    "0"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": ""
+ },
+ "management-not-exposed": {
+  "status": 404,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"detail\":\"No static resource actuator/env.\",\"instance\":\"/actuator/env\",\"status\":404,\"title\":\"Not Found\"}"
+ },
+ "logger-before-change": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Disposition",
+    "inline;filename=f.txt"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Content-Length",
+    "25"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"effectiveLevel\":\"INFO\"}"
+ },
+ "logger-change": {
+  "status": 204,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": ""
+ },
+ "logger-after-change": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Disposition",
+    "inline;filename=f.txt"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Content-Length",
+    "52"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"configuredLevel\":\"DEBUG\",\"effectiveLevel\":\"DEBUG\"}"
+ },
+ "logger-child-follows": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Disposition",
+    "inline;filename=f.txt"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Content-Length",
+    "26"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"effectiveLevel\":\"DEBUG\"}"
+ },
+ "logger-level-wrong": {
+  "status": 400,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Disposition",
+    "inline;filename=f.txt"
+   ],
+   [
+    "Content-Type",
+    "application/problem+json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"detail\":\"Parameter mapping failure\",\"instance\":\"/actuator/loggers/za.co.timewarp\",\"status\":400,\"title\":\"Bad Request\"}"
+ },
+ "logger-reset": {
+  "status": 204,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": ""
+ },
+ "logger-after-reset": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Disposition",
+    "inline;filename=f.txt"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Content-Length",
+    "25"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"effectiveLevel\":\"INFO\"}"
+ },
+ "logger-unknown": {
+  "status": 404,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Length",
+    "0"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": ""
+ },
+ "metric-received": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Disposition",
+    "inline;filename=f.txt"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Content-Length",
+    "106"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"availableTags\":[],\"measurements\":[{\"statistic\":\"COUNT\",\"value\":28.0}],\"name\":\"timewarp.events.received\"}"
+ },
+ "metric-verdicts": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Disposition",
+    "inline;filename=f.txt"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Content-Length",
+    "170"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"availableTags\":[{\"tag\":\"verdict\",\"values\":[\"STORED\",\"BYTE_IDENTICAL\",\"REJECTED\"]}],\"measurements\":[{\"statistic\":\"COUNT\",\"value\":28.0}],\"name\":\"timewarp.events.verdict\"}"
+ },
+ "metric-one-verdict": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Disposition",
+    "inline;filename=f.txt"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Content-Length",
+    "105"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"availableTags\":[],\"measurements\":[{\"statistic\":\"COUNT\",\"value\":17.0}],\"name\":\"timewarp.events.verdict\"}"
+ },
+ "metric-unknown": {
+  "status": 404,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Length",
+    "0"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": ""
+ },
+ "lost-database-health": {
+  "status": 503,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"groups\":[\"liveness\",\"readiness\"],\"status\":\"DOWN\"}"
+ },
+ "lost-database-liveness": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"status\":\"UP\"}"
+ },
+ "lost-database-readiness": {
+  "status": 200,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ]
+  ],
+  "body": "{\"status\":\"UP\"}"
+ },
+ "lost-database-summary": {
+  "status": 500,
+  "headers": [
+   [
+    "X-Correlation-Id",
+    "<uuid>"
+   ],
+   [
+    "Content-Type",
+    "application/json"
+   ],
+   [
+    "Transfer-Encoding",
+    "chunked"
+   ],
+   [
+    "Date",
+    "<date>"
+   ],
+   [
+    "Connection",
+    "close"
+   ]
+  ],
+  "body": "{\"timestamp\":\"<time>\",\"status\":500,\"error\":\"Internal Server Error\",\"path\":\"/api/v1/summary\"}"
+ }
+}

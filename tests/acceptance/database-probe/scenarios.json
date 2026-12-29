@@ -1,0 +1,63 @@
+{
+ "names": {
+  "spring": {"port": "server.port", "database": "spring.datasource.url=jdbc:postgresql://", "user": "spring.datasource.username",
+   "password": "spring.datasource.password", "migrations": "spring.flyway.locations=filesystem:",
+   "pool-size": "spring.datasource.hikari.maximum-pool-size", "pool-wait": "spring.datasource.hikari.connection-timeout"}
+ },
+ "tables": {"V1__tables.sql": "create table account (id bigint primary key, name text not null, balance numeric(12, 2) not null, opened_at timestamptz, active boolean not null);\ncreate table entry (id bigint primary key, account_id bigint not null references account (id));\ninsert into account values (1, 'Ann', 10.50, '2026-01-02 03:04:05+00', true), (2, 'Ben', 0, null, false);\n"},
+ "scenarios": [
+  {"id": "whole-row", "contracts": ["DATA-02"], "select": "whole", "steps": ["rows"]},
+  {"id": "columns-in-another-order", "contracts": ["DATA-02"], "select": "other-order", "steps": ["rows"]},
+  {"id": "missing-column", "contracts": ["DATA-02"], "select": "missing-column", "named": ["opened_at", "openedAt"], "steps": ["rows"]},
+  {"id": "mistyped-column", "contracts": ["DATA-02"], "select": "mistyped-column", "named": ["opened_at", "openedAt"], "steps": ["rows"]},
+
+  {"id": "duplicate-key", "contracts": ["DATA-03"], "work": "duplicate-key", "steps": ["run"]},
+  {"id": "broken-reference", "contracts": ["DATA-03"], "work": "broken-reference", "steps": ["run"]},
+  {"id": "deadlock", "contracts": ["DATA-03"], "together": ["one-then-two", "two-then-one"], "steps": ["run-together"]},
+  {"id": "serialisation-failure", "contracts": ["DATA-03"], "together": ["read-then-write", "read-then-write"], "steps": ["run-together"]},
+  {"id": "timeout", "contracts": ["DATA-03"], "work": "too-slow", "steps": ["run"]},
+  {"id": "lost-connection", "contracts": ["DATA-03"], "arguments": {"{pool-size}": "2"}, "steps": ["lose-connection"]},
+
+  {"id": "pool-exhausted", "contracts": ["DATA-04"], "arguments": {"{pool-size}": "2", "{pool-wait}": "500"}, "steps": ["exhaust-pool"]},
+  {"id": "pool-frees-in-time", "contracts": ["DATA-04"], "arguments": {"{pool-size}": "2", "{pool-wait}": "15000"}, "steps": ["exhaust-pool"]},
+
+  {"id": "order-of-versions", "contracts": ["DATA-06"], "why": "By name, V10 would come before V2. As decimal numbers, V1_10 would come before V1_2. Every file can create the table, so a wrong order shows as an order.",
+   "steps": ["starts"], "starts": [
+   {"files": {"V1__a.sql": "create table if not exists applied (id serial, name text);\ninsert into applied (name) values ('1');",
+     "V1_2__z.sql": "create table if not exists applied (id serial, name text);\ninsert into applied (name) values ('1.2');",
+     "V1_10__y.sql": "create table if not exists applied (id serial, name text);\ninsert into applied (name) values ('1.10');",
+     "V2__b.sql": "create table if not exists applied (id serial, name text);\ninsert into applied (name) values ('2');",
+     "V10__c.sql": "create table if not exists applied (id serial, name text);\ninsert into applied (name) values ('10');"}}]},
+  {"id": "second-start", "contracts": ["DATA-06"], "steps": ["starts"], "starts": [
+   {"files": {"V1__a.sql": "create table if not exists applied (id serial, name text);\ninsert into applied (name) values ('1');", "V2__b.sql": "insert into applied (name) values ('2');"}},
+   {}, {"files": {"V3__c.sql": "insert into applied (name) values ('3');"}}]},
+  {"id": "two-replicas", "contracts": ["DATA-06"], "why": "The second migration is slow, so both programs meet it.", "steps": ["starts"], "starts": [
+   {"files": {"V1__a.sql": "create table applied (id serial, name text);\ninsert into applied (name) values ('1');"}},
+   {"replicas": 2, "files": {"V2__b.sql": "select pg_sleep(5);\ninsert into applied (name) values ('2');", "V3__c.sql": "insert into applied (name) values ('3');"}}]},
+  {"id": "late-lower-version", "contracts": ["DATA-06"], "named": ["7031"], "steps": ["starts"], "starts": [
+   {"files": {"V1__a.sql": "create table applied (id serial, name text);\ninsert into applied (name) values ('1');", "V9000__c.sql": "insert into applied (name) values ('9000');"}},
+   {"files": {"V7031__b.sql": "insert into applied (name) values ('7031');"}}]},
+
+  {"id": "edited-migration", "contracts": ["DATA-07"], "why": "The edited file is neither the first nor the last, and its length stays the same.", "named": ["7031"], "steps": ["starts"], "starts": [
+   {"files": {"V1__a.sql": "create table applied (id serial, name text);\ninsert into applied (name) values ('1');", "V7031__b.sql": "insert into applied (name) values ('7031');", "V8000__c.sql": "insert into applied (name) values ('8000');"}},
+   {"files": {"V7031__b.sql": "insert into applied (name) values ('7301');", "V9000__d.sql": "insert into applied (name) values ('9000');"}}]}
+ ],
+ "planted": {
+  "DATA-02 null": ["whole-row", "columns-in-another-order"], "DATA-02 refusal": ["missing-column", "mistyped-column"],
+  "DATA-03 kind": ["duplicate-key", "broken-reference", "deadlock", "serialisation-failure", "timeout", "lost-connection"],
+  "DATA-03 code": "duplicate-key",
+  "DATA-04 size": "pool-exhausted", "DATA-04 report": "pool-exhausted", "DATA-04 waiting": "pool-frees-in-time",
+  "DATA-06 order": "order-of-versions", "DATA-06 once": "second-start", "DATA-06 lock": "two-replicas",
+  "DATA-06 wait": "two-replicas", "DATA-06 late": "late-lower-version", "DATA-07": "edited-migration"
+ },
+ "stricter": [
+  {"scenario": "missing-column", "step": "rows", "expected": {"refused, and named": ["opened_at", "openedAt"]}, "why": "DATA-02 asks for the column and the field. Spring names only the column."},
+  {"scenario": "mistyped-column", "step": "rows", "expected": {"refused, and named": ["opened_at", "openedAt"]}, "why": "DATA-02, as above. Spring names neither."}
+ ],
+ "not_judged": {
+  "DATA-02": "A null in a field that cannot be empty, a number that does not fit its field, a wrong type whose value still converts, and a missing column when there are no rows.",
+  "DATA-03": "A connection that goes silent, or a server that is gone. The judge ends the connection at the server.",
+  "DATA-04": "The error code of Jumpercable itself. Spring has none.",
+  "DATA-06": "What stays behind after a migration that fails halfway, and a program that dies while it holds the lock."
+ }
+}

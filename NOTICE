@@ -1,0 +1,12 @@
+Jumpercable
+Copyright 2026 ossewawiel
+
+Licensed under the Apache License, Version 2.0, with LLVM Exceptions. See LICENSE.
+
+This repository holds sample data from another project:
+
+  The fruits and stores in bench/service/schema.sql and bench/tests/answers.json come from
+  https://github.com/quarkusio/spring-quarkus-perf-comparison at commit 78d7f2d, licensed under
+  the Apache License, Version 2.0. The data was put into the form that the tests here need.
+
+Jumpercable is not connected to the Spring project or its owners. Spring is a trademark of its owner.

@@ -1,0 +1,16 @@
+# The OpenTelemetry collector. It writes every span that it gets into one file, one JSON document per line.
+receivers:
+  otlp:
+    protocols:
+      grpc: { endpoint: 0.0.0.0:4317 }
+      http: { endpoint: 0.0.0.0:4318 }
+exporters:
+  file: { path: /run/bench/traces.jsonl, append: true, flush_interval: 200ms }
+  nop: {}
+service:
+  telemetry:
+    metrics: { level: none }
+  pipelines:
+    traces: { receivers: [otlp], exporters: [file] }
+    metrics: { receivers: [otlp], exporters: [nop] }
+    logs: { receivers: [otlp], exporters: [nop] }

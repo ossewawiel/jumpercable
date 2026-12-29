@@ -1,0 +1,246 @@
+{
+ "broken-reference": {
+  "run": {
+   "code": "23503",
+   "kind": "broken reference"
+  }
+ },
+ "columns-in-another-order": {
+  "rows": {
+   "rows": [
+    {
+     "active": true,
+     "balance": "10.50",
+     "id": 1,
+     "name": "Ann",
+     "openedAt": "2026-01-02T03:04:05Z"
+    },
+    {
+     "active": false,
+     "balance": "0.00",
+     "id": 2,
+     "name": "Ben",
+     "openedAt": null
+    }
+   ]
+  }
+ },
+ "deadlock": {
+  "run-together": [
+   "done",
+   {
+    "code": "40P01",
+    "kind": "deadlock"
+   }
+  ]
+ },
+ "duplicate-key": {
+  "run": {
+   "code": "23505",
+   "kind": "duplicate key"
+  }
+ },
+ "edited-migration": {
+  "starts": [
+   {
+    "applied": "1, 7031, 8000",
+    "programs": [
+     {
+      "ready with": "1, 7031, 8000"
+     }
+    ]
+   },
+   {
+    "applied": "1, 7031, 8000",
+    "programs": [
+     {
+      "exit code is zero": false,
+      "named": [
+       "7031"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "late-lower-version": {
+  "starts": [
+   {
+    "applied": "1, 9000",
+    "programs": [
+     {
+      "ready with": "1, 9000"
+     }
+    ]
+   },
+   {
+    "applied": "1, 9000",
+    "programs": [
+     {
+      "exit code is zero": false,
+      "named": [
+       "7031"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "lost-connection": {
+  "lose-connection": {
+   "next work": [
+    "done",
+    "done"
+   ],
+   "running work": [
+    {
+     "code": "57P01",
+     "kind": "lost connection"
+    },
+    {
+     "code": "57P01",
+     "kind": "lost connection"
+    }
+   ]
+  }
+ },
+ "missing-column": {
+  "rows": {
+   "refused, and named": [
+    "opened_at"
+   ]
+  }
+ },
+ "mistyped-column": {
+  "rows": {
+   "refused, and named": []
+  }
+ },
+ "order-of-versions": {
+  "starts": [
+   {
+    "applied": "1, 1.2, 1.10, 2, 10",
+    "programs": [
+     {
+      "ready with": "1, 1.2, 1.10, 2, 10"
+     }
+    ]
+   }
+  ]
+ },
+ "pool-exhausted": {
+  "exhaust-pool": {
+   "afterwards": "done",
+   "at most two connections": true,
+   "first two": [
+    "done",
+    "done"
+   ],
+   "third work": {
+    "kind": "no free connection",
+    "pool": {
+     "in use": 2,
+     "size": 2
+    },
+    "waited about 0.5 seconds": true
+   }
+  }
+ },
+ "pool-frees-in-time": {
+  "exhaust-pool": {
+   "afterwards": "done",
+   "at most two connections": true,
+   "first two": [
+    "done",
+    "done"
+   ],
+   "third work": "done"
+  }
+ },
+ "second-start": {
+  "starts": [
+   {
+    "applied": "1, 2",
+    "programs": [
+     {
+      "ready with": "1, 2"
+     }
+    ]
+   },
+   {
+    "applied": "1, 2",
+    "programs": [
+     {
+      "ready with": "1, 2"
+     }
+    ]
+   },
+   {
+    "applied": "1, 2, 3",
+    "programs": [
+     {
+      "ready with": "1, 2, 3"
+     }
+    ]
+   }
+  ]
+ },
+ "serialisation-failure": {
+  "run-together": [
+   "done",
+   {
+    "code": "40001",
+    "kind": "serialisation failure"
+   }
+  ]
+ },
+ "timeout": {
+  "run": {
+   "code": "57014",
+   "kind": "timeout"
+  }
+ },
+ "two-replicas": {
+  "starts": [
+   {
+    "applied": "1",
+    "programs": [
+     {
+      "ready with": "1"
+     }
+    ]
+   },
+   {
+    "applied": "1, 2, 3",
+    "programs": [
+     {
+      "ready with": "1, 2, 3"
+     },
+     {
+      "ready with": "1, 2, 3"
+     }
+    ]
+   }
+  ]
+ },
+ "whole-row": {
+  "rows": {
+   "rows": [
+    {
+     "active": true,
+     "balance": "10.50",
+     "id": 1,
+     "name": "Ann",
+     "openedAt": "2026-01-02T03:04:05Z"
+    },
+    {
+     "active": false,
+     "balance": "0.00",
+     "id": 2,
+     "name": "Ben",
+     "openedAt": null
+    }
+   ]
+  }
+ }
+}

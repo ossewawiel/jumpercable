@@ -1,0 +1,31 @@
+# Proves that the check still refuses planted faults (BD-11). Runs when the check itself changes, or by hand.
+name: check the check
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [".claude/settings.json", "scripts/**", "tests/acceptance/*.py", "cmake/**", "tools/**", "CMakePresets.json", "CMakeLists.txt", ".github/workflows/**"]
+  push:
+    branches: [main]
+    paths: [".claude/settings.json", "scripts/**", "tests/acceptance/*.py", "cmake/**", "tools/**", "CMakePresets.json", "CMakeLists.txt", ".github/workflows/**"]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: python3 scripts/hooks/test_hooks.py
+      - run: python3 scripts/hooks/test_settings.py
+      - run: scripts/lane.sh gcc-15 bash scripts/check_the_check.sh
+  windows:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 20
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: python scripts/hooks/test_settings.py
+      - run: scripts/check_the_check.sh

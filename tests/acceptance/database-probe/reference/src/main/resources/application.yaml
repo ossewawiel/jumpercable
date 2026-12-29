@@ -1,0 +1,4 @@
+spring:
+  flyway:
+    # Without this, a program that gets no migrations would still look for a packaged folder.
+    fail-on-missing-locations: false

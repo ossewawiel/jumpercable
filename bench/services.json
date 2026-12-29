@@ -1,0 +1,17 @@
+{
+  "axum": {"folder": "axum"},
+  "userver": {"folder": "userver", "environment": {"WORKER_THREADS": "{cpus}"}},
+  "original": {
+    "folder": "original", "judge_only": true,
+    "tests": ["--public-only", "--live", "/actuator/health/liveness", "--ready", "/actuator/health/readiness"],
+    "environment": {
+      "SPRING_DATASOURCE_URL": "jdbc:postgresql://database:5432/{database}", "SPRING_JPA_HIBERNATE_DDL_AUTO": "none",
+      "SPRING_SQL_INIT_MODE": "never", "SPRING_APPLICATION_NAME": "{name}",
+      "OTEL_EXPORTER_OTLP_ENDPOINT": "http://collector:4318",
+      "MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE": "readinessState,db",
+      "MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT": "http://collector:4318/v1/traces",
+      "MANAGEMENT_OPENTELEMETRY_LOGGING_EXPORT_OTLP_ENDPOINT": "http://collector:4318/v1/logs",
+      "MANAGEMENT_OTLP_METRICS_EXPORT_URL": "http://collector:4318/v1/metrics"
+    }
+  }
+}

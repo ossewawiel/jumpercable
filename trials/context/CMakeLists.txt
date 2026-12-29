@@ -1,0 +1,53 @@
+# Trial 4. Not part of the library: nothing may build on it.
+#   cmake -S trials/context -B build/context -G Ninja && cmake --build build/context && ctest --test-dir build/context
+cmake_minimum_required(VERSION 3.28)
+project(trial-context LANGUAGES CXX)
+set(JUMPER_WARNINGS_AS_ERRORS ON)
+include(../../cmake/JumperToolchain.cmake)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+find_package(Threads REQUIRED)
+link_libraries(jumper_build_flags Threads::Threads)
+
+# The library: C++23 inside.
+add_library(context STATIC src/context.cpp src/engine.cpp)
+target_include_directories(context PUBLIC include)
+set_target_properties(context PROPERTIES CXX_STANDARD 23)
+
+# The user: C++20.
+set(CMAKE_CXX_STANDARD 20)
+enable_testing()
+add_executable(works tests/works.cpp)
+target_link_libraries(works PRIVATE context)
+foreach(name ctx01 ctx02 ctx03 ctx03_queue ctx03_close ctx04 ctx05 ctx06 limits)
+    add_test(NAME ${name} COMMAND works ${name})
+    set_tests_properties(${name} PROPERTIES TIMEOUT 60)
+endforeach()
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU") # A false alarm of GCC 15 with -O3 about the result of a co_await.
+    target_compile_options(works PRIVATE -Wno-maybe-uninitialized)
+endif()
+add_executable(measure EXCLUDE_FROM_ALL measure/measure.cpp)
+target_link_libraries(measure PRIVATE context)
+add_executable(tls EXCLUDE_FROM_ALL measure/tls.cpp)
+
+# Each of these must fail to compile, and with the words in its first line.
+file(GLOB wrong CONFIGURE_DEPENDS tests/wrong/*.cpp)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    file(GLOB lifetime CONFIGURE_DEPENDS tests/wrong/clang/*.cpp)
+    list(APPEND wrong ${lifetime})
+endif()
+foreach(file IN LISTS wrong)
+    get_filename_component(name ${file} NAME_WE)
+    file(STRINGS ${file} words LIMIT_COUNT 1)
+    string(REGEX REPLACE "^// *" "" words "${words}")
+    if(MSVC)
+        add_library(wrong-${name} OBJECT EXCLUDE_FROM_ALL ${file})
+        target_link_libraries(wrong-${name} PRIVATE context)
+        add_test(NAME wrong-${name} COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target wrong-${name} --config $<CONFIG>)
+        set_tests_properties(wrong-${name} PROPERTIES RESOURCE_LOCK build)
+    else()
+        add_test(NAME wrong-${name} COMMAND ${CMAKE_CXX_COMPILER} -std=c++20 -Wall -Werror -fsyntax-only -I${CMAKE_CURRENT_SOURCE_DIR}/include ${file})
+    endif()
+    set_tests_properties(wrong-${name} PROPERTIES PASS_REGULAR_EXPRESSION "${words}")
+endforeach()

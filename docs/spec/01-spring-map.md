@@ -1,0 +1,213 @@
+# 01. Map from Spring to Jumpercable
+
+Status: interrogated 2026-12-24. Behaviour source: `research/01`. The section column points into that file.
+
+## 1. How to use this map
+
+Spring's documented behaviour is the default. When a contract in `03-contracts.md` is silent, do what the Spring
+reference documents, and add the missing contract. Each row carries one verdict:
+
+| Verdict | Meaning | Naming rule |
+|---|---|---|
+| Keep | The observable behaviour is the same | Use Spring's term |
+| Change | The need is the same and the behaviour differs | Use a new term, and list it in the "differs from Spring" page |
+| Drop | Not offered | The documentation names the replacement |
+
+The owner closed the naming rule in D-28. It protects agents. A model already knows what `@Transactional` does. If our `transactional` behaved
+differently, the agent would write code from memory and the compiler would accept it.
+
+## 2. Core
+
+| Spring | Section | Verdict | Jumpercable |
+|---|---|---|---|
+| `BeanRegistrar`, `@Bean` | 3.1 | Keep | Explicit registration in ordinary C++ functions |
+| `@ComponentScan`, stereotypes | 3.1 | Drop | Nothing registers itself. A module function lists its components |
+| Constructor injection | 3.1 | Keep | The only injection form |
+| Field and setter injection | 3.1 | Drop | Constructor injection |
+| `@Qualifier`, `@Primary` | 3.1 | Change | A qualifier is a type tag. Two candidates without a tag are an error; no implicit winner |
+| Singleton scope | 3.2 | Keep | Default |
+| Prototype scope | 3.2 | Change | Inject a factory. The caller owns the result |
+| Request and session scope | 3.2 | Change | Request data travels in the context carrier, not in the container |
+| `@PostConstruct`, `@PreDestroy` | 3.2 | Drop | Constructor and destructor |
+| `SmartLifecycle` phases | 3.2, 3.6 | Keep | Phased start and stop. Destructors cannot say "stop accepting, then drain" |
+| Auto-configuration, conditions | 3.3 | Keep | Conditions run at startup over linked modules. Order of evaluation never changes the result |
+| Condition report | 3.3 | Keep | Always recorded, JSON first |
+| Starters | 3.4 | Keep | One link target adds one capability |
+| BOM | 3.4 | Change | A release pins sources, toolchain and flags together |
+| `application.yaml`, environment, arguments | 3.5 | Keep | Same order of precedence, minus JNDI and servlet sources |
+| Relaxed binding | 3.5 | Keep | Same mapping for environment variable names |
+| Unknown configuration keys are ignored | 3.5 | Change | An unknown key under a known prefix is an error with a suggestion. An environment variable that nothing knows is ignored (CFG-04) |
+| Profiles, profile groups | 3.5 | Keep | |
+| `@ConfigurationProperties`, metadata JSON | 3.5 | Keep | One field description feeds binding, validation and metadata |
+| `@RefreshScope` (Cloud) | 3.5 | Change | A typed snapshot value that updates. No component is rebuilt |
+| Application events | 3.6 | Keep | Synchronous by default, typed, listed in the wiring graph |
+| Graceful shutdown, availability states | 3.6 | Keep | |
+| AOP proxies, AspectJ | 3.10 | Drop | Decorators composed in source |
+| SpEL | 3.19 | Drop | Typed predicates and callables |
+
+## 3. Web
+
+| Spring | Section | Verdict | Jumpercable |
+|---|---|---|---|
+| Functional routes | 3.7 | Keep | The main routing form |
+| `@RestController` mappings | 3.7 | Change | Typed routes. The compiler checks path parameters and body types |
+| Argument binding, content negotiation | 3.7 | Keep | JSON in release 1 |
+| Bean Validation | 3.7 | Keep | The constraint names in common use. Constraints sit in the field description |
+| `ProblemDetail` | 3.7 | Keep | The same members as Spring sends when its switch is on. The wording of `detail` is ours |
+| Error format by default | 3.7 | Change | RFC 9457 on every framework error, with no switch. Spring sends an older JSON body, an HTML page or nothing unless the switch is on, and in some cases also then (D-36) |
+| Interceptors and filters | 3.7 | Change | One ordered middleware chain in place of two mechanisms |
+| Spring for GraphQL | | Keep, read-only at first, optional module | Built for proof 2 on cppgraphqlgen, behind our own interface. Our own engine later if needed (D-33) |
+| API versioning | 3.7 | Keep | Tier 3 |
+| WebFlux beside MVC | 3.18 | Change | One web module with two call styles: plain by default, `co_await` where needed (D-30) |
+| `RestClient`, HTTP interface clients | 3.7 | Keep | A typed client. Generated clients from OpenAPI come in tier 3 |
+
+## 4. Data
+
+| Spring | Section | Verdict | Jumpercable |
+|---|---|---|---|
+| `JdbcClient` | 3.9 | Keep | A fluent, parameterised SQL client |
+| JDBC driver interface | 3.9 | Change | C++ has no equivalent, so this spec defines one (`DATA` contracts) |
+| `DataAccessException` hierarchy | 3.9 | Keep | A small set of error kinds. The vendor code is retained |
+| Connection pool | 3.9 | Keep | |
+| `@Transactional` | 3.8 | Change | `tx.execute(options, callable)`. The callable receives a handle, and nothing is thread-bound. See `TX` contracts |
+| Propagation values | 3.8 | Keep | Release 1: `required`, `requires_new`, `mandatory`, `nested` |
+| Rollback skips checked exceptions | 3.8 | Change | Every exception and every returned error rolls back |
+| Repositories by method name | 3.9 | Drop | SQL files checked against a test database, then a typed query builder (D-08) |
+| Spring Data JDBC aggregates | 3.9 | Keep | Tier 3 |
+| Flyway, Liquibase | 3.9 | Keep | An embedded runner for versioned SQL files |
+
+## 5. Security, operations, tests
+
+| Spring | Section | Verdict | Jumpercable |
+|---|---|---|---|
+| Filter chain, first match wins | 3.11 | Keep | |
+| One user chain disables every default | 3.11 | Change | Defaults are switched off by name, one at a time |
+| Deny by default | 3.11 | Keep | An endpoint without a rule answers 401 or 403 |
+| Method security | 3.11 | Change | A typed predicate passed to a decorator |
+| OAuth2 resource server | 3.11 | Keep | Release 1 |
+| OAuth2 login | 3.11 | Keep | Tier 3 |
+| Actuator | 3.12 | Keep | Health groups, info, metrics, conditions, configuration, wiring, loggers |
+| Heap dump, thread dump | 3.12 | Change | Task dump and a crash report |
+| Micrometer Observation | 3.13 | Change | OpenTelemetry names and types directly |
+| `@SpringBootTest` | 3.14 | Keep | Start the application on a random port with replaced components |
+| Test slices | 3.14 | Keep | Start a named subset of modules |
+| `@MockitoBean` | 3.14 | Change | Replace a component at registration. There is no patching at run time |
+| Testcontainers, `@ServiceConnection` | 3.14 | Keep | |
+| DevTools restart | 3.15 | Drop | Fast incremental builds. A build-time gate protects them |
+| Initializr | 3.15 | Keep | `jumper new` |
+| Ahead-of-time processing | 3.16 | Drop | The program is already native |
+| `@Retryable`, `@ConcurrencyLimit` | 3.10 | Keep | Decorators |
+| `@Cacheable` | 3.10, 3.17 | Change | A decorator with a typed key |
+| `@Scheduled` | 3.17 | Keep | Adds a cluster lock, which core Spring does not have |
+| Kafka and AMQP listeners | 3.17 | Keep | Tier 3 |
+
+## 6. Traps that must not cross over
+
+Each trap becomes an acceptance test in `03-contracts.md`.
+
+| Trap in Spring | What a user sees | Our rule |
+|---|---|---|
+| Self-invocation | A method calls its neighbour on the same object, and no transaction starts | Decorators wrap callables, so the call site shows them |
+| Checked exceptions commit | An `IOException` leaves half an order in the database | Any failure rolls back |
+| `REQUIRES_NEW` pool deadlock | All threads hold one connection and wait for a second | The pool detects the pattern and fails with a code |
+| Bean conditions depend on order | A bean appears or vanishes after an unrelated change | Conditions see the complete set of user components |
+| A custom filter chain removes defaults | The team adds one rule, and the management endpoints open | Defaults go off by name |
+| A misspelt key is ignored | `sever.port` does nothing, and the service listens on 8080 | Startup fails and suggests `server.port` |
+
+## 7. Rows proposed with the foundation headers
+
+Issue #13 proposed these rows. On 2026-12-28 the owner decided the main point of four of them:
+
+- A property or a profile may switch a user's own component.
+- `false`, `off`, `no` and `0` switch off a condition on a property.
+- Two defaults for one type stop the start.
+- The whole stop has 8 seconds, and each program can change that.
+
+In those rows, `yields_to`, `wins_over` and `jumper.stop.delay` are still proposals. Every other row is a proposal too. A proposal is no rule until the
+owner closes it. A row that is refused leaves this table again.
+
+Issue #14 proposed the rows with the records D-49 to D-53, on 2026-12-28, with the headers of jumper-async, the request context and the clock.
+The owner signed those headers the same day, and decided that a cancellation is no `std::exception`, that the test clock is in jumper-base, and
+that the names are `EventLoops` and `TaskScope`.
+Everything else in these rows is a proposal. A row with † describes Spring from the designer's memory of its reference documentation: `docs/research/01-spring-anatomy.md`
+does not cover it yet. Check such a row against the documentation before the owner closes it.
+
+| Spring | Section | Verdict | Jumpercable | Record |
+|---|---|---|---|---|
+| `@Min`, `@Max` | 3.7 | Change | `at_least(1)`, `at_most(99)`, both bounds allowed. `min` and `max` are macros of `<windows.h>` | D-38 |
+| `@NotNull` | 3.7 | Change | `required`: some source must give the value. A C++ field is never null, so it keeps its default without the rule | D-38 |
+| `Environment.getProperty`, `@Value` | 3.5 | Drop | A struct with a field list, bound to a prefix. No key is read by its name | D-39 |
+| Keys that start with `spring.` | 3.5 | Change | The same key with `jumper.` as its first word: `jumper.profiles.active`. Every other key keeps its name | D-39 |
+| `@Order`, `Ordered` | 3.1 | Change | A collection and the listeners come in the order in which their components were built. An interface that needs an order carries a number, and whoever takes the collection sorts by it | D-40 |
+| `@Profile`, `@ConditionalOnProperty` on a user's own component | 3.3 | Keep | `.when(jumper::profile("dev"))`, `.when(jumper::property("key"))` | D-41 |
+| The values that switch off `@ConditionalOnProperty` | 3.3 | Change | `jumper::property("key")` holds when the key is set and is not `false`, `off`, `no` or `0`, in small or capital letters, whatever the source. Spring compares with `false` only, ignoring capitals. In a YAML file an unquoted `off` or `no` is false there too, because the YAML reader turns it into false first. In the environment and on the command line `off` stays a text and counts as set | D-41 |
+| `@ConditionalOnBean`, `@ConditionalOnMissingBean` on a user's own component | 3.3 | Change | Only a starter's component may ask about another component | D-41 |
+| The order of auto-configurations, `@AutoConfigureBefore`, `@AutoConfigureAfter` | 3.3 | Change | `yields_to("other")` and `wins_over("other")` between two starters. Two defaults for one type without one of them stop the start | D-41 |
+| `spring.autoconfigure.exclude` | 3.3 | Drop | Take the starter out of `main`. A starter has a switch only when its author gave it one | D-41 |
+| Profile expressions: `!a`, `a & b`, `a \| b` | 3.5 | Change | `!jumper::profile("a")`. Two conditions mean "and". There is no "or" | D-41 |
+| The phase of a `SmartLifecycle` is a number | 3.2, 3.6 | Change | Four phases with names, and one phase for each component | D-43 |
+| `spring.lifecycle.timeout-per-shutdown-phase`, 30 seconds for each phase | 3.6 | Change | `jumper.stop.timeout`, 8 seconds for the whole stop, and `jumper.stop.delay` before it | D-43 |
+| `ApplicationRunner`, `CommandLineRunner` | 3.6 | Change | `.on_start(&T::function)`. The application is ready after it has returned. In Spring the web server is up while the runners run. Here no port is open during the startup tasks, so a liveness probe gets no answer until jumper-ops opens a probe port before them (D-64) | D-43 |
+| `AvailabilityChangeEvent.publish` | 3.6 | Change | `jumper::Availability::broken(reason)`. A component cannot set readiness in 0.1 | D-43 |
+| A listener also hears events of a derived class | 3.6 | Change | A listener hears exactly the type that it names | D-44 |
+| A static logger for each class | 3.13 | Change | A component takes a `jumper::Logger&` in its constructor, and gets one with the name of its class | D-45 |
+| `{}` placeholders in a log message | 3.13 | Keep | The compiler counts them. `{name}` also makes the value a field of the line | D-45 |
+| `@Async` on a method † | 3.17 | Drop | No work without an owner. A component holds a `jumper::TaskScope` and calls `scope.start(task)`. The scope ends its tasks before the component is destroyed | D-49 |
+| `TaskExecutor.execute`, `AsyncTaskExecutor.submit` † | 3.17 | Drop | `jumper::EventLoops` has neither. Each name gives a sentence that points to `jumper::TaskScope` | D-49 |
+| `spring.task.execution.shutdown.await-termination`: whether a stop waits for running tasks † | 3.17 | Change | It always waits. `TaskScope::stop` returns after its last task, and the limit of the stop ends the wait | D-49, D-50 |
+| A `SmartLifecycle` that reports the end of its stop through a callback † | 3.2, 3.6 | Change | A stop function is plain, and returns when its work has ended. It may take the time that it has: `void stop(std::chrono::milliseconds limit)` | D-50 |
+| `SecurityContextHolder`, `RequestContextHolder` and the MDC hold their data for each thread | 3.11, 3.13 | Change | `jumper::Context::current()` holds it for the work. It follows a task from wait to wait and onto the pools. A task of a scope starts with none, unless the caller hands its context on | D-51 |
+| Thread interruption and `InterruptedException` † | 3.18 | Change | A wait throws `jumper::Cancelled`, which is no `std::exception`. A call that blocks is never interrupted | D-51 |
+| A `java.time.Clock` that the program defines as a bean of its own † | 3.14 | Change | Every application has `jumper::Clock`. In a test, `jumper::TestClock` replaces it and also moves every wait | D-52 |
+| The keys `spring.task.execution.*` † | 3.17 | Change | `jumper.async.loops`, `jumper.async.blocking.*`, `jumper.async.plain.*`. Two pools with two jobs, where Spring has one executor | D-53 |
+
+Stage 2 of issue #14 proposed the rows with the records D-58 to D-66, on 2026-12-28, with the headers of jumper-web, jumper-http and jumper-json.
+On 2026-12-29 the owner signed those headers and decided some of these points: the records D-58 to D-66 say which. Everything else in these rows
+is a proposal. A row with † describes Spring from the designer's memory, as above. The rows that the first judge has measured
+say so: `tests/acceptance/timewarp/answers/problem-details.json`.
+
+| Spring | Section | Verdict | Jumpercable | Record |
+|---|---|---|---|---|
+| `@GetMapping("/orders/{id}")` on a method, `@RequestMapping` on a class | 3.7 | Change | `r.route<"GET /orders/{id}">(&OrderApi::find)` in `jumper::routes`. The route is a template argument, so the compiler checks the handler against it. There is no prefix for a class | D-58 |
+| `@PathVariable Long id`, matched by name | 3.7 | Change | A `std::string` or a whole number, matched by its place in the route. A handler has no names that the compiler can read | D-58, D-59 |
+| `@RequestBody`, `@Valid` | 3.7 | Keep | A struct with a field list as a parameter. The rules of the list are always checked | D-59 |
+| `@RequestParam`, `@ModelAttribute` | 3.7 | Change | `jumper::Query<T>`: one struct with a field list for the whole query | D-59 |
+| A list parameter reads `a,b` as two items † | 3.7 | Change | A list takes one item for each time the name comes. A comma stays in the value | D-59 |
+| A parameter that comes twice, for a text | 3.7 | Keep | The values joined with `,`. Measured by the judge | D-59 |
+| `ResponseEntity<T>` | 3.7 | Change | `jumper::Response{201}.with_header(...).with_json(value)`. One type for every status, and the same type that a client receives | D-59, D-63 |
+| `Optional<T>` as a return value † | 3.7 | Change | An empty `std::optional` is 404. Spring answers 200 with an empty body | D-59 |
+| 406 after the handler has run † | 3.7 | Change | 406 before the handler runs, for a route that returns a struct | D-59 |
+| 405 with `Allow`, HEAD for a GET route, OPTIONS with `Allow` | 3.7 | Keep | The same. `Allow` lists the methods of the routes for 405, and adds HEAD and OPTIONS for OPTIONS. Measured by the judge | D-60 |
+| Two handlers that match equally fail the request with 500 † | 3.7 | Change | They stop the start, with JUMPER-WEB-0002 | D-58 |
+| A path with `..`, `//` or a slash at the end | 3.7 | Keep | 404. Measured by the judge | D-64 |
+| `ProblemDetail`, `ErrorResponseException` | 3.7 | Keep | `jumper::Problem`, thrown or returned in a `jumper::Result` | D-60 |
+| `MethodArgumentNotValidException`: the problem names no field by default | 3.7 | Change | The member `errors`, with `field` and `rule` for every value that was refused, and never the value (WEB-11) | D-60 |
+| `@ExceptionHandler`, `@ControllerAdvice`, `@ResponseStatus` | 3.7 | Change | A middleware reads `Response::failure()` and answers. The domain throws its own types | D-61 |
+| An uncaught exception of a time limit gives 500 † | 3.7 | Change | `jumper::DeadlineExceeded` from a handler gives 504 | D-60 |
+| `Filter`, `HandlerInterceptor` | 3.7 | Change | `jumper::Middleware`, awaiting only. `next` returns an answer for a failure too | D-61 |
+| `@Order` on a filter | 3.7 | Change | `int order() const noexcept` on the middleware | D-61 |
+| `ObjectMapper` | 3.7 | Change | `jumper::to_json`, `jumper::from_json`. No object to configure | D-62 |
+| An unknown member is ignored; the last of two members counts; a number is read into a text | 3.7 | Keep | The same. Measured by the judge | D-62 |
+| Jackson reads `"5"` into a number, and `1.0` into a whole number † | 3.7 | Change | Both are faults | D-62 |
+| `JsonNode` | 3.7 | Change | `jumper::Json`, for reading only | D-62 |
+| `@JsonProperty("event_id")` | 3.7 | Change | `json_name{"event_id"}` in the field list. Without it a name is camelCase | D-66 |
+| An enum as a word in JSON | 3.7 | Change | Not in 0.1: the field is a `std::string`, and the compiler says so | D-62, D-66 |
+| `RestClient` throws for 4xx and 5xx | 3.7 | Change | Every status is an answer. The caller reads `status()` | D-63 |
+| `RestClient` and `WebClient` | 3.7, 3.18 | Change | `jumper::HttpClient` and `jumper::AwaitingHttpClient`, with the same functions (D-30) | D-63 |
+| `RestClient` follows redirects with some request factories † | 3.7 | Change | No redirect is followed | D-63 |
+| `server.port`, `server.address`, `server.max-http-request-header-size` | 3.7 | Keep | The same keys and defaults | D-64 |
+| No limit on a JSON body † | 3.7 | Change | `server.max-request-body-size`, 1MB, then 413 | D-64 |
+| `server.tomcat.connection-timeout`, `server.tomcat.keep-alive-timeout` † | 3.7 | Change | `server.header-timeout`, `server.body-timeout`, `server.idle-timeout`, `server.answer-timeout`. A slow request gets 408 | D-64 |
+| `spring.mvc.async.request-timeout`, and no limit for a plain handler † | 3.7 | Change | `server.request-timeout`, 30s, for every request, then 503 | D-64 |
+| A limit can be switched off with `-1` † | 3.7 | Change | No limit can be switched off | D-64 |
+| `server.forward-headers-strategy` † | 3.7 | Change | `server.trusted-proxies`: forwarded headers count only from an address in the list. Empty by default | D-64 |
+| `server.shutdown=graceful` † | 3.6 | Keep | Always: the server lets requests finish within the time of the stop. There is no `immediate` | D-64 |
+| A `;` in a path, and what follows it in that part, is cut off: `/summary;v=1` is `/summary`. Measured by the judge | 3.7 | Change | 400. A proxy and the server must not read one path in two ways | D-64 |
+| `%2F` and a bad escape in a path give 400 from Tomcat itself, in its own format | 3.7 | Change | 400 as a problem. Measured by the judge, which lists the cases as stricter | D-64 |
+| A bean of the type `Filter` is in the chain by itself | 3.7 | Change | `.as<jumper::Middleware>()` puts it there. Without it the start fails with JUMPER-WEB-0003. The check misses two rare forms, which the code names | D-61 |
+| A returned `ProblemDetail` or `ResponseEntity` with an error status commits a transaction: only an exception rolls back † | 3.7, 3.9 | Change | A returned `jumper::Problem` rolls back, as a thrown one does (TX-02). A returned `jumper::Response{409}` commits | D-60, D-61 |
+| A handler runs to its end for a client that closed its connection † | 3.7 | Change | The request is cancelled, also when the client only ended its sending side, and no answer is sent (CTX-03) | D-64 |
+| A line break in a query value, `%0A` † | 3.7 | Change | 400. A form with a text area is sent with POST | D-64 |
+| `RestClient` has no time limit unless one is set † | 3.7 | Change | `jumper.http.client.timeout`, 10s | D-63 |
+| The client keeps connections and uses them again † | 3.7 | Change | A connection for each call in 0.1 | D-63 |
+| A controller without the web starter on the class path: the program starts and serves nothing † | 3.7 | Change | Routes without `jumper::starters::web` stop the start with JUMPER-CTR-0001 | D-58 |

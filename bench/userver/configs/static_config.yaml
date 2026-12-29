@@ -1,0 +1,107 @@
+components_manager:
+    graceful_shutdown_pending_requests_completion_interval: 5s
+    event_thread_pool:
+        threads: 1
+    task_processors:
+        main-task-processor:
+            worker_threads: $worker-threads
+            worker_threads#env: WORKER_THREADS
+        fs-task-processor:
+            worker_threads: 1
+        grpc-blocking-task-processor:
+            worker_threads: 1
+            thread_name: grpc-worker
+    default_task_processor: main-task-processor
+
+    components:
+        server:
+            listener:
+                address: 0.0.0.0
+                port: $port
+                port#env: PORT
+                task_processor: main-task-processor
+        logging:
+            fs-task-processor: fs-task-processor
+            loggers:
+                default:
+                    file_path: '@stdout'
+                    level: info
+                    format: json
+                    overflow_behavior: discard
+
+        tracing-manager-locator:
+            incoming-format: [opentelemetry]
+            new-requests-format: [opentelemetry]
+            otel-trace-sampling-enabled: true
+        trace-sampling:
+            rate: $trace-sampling
+            rate#env: OTEL_TRACES_SAMPLER_ARG
+        grpc-client-common:
+            blocking-task-processor: grpc-blocking-task-processor
+        grpc-otlp-factory:
+            channel-args: {}
+            middlewares:
+                grpc-client-logging:
+                    enabled: false
+        otlp-logger:
+            endpoint: $collector
+            endpoint#env: OTEL_EXPORTER_OTLP_ENDPOINT
+            max-batch-delay: 1500ms
+            service-name: $service-name
+            service-name#env: OTEL_SERVICE_NAME
+            client-factory-name: grpc-otlp-factory
+            log-level: info
+            sinks:
+                logs: default
+                tracing: otlp
+
+        testsuite-support: {}
+        dns-client:
+            fs-task-processor: fs-task-processor
+        dynamic-config:
+            defaults:
+                USERVER_LOG_REQUEST: false
+                POSTGRES_DEFAULT_COMMAND_CONTROL:
+                    network_timeout_ms: 5000
+                    statement_timeout_ms: 5000
+        database:
+            dbconnection: $database
+            dbconnection#env: DATABASE_URL
+            blocking_task_processor: fs-task-processor
+            dns_resolver: async
+            sync-start: true
+            min_pool_size: 1
+            max_queue_size: 5000
+            connlimit_mode: manual
+            max_pool_size: $pool-size
+            max_pool_size#env: DATABASE_POOL_SIZE
+        fruit-service: {}
+
+        handler-get-fruits:
+            path: /fruits
+            method: GET
+        handler-create-fruit:
+            path: /fruits
+            method: POST
+        handler-get-fruit:
+            path: /fruits/{name}
+            method: GET
+        handler-replace-prices:
+            path: /fruits/{name}/prices
+            method: PUT
+            auth:
+                types: [bearer]
+                issuer: $issuer
+                issuer#env: TOKEN_ISSUER
+                audience: $audience
+                audience#env: TOKEN_AUDIENCE
+                public-key-file: $public-key-file
+                public-key-file#env: TOKEN_PUBLIC_KEY_FILE
+        handler-live:
+            path: /health/live
+            method: GET
+            throttling_enabled: false
+        handler-ready:
+            path: /health/ready
+            method: GET
+            throttling_enabled: false

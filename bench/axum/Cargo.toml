@@ -1,0 +1,27 @@
+[package]
+name = "fruits"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.94"
+publish = false
+
+[dependencies]
+axum = "=0.8.9"
+axum-tracing-opentelemetry = "=0.42.1"
+deadpool-postgres = "=0.15.0"
+jsonwebtoken = { version = "=12.0.0", features = ["aws_lc_rs"] }
+opentelemetry = "=0.33.1"
+opentelemetry-otlp = { version = "=0.33.1", default-features = false, features = ["trace", "grpc-tonic"] }
+opentelemetry_sdk = "=0.33.1"
+rust_decimal = { version = "=1.43.0", features = ["db-tokio-postgres", "serde-with-float"] }
+serde = { version = "=1.0.230", features = ["derive"] }
+tokio = { version = "=1.55.0", features = ["rt-multi-thread", "macros", "net", "signal", "time"] }
+tokio-postgres = "=0.7.19"
+tracing = "=0.1.45"
+tracing-opentelemetry = "=0.34.0"
+tracing-subscriber = { version = "=0.3.24", features = ["env-filter", "json"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
