@@ -233,26 +233,34 @@
  },
  "event-heard-by-every-listener": {
   "event": {
+   "answer": [
+    200,
+    "done"
+   ],
    "calls": 3,
    "calls after the publisher went on": 0,
    "calls on another thread": 0,
    "different listeners": 3,
+   "exit code": 143,
    "publisher": [
     "publish returned"
-   ],
-   "status": 200
+   ]
   }
  },
  "event-listener-throws": {
   "event": {
+   "answer": [
+    200,
+    "done"
+   ],
    "calls": 2,
    "calls after the publisher went on": 0,
    "calls on another thread": 0,
    "different listeners": 2,
+   "exit code": 143,
    "publisher": [
-    "publish failed: the listener refused"
-   ],
-   "status": 200
+    "publish failed with the listener's exception"
+   ]
   }
  },
  "file-in-config-folder": {

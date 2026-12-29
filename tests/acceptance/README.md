@@ -102,7 +102,7 @@ after the first word of the command in full. A normal run takes half a minute.
 Two scenarios judge events (APP-07). They do not look at the order of the listeners, because there a port differs from Spring (D-44).
 
 `stricter` in `probe/scenarios.json` lists where a port must differ from Spring: it ends with 0 after a stop request, where Java ends with 143
-(APP-02). On Windows the stop request is Ctrl+Break.
+(APP-02), also after an event. On Windows the stop request is Ctrl+Break.
 
 ## The database probe
 

@@ -15,6 +15,9 @@ class Events {
   /** The listeners of one publish share the count of their calls. */
   record Published(boolean refused, Thread publisher, AtomicInteger calls) {}
 
+  /** The probe's own class, so that the publisher can tell whether it gets the listener's exception. */
+  static class Refused extends RuntimeException {}
+
   abstract static class Listener {
     @EventListener
     void hear(Published event) throws InterruptedException {
@@ -22,7 +25,7 @@ class Events {
       boolean second = event.calls().incrementAndGet() == 2;
       String thread = Thread.currentThread() == event.publisher() ? "the publisher's" : "another";
       Probe.journal("listener " + getClass().getSimpleName().toLowerCase() + " ran on " + thread + " thread");
-      if (event.refused() && second) throw new IllegalStateException("the listener refused");
+      if (event.refused() && second) throw new Refused();
     }
   }
 
@@ -62,8 +65,10 @@ class Events {
         if (System.getenv("PLANT") == null) events.publishEvent(event);
         else publishWithFault(event);
         Probe.journal("publish returned");
+      } catch (Refused failure) {
+        Probe.journal("publish failed with the listener's exception");
       } catch (RuntimeException failure) {
-        Probe.journal("publish failed: " + failure.getMessage());
+        Probe.journal("publish failed with another exception");
       }
       late.forEach(Runnable::run);
       return "done";
@@ -88,13 +93,24 @@ class Events {
               call.run();
             });
       }
+      if (Probe.planted("APP-07 one listener in place of another")) {
+        delivery.setTaskExecutor(
+            call -> {
+              int place = delivered.incrementAndGet();
+              if (place < 3) call.run();
+              if (place == 1) call.run();
+            });
+      }
+      if (Probe.planted("APP-07 exit code")) {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> Runtime.getRuntime().halt(1)));
+      }
       if (Probe.planted("APP-07 later listener runs")) {
         delivery.setErrorHandler(failure -> kept.add((RuntimeException) failure));
       }
       try {
         events.publishEvent(event);
       } catch (RuntimeException failure) {
-        if (Probe.planted("APP-07 another exception")) throw new IllegalStateException("something failed");
+        if (Probe.planted("APP-07 another exception")) throw new IllegalStateException(failure);
         if (!Probe.planted("APP-07 swallowed")) throw failure;
       } finally {
         delivery.setTaskExecutor(null);

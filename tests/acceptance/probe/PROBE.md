@@ -51,11 +51,11 @@ A listener does this, in this order:
 1. It waits 50 milliseconds on its own thread.
 2. It adds one to the count.
 3. It writes its line to the journal. It compares its own thread with the one in the event.
-4. If a listener must refuse, and the count is now 2, it throws an exception with the text "the listener refused".
+4. If a listener must refuse, and the count is now 2, it throws an exception of a class that the program defines for this alone.
 
 So the second listener to run throws, whichever that is. The publisher writes `publish returned` directly after the publish call returns. When
-the call throws, it catches the exception and writes `publish failed: <text>` with the text of that exception.
-Both routes below answer after that line.
+the call throws, it catches the exception. It writes `publish failed with the listener's exception` when it can catch it as that class, and
+`publish failed with another exception` when it cannot. Both routes below answer after that line.
 
 **Failed start.** The report goes to standard output or standard error. The program destroys what it built and ends with a code other than 0.
 
@@ -72,7 +72,7 @@ gets its answer, the components are destroyed, and the program ends with 0.
 | `not ready` | Readiness turns false after `ready`. After a failed start the line is optional |
 | `request started`, `request finished` | At the two ends of `/slow` |
 | `listener <name> ran on the publisher's thread`, `listener <name> ran on another thread` | A listener ran. The name is `red`, `green` or `blue` |
-| `publish returned`, `publish failed: <text>` | The publish call ended, well or with an exception |
+| `publish returned`, `publish failed with the listener's exception`, `publish failed with another exception` | The publish call ended, well or with an exception |
 
 **Routes.**
 
@@ -101,8 +101,8 @@ The judge counts calls and different names, and does not look at which listener 
 - **The order of listeners.** Any of the three may run second.
 - **Events of derived classes.** The event has no base class, and no listener listens to one.
 
-It also does not test when a component begins and ends to hear, what a listener of `ready` or `not ready` that throws does, or publishing from
-two threads at once. D-44 describes these, but the text of APP-07 does not.
+It also does not test when a component begins and ends to hear, what a listener of `ready` or `not ready` that throws does, a second publish
+after one that failed, or publishing from two threads at once. The text of APP-07 names none of these.
 
 In Jumpercable, `.listens<E>(&T::function)` adds a listener and `jumper::Events::publish` publishes.
 
