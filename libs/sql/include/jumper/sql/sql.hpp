@@ -639,8 +639,8 @@ public:
     /// a real number, and a whole number that it holds exactly. A float reads a real number of single precision, and
     /// no other. A std::string reads text, and a number with decimals as the digits that the database wrote: "10.50".
     /// No double reads a number with decimals: read the text, or cast the column in the statement. A time point reads
-    /// a moment in time. A std::vector<std::byte> reads bytes. A std::optional reads a null as empty. A field list
-    /// holds no time point and no bytes yet: such a row is read with a function.
+    /// a moment in time. A std::vector<std::byte> reads bytes. A std::optional reads a null as empty. A field of a
+    /// struct reads what a value of its type reads.
     /// Nothing is converted to make it fit. A column of a kind that is not in this list, such as a date, is cast in the
     /// statement: `birth_date::text`. The header of the driver says which type of the database is which kind.
     ///

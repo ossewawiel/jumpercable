@@ -150,7 +150,7 @@ template <class C, class R, class... A> struct handler_parts<R (C::*)(A...) & no
 template <class C, class R, class... A> struct handler_parts<R (C::*)(A...) const& noexcept> : handler_parts<R (C::*)(A...)> {};
 
 // A query is a list of texts, so a struct in jumper::Query has only fields that one text can fill.
-template <class V> inline constexpr bool is_one_text = std::is_arithmetic_v<V> || std::is_same_v<V, std::string> || is_duration<V>::value;
+template <class V> inline constexpr bool is_one_text = std::is_arithmetic_v<V> || std::is_same_v<V, std::string> || is_duration<V>::value || is_moment<V>::value;
 template <class L> inline constexpr bool reads_a_query = false;
 template <class S, class... E>
 inline constexpr bool reads_a_query<list_of<S, E...>> = ((E::skipped || is_one_text<typename inside<typename E::value>::type>) && ...);
@@ -178,8 +178,9 @@ template <class A> struct checked_parameter {
                                    "with a field list (or a std::vector of one) for the JSON body, jumper::Query<T> for the query, jumper::Request and jumper::Json. "
                                    "A struct needs constexpr auto describe(jumper::type<T>) in its own namespace, in a header that this file includes");
     static_assert(!can_be_taken<A> || is_flat_query<std::remove_cvref_t<A>>,
-                  "jumper: a struct in jumper::Query has only fields that one text can fill: a bool, a number, a std::string or a duration, "
-                  "or a std::optional or std::vector of one. A struct inside a struct comes with the JSON body");
+                  "jumper: a struct in jumper::Query has only fields that one text can fill: a bool, a number, a std::string, a duration or a "
+                  "std::chrono::system_clock::time_point, or a std::optional or std::vector of one. A struct inside a struct, and bytes, "
+                  "come with the JSON body");
     static_assert(!can_be_taken<A> || !takes_an_enum<std::remove_cvref_t<A>>(),
                   "jumper: a field of this struct is an enum, and a field list has no enum in 0.1. Make the field a std::string, and check its words in the handler");
 };

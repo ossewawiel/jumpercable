@@ -25,6 +25,7 @@ Each file is one task, written as a user writes it. Start from the file whose na
 | Query a database | `query-a-database.cpp` | The common case of SQL: `jumper::SqlClient` and its awaiting form, values under names, rows as structs, a filter that is not always there, one connection for several statements |
 | Handle a failure of the database | `handle-a-database-failure.cpp` | **A failure:** a duplicate key that becomes a 409, a statement with a time limit, and what the report says when no connection is free |
 | Test code that uses the database | `test-against-a-database.cpp` | **A test:** a check with no database, a test database with the real migrations, work that leaves no row behind, and an edited migration that stops the start |
+| Keep a time and bytes in a struct | `keep-a-time-and-bytes.cpp` | A moment in time and raw bytes in a field list: one struct from a row and as JSON, a time in a query, both in settings. **A failure:** a time without an offset and bytes that are no Base64. **A test:** a struct that reads back |
 
 - A program includes `<jumper/jumper.hpp>`: the five foundation modules in one include.
 - A program that awaits also includes `<jumper/async/async.hpp>`, and lists `jumper::starters::async` in `main`.

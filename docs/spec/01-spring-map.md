@@ -262,3 +262,21 @@ A row with † is still from the designer's memory. Check such a row before the 
 | PostgreSQL's JDBC driver uses `sslmode=prefer` unless the address says otherwise (08, P-1) | 3.9 | Keep | The same default | D-72 |
 | The password goes as plain text when the server asks for it: PostgreSQL's client library does so (08, P-2), and its JDBC driver too † | 3.9 | Change | Only with `sslmode=verify-full`, or to this computer. A question for the owner | D-72 |
 | The address, the user and the password of a connection come from the settings † | 3.9 | Keep | The same, and nothing beside them: no variable of the environment that PostgreSQL's client library reads decides a connection (08, P-3). `PGSERVICE` set is a fault | D-72 |
+
+Issue #14 of this repository proposed these rows with the record D-90, on 2026-12-29, with a moment in time and bytes as kinds of field in
+`describe.hpp`. Every row is a proposal. Spring Boot 4.2.1 pins Jackson 3.1.9: the designer read Jackson, Spring Framework 7.1.1, Spring Boot
+4.2.1, Jakarta Validation 3.1.1 and JDK 25 at those release tags, and D-90 has the links. A row cites a fact as D-90 with its number.
+Nobody ran them: a behaviour that is read from code can differ when it runs. A claim with † is from memory, as above.
+
+| Spring | Section | Verdict | Jumpercable | Record |
+|---|---|---|---|---|
+| An `Instant` is written to JSON as a text in UTC with `Z`, with seconds and 0, 3, 6 or 9 digits of a second (D-90, T-1, T-2) | 3.7 | Keep | The same text, for a `std::chrono::system_clock::time_point` | D-90 |
+| Jackson reads an `Instant` from a text with `Z` or an offset, and also from a number, from digits in quotes and from a text with white space around it. A whole number counts seconds (D-90, T-3). Java reads the second 60 as 59, and the hour 24 as the next day (D-90, T-2) | 3.7 | Change | The date-time of RFC 3339 and nothing else. A number, a second 60, an hour 24 and a text without `Z` or an offset are faults | D-90 |
+| An `Instant` in a setting is read from ISO text, from the form of an HTTP date, and from a whole number, which counts milliseconds there (D-90, T-4). A request parameter is read in the same way † | 3.7 | Change | The same text as in JSON, and nothing else | D-90 |
+| An `Instant` holds nanoseconds in every program | 3.7 | Change | The C++ type of the field decides the unit. A moment that the type cannot hold exactly is a fault, and nothing is rounded | D-90 |
+| A `LocalDate` as a field: `"2010-09-07"` | 3.7 | Change | Not in 0.1: a `std::chrono::sys_days` or a `std::chrono::year_month_day` does not compile, and the sentence says to use a `std::string` | D-90 |
+| A `byte[]` is written to JSON as Base64 with `+`, `/` and `=`, and with no line break (D-90, B-1) | 3.7 | Keep | The same text, for a `std::vector<std::byte>` | D-90 |
+| Jackson reads a `byte[]` from Base64 with white space between its groups, from a last group with spare bits set, and from a list of numbers (D-90, B-2, B-3) | 3.7 | Change | Only the text that the writer makes. White space, spare bits and a list of numbers are faults | D-90 |
+| A `byte[]` in a setting gets the bytes of the characters of the text (D-90, B-4). So does one in a request parameter † | 3.7 | Change | Base64 in a setting. A query reads no bytes: such a struct does not compile | D-90 |
+| `@Size` and `@NotEmpty` on an array count its elements (D-90, V-1) | 3.7 | Keep | `size(1, 30)` and `not_empty` count the bytes of a `std::vector<std::byte>` | D-90 |
+| `@Past`, `@Future` and their two relatives on an `Instant` (D-90, V-2) | 3.7 | Drop | No rule for a moment in time in 0.1. The handler compares with `jumper::Clock` | D-90 |

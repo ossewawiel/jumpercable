@@ -17,6 +17,8 @@
 //   - A whole number is written as its digits. A `float` or a `double` is written in the shortest form that reads back as
 //     the same value, and always with a fraction: `0.0`, `9.0003`. Not-a-number and infinity are written as `null`.
 //   - A duration is written as a text in ISO 8601: `"PT1M30S"`.
+//   - A moment in time is written as a text in UTC, `"2026-12-29T10:15:30Z"`, and bytes as a text in Base64,
+//     `"3q2+7w=="`: <jumper/base/describe.hpp> has both forms. A moment outside the years 0000 to 9999 is written as `null`.
 //   - A std::string holds UTF-8. A byte that is no UTF-8 is written as U+FFFD, so the output is always JSON.
 //
 // What is read. The text comes from outside, so every rule here is a refusal or a limit:
@@ -36,8 +38,9 @@
 //   5. A `bool` reads `true` and `false`. A whole number reads a number without fraction and exponent that fits its
 //      type. A `float` or a `double` reads any number that fits. A std::string reads a text, and also a number or a
 //      `bool`, with the letters that it has in the text: `1e2` gives `1e2`. A duration reads a text, as the settings
-//      read it or in ISO 8601. A std::vector reads a list, and a struct reads an object. Nothing else is converted:
-//      `"5"` is no number, and `1.5` is no whole number.
+//      read it or in ISO 8601. A moment in time and bytes read a text, in the form that <jumper/base/describe.hpp>
+//      gives. A std::vector reads a list, and a struct reads an object. Nothing else is converted: `"5"` is no
+//      number, `1.5` is no whole number, no number is a moment in time, and no list of numbers is bytes.
 //   6. A value of the wrong kind, a broken rule and a missing required value are one fault each. The reader goes on
 //      after each of them, so one answer names every field that failed. The faults come in the order of the field
 //      list, and the items of a list in their order. After 100 faults the reader stops, and the error holds those 100.
@@ -82,11 +85,13 @@ namespace detail {
 
 struct json_node; // A value that was read. Only the library sees inside.
 
-// A bool, a number, a std::string, a duration, a struct with a field list, and a std::vector or std::optional of those.
+// A bool, a number, a std::string, a duration, a moment in time, bytes, a struct with a field list, and a std::vector or
+// std::optional of those. A std::vector of char or of unsigned char is neither bytes nor a list of numbers.
 template <class T>
 inline constexpr bool can_be_json = std::is_integral_v<T> || std::is_same_v<T, float> || std::is_same_v<T, double> || std::is_same_v<T, std::string> ||
-                                    is_duration<T>::value || described<T>;
-template <class T> inline constexpr bool can_be_json<std::vector<T>> = can_be_json<T>;
+                                    is_duration<T>::value || is_moment<T>::value || described<T>;
+template <class T>
+inline constexpr bool can_be_json<std::vector<T>> = is_bytes<std::vector<T>> || (can_be_json<T> && why_no_field<std::vector<T>> == no_field::none);
 template <class T> inline constexpr bool can_be_json<std::optional<T>> = can_be_json<T>;
 
 // The mark of the struct that T is or holds: see `mark_of` in <jumper/base/describe.hpp>. It is worked out in the file of
@@ -98,9 +103,10 @@ template <class T> consteval list_mark json_mark() {
 
 // A field of the list of T that is an enum. 0.1 has no such field, and the sentence of the field list does not name it,
 // so the users of a list ask here first. It looks at the fields of T itself, and not at the structs inside.
+// A std::byte is an enum to the compiler, and no enum of a user: a std::vector<std::byte> is bytes.
+template <class V> inline constexpr bool holds_an_enum = std::is_enum_v<typename inside<typename inside<V>::type>::type> && !std::is_same_v<typename inside<typename inside<V>::type>::type, std::byte>;
 template <class L> inline constexpr bool lists_an_enum = false;
-template <class S, class... E>
-inline constexpr bool lists_an_enum<list_of<S, E...>> = ((!E::skipped && std::is_enum_v<typename inside<typename inside<typename E::value>::type>::type>) || ...);
+template <class S, class... E> inline constexpr bool lists_an_enum<list_of<S, E...>> = ((!E::skipped && holds_an_enum<typename E::value>) || ...);
 template <class T> consteval bool has_enum_field() {
     if constexpr (is_list<T>::value || is_optional<T>::value) return has_enum_field<typename T::value_type>();
     else if constexpr (described<T>) return lists_an_enum<decltype(describe(type<T>{}))>;
@@ -186,12 +192,13 @@ std::unique_ptr<Error> read_json(std::string_view text, const JsonLimits& limits
 } // namespace detail
 
 /// The value as JSON text, in UTF-8 and on one line. T is a struct with a field list, a bool, a number, a std::string,
-/// a duration, or a std::vector or std::optional of those.
+/// a duration, a moment in time, a std::vector<std::byte>, or a std::vector or std::optional of those.
 template <class T> std::string to_json(const T& value, detail::list_mark mark = detail::json_mark<T>()) {
     constexpr bool fits = detail::can_be_json<T>;
     constexpr bool no_enum = !detail::has_enum_field<T>();
     constexpr bool named_once = detail::json_names_checked<T>::differ;
-    static_assert(fits, "jumper: to_json takes a struct with a field list, a bool, a number, a std::string, a duration, or a std::vector or "
+    static_assert(fits, "jumper: to_json takes a struct with a field list, a bool, a number, a std::string, a duration, a "
+                        "std::chrono::system_clock::time_point, a std::vector<std::byte>, or a std::vector or "
                         "std::optional of those. A struct needs constexpr auto describe(jumper::type<T>) in its own namespace, in a header that this file includes");
     static_assert(no_enum, "jumper: a field of this struct is an enum, and a field list has no enum in 0.1. Make the field a std::string, and write its word "
                            "where the struct is filled");
@@ -208,7 +215,8 @@ template <class T> Result<T> from_json(std::string_view text, JsonLimits limits 
     constexpr bool fits = detail::can_be_json<T> && std::is_default_constructible_v<T>;
     constexpr bool no_enum = !detail::has_enum_field<T>();
     constexpr bool named_once = detail::json_names_checked<T>::differ;
-    static_assert(fits, "jumper: from_json reads a struct with a field list, a bool, a number, a std::string, a duration, or a std::vector or "
+    static_assert(fits, "jumper: from_json reads a struct with a field list, a bool, a number, a std::string, a duration, a "
+                        "std::chrono::system_clock::time_point, a std::vector<std::byte>, or a std::vector or "
                         "std::optional of those. A struct needs constexpr auto describe(jumper::type<T>) in its own namespace, in a header that this file includes");
     static_assert(no_enum, "jumper: a field of this struct is an enum, and a field list has no enum in 0.1. Make the field a std::string, and check its words "
                            "where the struct is used");
@@ -269,7 +277,8 @@ namespace codes {
 /// The text is no JSON by rule 1. Details: `at` (how many bytes of the text come before the place).
 inline constexpr Code malformed_json{"JUMPER-JSON-0001"};
 /// A value of a kind that its field does not read, by rule 5. Details: `field`, and `rule`: the kind that the field
-/// reads, as `bool`, `whole_number`, `number`, `text`, `duration`, `list` or `object`. No `field` for the outermost value.
+/// reads, as `bool`, `whole_number`, `number`, `text`, `duration`, `date_time`, `base64`, `list` or `object`. No `field` for
+/// the outermost value. A moment in time that the type of its field cannot hold has `date_time` too.
 inline constexpr Code wrong_kind{"JUMPER-JSON-0002"};
 /// A value that breaks a rule of its field. Details: `field`, and `rule`, as the list writes it: `at_least(1)`.
 inline constexpr Code broken_json_rule{"JUMPER-JSON-0003"};
