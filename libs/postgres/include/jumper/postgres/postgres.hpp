@@ -55,7 +55,8 @@
 //     std::vector<std::byte> is `bytea`.
 //   - A whole number of a C++ type of at most 32 bits is `integer`: `int`, `short`, `std::int32_t`, `std::uint16_t`.
 //     A wider one is `bigint`: `long long`, `std::int64_t`, `std::size_t`, and `unsigned`, which does not fit in 32
-//     bits with a sign. PostgreSQL's JDBC driver does the same with `setInt` and `setLong`.
+//     bits with a sign. PostgreSQL's JDBC driver does the same with `setInt` and `setLong`. A `long` has 32 bits on
+//     Windows and 64 on Linux: write `int` or `long long`, so that a statement is the same on both.
 //       - Either goes into a column of either width, and compares with one: PostgreSQL widens and narrows there by
 //         itself, and refuses a number that does not fit.
 //       - A function or an operator that takes `integer` takes no `bigint`. With a `long long` or a `std::size_t`,
