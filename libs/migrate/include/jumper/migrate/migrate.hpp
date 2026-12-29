@@ -18,9 +18,9 @@
 // The files:
 //   - A file is `V<version>__<description>.sql`: a capital V, the version, two underscores, a description, and `.sql`
 //     in small or capital letters. The description may be left out with its underscores: `V3.sql`. The version is
-//     whole numbers with a `.` or a `_` between them. Versions are
-//     compared number by number, and a number that is not there counts as 0: `1_2` comes before `1_10`, `2` comes
-//     before `10`, and `1`, `1_0` and `001` are one version.
+//     whole numbers with a `.` or a `_` between them. Versions are compared number by number, and a number that is
+//     not there counts as 0: `1_2` comes before `1_10`, `2` comes before `10`, and `1`, `1_0` and `001` are one
+//     version.
 //   - A file is UTF-8, and may hold several statements. It goes to the database unchanged.
 //   - Every other file in the folder that ends in `.sql` or in `.sql.conf` is a fault. A file with another ending is
 //     left alone.
@@ -38,6 +38,9 @@
 //      every file of the folder. So an older program starts on a newer database, as with Flyway.
 //   5. It applies each new file, in the order of the versions. A file and its row in the table are one transaction: a
 //      file that fails leaves nothing behind, stops the start, and no later file is applied.
+//      Before each file, and again before its row, the library puts the settings of the session back as they were
+//      after the login: the search path, the role and every other one. The lock stays. So a file that changes a
+//      setting changes it for itself alone, and neither the next file nor the table of the library feels it.
 //   6. It gives the lock back, and then the connection, which the pool puts back as it was.
 //   The fault of a start that was stopped names the version and the file.
 //
@@ -74,16 +77,19 @@
 //   - A `.sql` file whose name does not fit stops the start. Flyway passes it over.
 //   - 0.1 runs versioned files only. A repeatable file (`R__`), an undo file (`U`), a baseline file (`B`) and a
 //     callback such as `afterMigrate.sql` stop the start.
-//   - No word in a file is replaced. Flyway replaces `${name}`, so a file that holds `${` stops the start.
+//   - No word in a file is replaced. Flyway replaces `${name}`, so a file that is about to run and holds `${` stops
+//     the start. A file that ran is compared by its checksum alone: what Flyway ran with `${` in it and without
+//     replacing passes.
 //   - No settings of a script are read. A file `V2__x.sql.conf` stops the start.
 //   - A file and its row are one transaction, on one connection, under a lock of the session. By default Flyway uses
 //     two connections, and saves the file before its row.
 //   - Every file runs in a transaction. A statement that cannot run in one fails, such as `create index concurrently`,
 //     and the start stops with JUMPER-MIGRATE-0007. Flyway runs such a file without a transaction. 0.1 has no way to
 //     run one.
-//   - A file must not end its transaction itself, with a `commit` or a `rollback` of its own. The library sees that
-//     when the file has run, and stops the start with JUMPER-MIGRATE-0007 (`why` is `transaction`). What the file did
-//     before that word stays, and has no row: repair the database by hand.
+//   - A file must not end its transaction itself, with a `commit` or a `rollback` of its own. The library sets a
+//     savepoint before the file and releases it after. That fails when the file ended the transaction, also when it
+//     began another one after it. The start then stops with JUMPER-MIGRATE-0007 (`why` is `transaction`). What the
+//     file did before its `commit` stays, and has no row: repair the database by hand.
 //   - The table is in the schema that the connection uses by default, under Flyway's name for it. Flyway's settings
 //     for a schema, for another name, for a baseline and for files out of their order are not there.
 //   - 0.1 has PostgreSQL, which undoes a change to a table with its transaction. A database that cannot do that
@@ -97,7 +103,8 @@
 //     and the fault gives the whole path that was looked at.
 //
 // `--jumper-check` and `Application::check()` do step 1 and what needs no database: a folder that is not there, a file
-// that 0.1 does not run, and two files of one version (CLI-02).
+// that 0.1 does not run by its name, and two files of one version (CLI-02). They do not look for `${`: only the
+// table tells which file is about to run.
 //
 // Rules:
 //   - The files are code. They run with every right of `jumper.datasource.username`, and whoever can write the folder
@@ -159,7 +166,8 @@ namespace codes {
 inline constexpr Code migration_location_refused{"JUMPER-MIGRATE-0001"};
 /// A file in a folder of migrations that 0.1 does not run. Details: `file`, and `why`: `name` (it does not fit
 /// `V<version>__<description>.sql`), `kind` (a repeatable, an undo or a baseline file of Flyway, or a callback),
-/// `settings` (a `.sql.conf` file), `placeholder` (the file holds `${`) or `encoding` (the file is no UTF-8).
+/// `settings` (a `.sql.conf` file), `placeholder` (a file that is about to run holds `${`) or `encoding` (the file is no
+/// UTF-8).
 inline constexpr Code migration_file_refused{"JUMPER-MIGRATE-0002"};
 /// Two files have one version. Details: `version`, and `file` twice.
 inline constexpr Code migration_version_twice{"JUMPER-MIGRATE-0003"};

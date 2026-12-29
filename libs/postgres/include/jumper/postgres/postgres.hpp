@@ -16,40 +16,52 @@
 //     `jumper.datasource.username` and `jumper.datasource.password`, and a user name that is empty is the same fault.
 //
 // What decides a connection: the settings under `jumper.datasource`, and nothing beside them. The driver is built on
-// PostgreSQL's own client library, which also reads variables of the environment that begin with `PG`, a password
-// file and a service file. None of them decides here where a connection goes, who logs in, what the session is set
-// to, or whether the connection is encrypted:
-//   - The driver gives the library each of these itself: the host, the port, the database, the user, `sslmode`,
-//     `sslrootcert`, `application_name`, the settings of the session, and the ways of login that it takes. So
-//     `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGSSLMODE`, `PGSSLROOTCERT`, `PGAPPNAME`, `PGOPTIONS`, `PGTZ`,
-//     `PGDATESTYLE`, `PGCLIENTENCODING` and `PGREQUIREAUTH` do not count.
+// PostgreSQL's own client library, from version 17 on. That library also reads variables of the environment that
+// begin with `PG`, a password file and a service file. None of them decides here where a connection goes, who logs
+// in, what the session is set to, or whether the connection is encrypted:
+//   - The driver gives the library every parameter that the library knows, each from the settings or with the
+//     library's own default. So no variable that stands for a parameter counts: `PGHOST`, `PGHOSTADDR`, `PGPORT`,
+//     `PGDATABASE`, `PGUSER`, `PGSSLMODE`, `PGSSLROOTCERT`, `PGAPPNAME`, `PGOPTIONS`, `PGCLIENTENCODING`,
+//     `PGREQUIREAUTH`, and each other one of that kind.
 //   - The password is `jumper.datasource.password`. When that setting is empty, no password is sent, from wherever:
 //     not `PGPASSWORD`, and not the password file. A server that asks for one is then refused with JUMPER-SQL-0015.
-//   - The driver asks for no service, sends no certificate of a client, and uses no encryption but TLS.
-//   - What the driver does not name stays as the library finds it: the keep-alive settings of TCP, and the lists of
-//     certificates that were withdrawn.
+//   - `PGSERVICE` cannot be overruled: the library reads the service that it names whenever the variable is set. So
+//     a program that finds it set stops with JUMPER-SQL-0016, and the fault names the variable.
+//   - `PGTZ` and `PGDATESTYLE` have no parameter. The library sends them to the server after the driver's own
+//     settings, and the server takes the later ones. So the driver does not rely on what it sent: see "The session".
+//     `PGGEQO` is the third of that kind. It changes how the server plans a large join, and no result.
+//   - The driver sends no certificate of a client, and uses no encryption but TLS.
 //
 // Encryption, and the password:
 //   - `sslmode` is `prefer` when it is left out, as in PostgreSQL's own client library and in its JDBC driver: the
 //     connection is encrypted when the server offers it, and nobody checks who the server is. Whoever stands between
-//     the program and the database can then read and change what passes. For a database on another network, set
-//     `sslmode=verify-full` and `sslrootcert`: the name of a file with the certificate to trust, or the word `system`
-//     for the certificates of the operating system. `verify-full` and `verify-ca` without `sslrootcert` are a fault
-//     with JUMPER-SQL-0016. With `prefer` and `require` no certificate is checked, also when a file with one lies in
-//     the home folder of the user.
-//   - The driver sends the password as plain text only where nobody can read it on the way: when `sslmode` is
-//     `require` or stronger, or when the host is this computer, with an address of 127.x.x.x or ::1. Everywhere else
-//     it takes only a login that keeps the password to itself: `scram-sha-256`, or `md5`. A server that asks for the
-//     plain password there is refused with JUMPER-SQL-0015, and the fix names the two ways out: `sslmode=require`, or
-//     another way of login at the server. PostgreSQL's library alone would hand the password over.
+//     the program and the database can then read and change what passes. `require` is no better in that: it
+//     encrypts, and checks no certificate. For a database on another network, set `sslmode=verify-full` and
+//     `sslrootcert`: the name of a file with the certificate to trust, or the word `system` for the certificates of
+//     the operating system.
+//   - `sslrootcert` and the mode go together, and every other pair is a fault with JUMPER-SQL-0016: `verify-full` and
+//     `verify-ca` without `sslrootcert`, `sslrootcert` with a mode that checks nothing, and `system` with any mode
+//     but `verify-full`.
+//   - The driver sends the password as plain text only where nobody can get it on the way: when `sslmode` is
+//     `verify-full`, or when the host is this computer, with an address of 127.x.x.x or ::1. Everywhere else it
+//     takes only a login that keeps the password to itself: `scram-sha-256`, or `md5`. A server that asks for the
+//     plain password there is refused with JUMPER-SQL-0015, and the fix names the two ways out: `sslmode=verify-full`
+//     with `sslrootcert`, or another way of login at the server. PostgreSQL's library alone would hand the password
+//     over, to whoever answers.
+//   - A server that asks for no password at all is accepted: nothing is sent to it. Who that server is, only
+//     `verify-full` tells.
 //
 // The session, from its login on, and again after every `reset`:
 //   - `TimeZone` is `UTC`. A time point that goes into a `timestamp` or a `date` column is stored as the time and the
 //     day in UTC, and `where day = :day` with a std::chrono::sys_days finds that day.
 //   - `DateStyle` is `ISO, YMD`: a date comes out as `2010-09-07`, in a cast to text too.
 //   - `client_encoding` is `UTF8`, and `standard_conforming_strings` is `on`: a backslash in `'...'` is a backslash.
+//   - The driver asks for these four at the login. Then it reads what the server reports for each, after the login
+//     and after each `reset`, and sets every one that differs. So a `PGTZ` of the environment, a default of the role
+//     and a default of the database do not count either.
 //
-// What a value is in PostgreSQL:
+// What a value is in PostgreSQL. The driver sends the type with each value, so a value has its type also where
+// nothing around it gives one: `select :now` with a time point is a `timestamptz`.
 //   - A bool is `boolean`. A double and a float are `double precision`. A text is `text`. A time point is
 //     `timestamptz`, with microseconds: what a time point holds below a microsecond is cut off on its way in. A
 //     std::vector<std::byte> is `bytea`.
@@ -60,9 +72,9 @@
 //       - Either goes into a column of either width, and compares with one: PostgreSQL widens and narrows there by
 //         itself, and refuses a number that does not fit.
 //       - A function or an operator that takes `integer` takes no `bigint`. With a `long long` or a `std::size_t`,
-//         these need a cast, `:n::int`: `left`, `right`, `substring`, `lpad`, `rpad`, `repeat`, `round(x, n)`,
-//         `ntile`, `lag`, `lead`, `make_interval`, a date plus or minus a number, and `->` with a number on JSON. With
-//         an `int` they need none.
+//         such calls need a cast, `:n::int`. They are many, such as `left`, `right`, `substring`, `lpad`, `rpad`,
+//         `repeat`, `round(x, n)`, `ntile`, `lag`, `lead`, `make_interval`, a date plus or minus a number, and `->`
+//         with a number on JSON. With an `int` they need none.
 //       - Two values of 32 bits are added and multiplied in 32 bits: `:a * :b` fails where the result needs more.
 //         Cast one of them: `:a::bigint * :b`.
 //   - A text that goes into a column of another type needs a cast in the statement: `:payload::jsonb`,
@@ -106,7 +118,7 @@
 //   - A statement that must end early is given up with a cancel request, on a connection of its own, as PostgreSQL
 //     asks. That connection is no connection of the pool, and it carries no statement. The request counts as taken
 //     when the server has closed that connection: from then on it can hit no later statement.
-//   - A session is put back with `discard all`.
+//   - A session is put back with `discard all`, and then set as "The session" says.
 //   - A named lock is an advisory lock of the session. It keeps out the sessions of the same database, and no other.
 //     Its number is 77431708279161 plus the hash of the name, as Java's `String.hashCode` counts it. Flyway numbers
 //     its lock in this way, so jumper-migrate and a Flyway that runs at the same moment keep each other out.
