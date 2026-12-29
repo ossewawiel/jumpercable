@@ -227,7 +227,8 @@ template <bool Asked, class C, bool... L, class... D> constexpr bool constructor
 
 // ---- Classes that are of no use until `All<...>` collects them, such as `jumper::Middleware` (D-61).
 
-// The base of such a class. The start asks every component and every given object for it, so none is forgotten.
+// The base of such a class. The start asks every component and every given object for it. It does not find four rare kinds of
+// object: JUMPER-WEB-0003 in <jumper/web/web.hpp> names them (D-61).
 // It has a virtual function, because Visual Studio gives an empty base class one address in a static_cast and another in a dynamic_cast.
 // The name is long, because every class that derives from it sees the name, and it would hide a user's own.
 class jumper_collected {
@@ -235,7 +236,7 @@ protected:
     jumper_collected() = default;
     virtual ~jumper_collected() = default;
 };
-using collected_finder = jumper_collected* (*)(void* object); // Null in a row: this class can hold none.
+using collected_finder = jumper_collected* (*)(void* object); // Null in a row: the object can hold none, or nothing can tell.
 
 template <class T> consteval bool hides_collected() noexcept { return std::is_base_of_v<jumper_collected, T> && !std::is_convertible_v<T*, jumper_collected*>; }
 #if defined(__cpp_rtti)
