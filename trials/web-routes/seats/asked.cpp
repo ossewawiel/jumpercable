@@ -135,6 +135,8 @@ struct GuardA : Guard {};
 struct GuardB : Guard {};
 struct Twice final : Tokens, GuardA, GuardB {};
 struct Private final : Tokens, private Guard {};
+struct Protected final : Tokens, protected Guard {};
+struct Two final : Login, GuardB {};
 struct Inside final : private Tokens, Guard {
     void give_to(jumper::Application& app) { app.provide<Tokens>(*this); }
 };
@@ -230,6 +232,10 @@ int main() {
     expect("made as a Tokens, and a middleware twice", "starts", [](Registry& app) { app.add<Tokens>(jumper::deps<>{}, [] { return std::make_unique<Twice>(); }); }, nothing);
     Private secret;
     expect("given as a Tokens, and a middleware privately", "starts", empty, [&](auto& app) { app.template provide<Tokens>(secret); });
+    Protected closed;
+    expect("given as a Tokens, and a middleware behind protected", "starts", empty, [&](auto& app) { app.template provide<Tokens>(closed); });
+    expect("a second middleware in an object that is in the chain", "starts",
+           [](Registry& app) { app.add<Login>(jumper::deps<>{}, [] { return std::make_unique<Two>(); }).as<Middleware>(); }, nothing);
     Inside inside;
     expect("given as its private base class", "starts", empty, [&](auto& app) { inside.give_to(app); });
 

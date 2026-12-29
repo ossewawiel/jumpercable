@@ -136,7 +136,8 @@ GCC 14.4 and Clang 21.1.8 in the lanes, and Visual Studio 2026 (19.52) by hand:
 | Given or made as a class that says nothing about a middleware, and it is one | not tried | refused |
 | The object comes from a library without run-time type information | not tried | starts: it cannot be asked |
 | Given as a class without a virtual function | not tried | starts: it cannot be asked |
-| Given as a class that is no middleware, and the class of the object is one twice, or privately, or hides the class in the brackets | not tried | starts: not found |
+| Given as a class that is no middleware, and the class of the object is one twice, or has it or the class in the brackets as a base class that is not public | not tried | starts: not found |
+| Made as a middleware that is in the chain, and the object holds a second one as a base class | not tried | starts: the second one is not found |
 
 **Two things that only a run showed.** Visual Studio gives an empty base class one address in a `static_cast` and the next one in a
 `dynamic_cast`, so `jumper_collected` has a virtual destructor. A `dynamic_cast` of an object without run-time type information ends the process on GCC and

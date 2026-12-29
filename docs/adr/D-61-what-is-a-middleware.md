@@ -46,14 +46,15 @@ The rest of this record is the proposal. Only the points above are decided.
   - *What this asks of a user.* `provide` and `replace` need the header of the class in the brackets, because a declared class shows no base
     classes. They need run-time type information when that class has a virtual function, and so does a making function that returns a
     `std::unique_ptr`. That is the default of every compiler, and a `static_assert` says so in a file without it. When the
-    class in the brackets has `jumper::Middleware` as a private base class or twice, the line does not compile: the start could not reach it.
+    class in the brackets has `jumper::Middleware` twice, or as a base class that is not public, the line does not compile: the start could not reach it.
   - *An object from a library that was built with `-fno-rtti` or `/GR-`.* Its class cannot answer. A bare `dynamic_cast` ends the process
     on GCC and Clang, and throws with Visual Studio. So the header looks first, or catches, and the row then finds nothing. When the class in the brackets has
     its virtual table in such a library, GCC and Clang do not link the program: "undefined reference to typeinfo". The comment of
     `provide` says what to do.
   - *What it does not find.* A middleware behind a class in the brackets that is no middleware itself, when that class has no virtual
     function, when the object cannot answer, or when the class of the object has `jumper::Middleware` as a base class twice, or has it or
-    the class in the brackets as a private base class. The code JUMPER-WEB-0003 names them. `asked.cpp` holds each one.
+    the class in the brackets as a base class that is not public. And when the class in the brackets is a middleware, a second middleware in
+    the same object. The code JUMPER-WEB-0003 names them. `asked.cpp` holds each one.
   - *Shown by a program that runs:* `trials/web-routes/seats/asked.cpp`, against the real headers, on GCC 14, Clang 21 and Visual Studio 2026. The
     two forms, which `seats.cpp` shows slipping through the way of round 3, are refused.
   - *One interface can use it.* A class with two different `jumper_collected` base classes would not compile. A second interface that

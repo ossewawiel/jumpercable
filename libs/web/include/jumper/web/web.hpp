@@ -348,10 +348,11 @@ inline constexpr Code rival_routes{"JUMPER-WEB-0002"};
 /// another one holds as a member is no component, and neither is an object that a test built and gave to nobody.
 /// `Application::check()` builds nothing, and does not see it. The start reads no object of another application.
 /// It asks each object for its class. So it does not matter which base class comes first, which thread built the object,
-/// or that a making function built a class derived from the one in `add<...>`. Four kinds of
-/// object are not found, all given or made as a class that is itself no middleware: that class has no virtual function,
-/// or the class of the object was built without run-time type information, has `jumper::Middleware` as a base class
-/// twice, or has it or the class in the brackets as a private base class.
+/// or that a making function built a class derived from the one in `add<...>`.
+/// Four kinds of object are not found, all given or made as a class that is itself no middleware: that class has no
+/// virtual function, or the class of the object was built without run-time type information, has `jumper::Middleware`
+/// as a base class twice, or has it or the class in the brackets as a base class that is not public. When the class in
+/// the brackets is a middleware, the start sees that one, and not a second one in the same object.
 /// A middleware that another one takes in its constructor is a component, and is refused too: hold it as a member.
 inline constexpr Code middleware_not_listed{"JUMPER-WEB-0003"};
 /// A middleware called `next` twice for one request. Details: `route`.
