@@ -78,6 +78,12 @@ the two headers of jumper-sql the same day. `docs/research/08-data-access-facts.
 |---|---|---|
 | [D-69](../adr/D-69-what-is-a-row-and-what-is-a-value.md) | What is a row, and what is a value? | A struct by the names of its fields, one value, or a row function. Nothing is converted, and a result is checked once. The C++ type of a whole number decides its width. Every session counts in UTC. A field list needs a time |
 
+Issue #14 of this repository proposed this record on 2026-12-29. It changes signed headers, so the owner signs it:
+
+| ID | Question | Recommended |
+|---|---|---|
+| [D-83](../adr/D-83-how-does-a-struct-hold-a-moment-in-time-and-raw-bytes.md) | How does a struct hold a moment in time and raw bytes? | `std::chrono::system_clock::time_point` as RFC 3339 text, and `std::vector<std::byte>` as Base64. No date yet. Nothing is rounded |
+
 These records are closed in part. The owner decided these points on 2026-12-28, and those of D-58 to D-74 on
 2026-12-29. The record says what is still a proposal:
 

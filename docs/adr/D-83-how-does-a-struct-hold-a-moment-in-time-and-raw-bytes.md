@@ -1,7 +1,6 @@
-# D-90. How does a struct hold a moment in time and raw bytes?
+# D-83. How does a struct hold a moment in time and raw bytes?
 
 Proposed 2026-12-29 by the designer of issue #14 of this repository. Not closed: only the owner closes a decision.
-The number D-90 is a place holder: the main session gives the final number.
 
 D-66, need 2, and D-74, section 2, need 1, ask for two more kinds of field. Without them a row with a `timestamptz` is read by a function,
 its fault names no field (D-69), and JSON and settings carry neither a time nor bytes. Every header that this record touches is signed, so
@@ -216,7 +215,7 @@ to the compiler, and nothing can tell it from one.
 - **The cost if we are wrong.** Too strict: a sentence or a 400 that somebody did not expect, and one more type or form is an
   addition. Too loose cannot be taken back.
 - **What would reopen it.** The thin slice, if nine digits or a line break arrive from a real client. PetClinic, for the date.
-- **Rows for the map:** the ten rows under D-90 in section 7 of `01-spring-map.md`.
+- **Rows for the map:** the ten rows under D-83 in section 7 of `01-spring-map.md`.
 - **Where it shows:** `libs/base/include/jumper/base/describe.hpp`, `examples/keep-a-time-and-bytes.cpp`, and the eight files of section 8.
 
 ## Facts that were read

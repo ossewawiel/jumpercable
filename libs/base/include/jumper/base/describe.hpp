@@ -18,7 +18,7 @@
 //   - The name of a field is its C++ name. Each reader spells it in its own way: `time_to_pay` is `time-to-pay` in
 //     settings, `timeToPay` in JSON and `time_to_pay` in SQL (D-38). `json_name{"event_id"}` fixes the name in JSON.
 //
-// A moment in time and bytes (D-90):
+// A moment in time and bytes (D-83):
 //   - A moment in time is a std::chrono::system_clock::time_point, or another std::chrono::sys_time that counts whole
 //     seconds or a decimal part of them in 64 bits: std::chrono::sys_seconds, std::chrono::sys_time<std::chrono::milliseconds>.
 //     It is a moment in UTC, and it keeps no zone and no offset.
