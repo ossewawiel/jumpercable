@@ -1,4 +1,4 @@
-// expect: jumper: send a jumper::Request
+// expect: jumper: make a request and send it
 #include <jumper/test/test.hpp>
 
 void place(jumper::TestApplication& app) {

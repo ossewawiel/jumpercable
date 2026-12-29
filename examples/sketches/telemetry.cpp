@@ -27,7 +27,7 @@ namespace telemetry_sketch2 {
 enum class Verdict { stored, byte_identical, rejected };
 class Ingest {
 public:
-    explicit Ingest(jumper::Telemetry& telemetry) : verdicts_(telemetry.counter("timewarp.events.verdict", "{event}")) {}
+    explicit Ingest(jumper::Telemetry& telemetry) : verdicts_(telemetry.counter("timewarp.events.verdict")) {}
     void count(Verdict verdict) {
         const std::string_view word = verdict == Verdict::stored ? "STORED" : verdict == Verdict::rejected ? "REJECTED" : "BYTE_IDENTICAL";
         verdicts_.add(1, {{"verdict", word}});
@@ -45,7 +45,12 @@ public:
     explicit Uploads(jumper::Telemetry& telemetry) : sizes_(telemetry.histogram("shop.upload.size", "By")), bytes_(telemetry.counter("shop.upload.bytes", "By")) {}
     void took(std::size_t bytes, bool compressed) {
         sizes_.record(static_cast<double>(bytes), {{"shop.compressed", compressed}});
+        sizes_.record(static_cast<double>(bytes), {"shop.compressed", compressed}); // one attribute, with one pair of braces
         bytes_.add(bytes);
+        bytes_.add(bytes, {"shop.compressed", compressed});
+        bytes_.add({{"shop.compressed", compressed}}); // adds 1
+        const int signed_count = compressed ? 2 : -1;  // a number below zero adds nothing
+        bytes_.add(signed_count);
     }
 
 private:
@@ -81,14 +86,22 @@ int work(jumper::Telemetry& telemetry) {
 }
 } // namespace telemetry_sketch5
 
-// 6. A span around a task, and one inside a call that blocks.
+// 6. A span around a task, and one inside a call that blocks. The task gives a type that only this file knows:
+//    the body of that span is in the header, so the compiler finds it here.
 namespace telemetry_sketch6 {
-jumper::Task<int> reserve(int order);
-void save(int order);
+namespace {
+struct Reserved {
+    int pieces = 0;
+};
+} // namespace
+jumper::Task<Reserved> reserve(int order) { co_return Reserved{order}; }
+jumper::Task<> tell(int order);
+void write_invoice(int order);
 jumper::Task<int> work(jumper::Telemetry& telemetry, int order) {
-    const int reserved = co_await telemetry.span("reserve stock", reserve(order));
-    co_await jumper::blocking([&telemetry, order] { telemetry.span("save order", [order] { save(order); }); });
-    co_return reserved;
+    const Reserved reserved = co_await telemetry.span("reserve stock", reserve(order));
+    co_await telemetry.span("tell the customer", tell(order));
+    co_await jumper::blocking([&telemetry, order] { telemetry.span("write invoice", [order] { write_invoice(order); }); });
+    co_return reserved.pieces;
 }
 } // namespace telemetry_sketch6
 

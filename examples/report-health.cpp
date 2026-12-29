@@ -3,19 +3,27 @@
 // The starter `ops` serves the probes with no code:
 //
 //     GET /actuator/health/liveness     200 {"status":"UP"}     the process works. It never asks another system
-//     GET /actuator/health/readiness    200 {"status":"UP"}     send traffic here. 503 during a stop, and before the start has ended
+//     GET /actuator/health/readiness    200 {"status":"UP"}     send traffic here. 503 during a stop
 //     GET /actuator/health              200 {"status":"UP","groups":["liveness","readiness"]}
 //
 // A health check is one question to one thing that the service needs. It shows in `/actuator/health`. It decides
 // about traffic only when the settings say so, because a check in readiness takes every pod out at once:
 //
 //     management:
-//       endpoint.health.group.readiness.include: readinessState,invoices     # the service is of no use without that folder
-//       endpoint.health.show-details: always                                 # only where nobody else reaches the port
-//       endpoints.web.exposure.include: health,info
-//     info.app:
-//       name: shop
-//       version: 1.4.2
+//       endpoint:
+//         health:
+//           show-details: always                    # only where no stranger reaches the port
+//           group:
+//             readiness:
+//               include: readinessState,invoices    # the service is of no use without that folder
+//       endpoints:
+//         web:
+//           exposure:
+//             include: health,info
+//     info:
+//       app:
+//         name: shop
+//         version: 1.4.2
 #include <jumper/jumper.hpp>
 #include <jumper/ops/ops.hpp>
 #include <jumper/web/web.hpp>

@@ -52,7 +52,7 @@ namespace test_sketch2 {
 bool test() {
     jumper::TestApplication app{jumper::Config::of({}), jumper::starters::async, jumper::starters::web, owners, owner_api};
     app.start();
-    const jumper::Response answer = app.send(jumper::Request{"POST", "/owners"}.with_json(clinic::Owner{0, "Ann", "Lee", "555"}).with_header("x-request-id", "t-1"));
+    const jumper::Response answer = app.send(app.request("POST", "/owners").with_json(clinic::Owner{0, "Ann", "Lee", "555"}).with_header("x-request-id", "t-1"));
     return answer.status() == 201;
 }
 } // namespace test_sketch2
@@ -143,7 +143,7 @@ namespace test_sketch10 {
 bool test() {
     jumper::TestApplication app{jumper::Config::of({}), jumper::starters::async, jumper::starters::web, jumper::starters::telemetry, owners, owner_api};
     app.start();
-    const jumper::Response answer = app.send(jumper::Request{"GET", "/owners/1"}.with_header("traceparent", "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"));
+    const jumper::Response answer = app.send(app.request("GET", "/owners/1").with_header("traceparent", "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"));
     return answer.status() == 404 && app.spans().front().trace_id == "0af7651916cd43dd8448eb211c80319c";
 }
 } // namespace test_sketch10

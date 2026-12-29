@@ -2,6 +2,8 @@
 //
 // The test builds the application from the modules of main, on a free port, and calls it as a client does. The client
 // starter gives the client. Two such tests can run side by side: each application has a port of its own.
+// This is the way without jumper-test. `test-a-service-in-ten-lines.cpp` is shorter: `jumper::TestApplication` takes
+// the free port and brings the client.
 #include <jumper/async/async.hpp>
 #include <jumper/jumper.hpp>
 #include <jumper/web/web.hpp>

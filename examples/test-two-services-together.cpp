@@ -1,4 +1,4 @@
-// Task: test a service together with the service that it calls (TST-03, CTX-05). A test.
+// Task: test a service together with the service that it calls (TST-03, CN-20). A test.
 //
 // Two applications run in one process, each on a free port of its own. The second is a stand-in for the service that
 // the first one calls: a module with one route. Its address is a setting of the first. The two share nothing: each
@@ -67,7 +67,7 @@ bool a_quote_comes_from_the_price_service_in_one_trace() {
     const jumper::Response answer = app.get("/quotes/a-1");
     if (answer.status() != 200 || jumper::from_json<Price>(answer.body()).value().cents != 250) return false;
 
-    // CTX-05: the request, the call and the request at the other service are one trace, and each is the child of the one before.
+    // CN-20: the request, the call and the request at the other service are one trace, and each is the child of the one before.
     const std::vector<jumper::RecordedSpan> here = app.spans();
     const std::vector<jumper::RecordedSpan> there = prices.spans();
     const auto served = std::ranges::find(here, "GET /quotes/{sku}", &jumper::RecordedSpan::name);

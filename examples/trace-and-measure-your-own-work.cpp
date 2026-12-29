@@ -1,4 +1,4 @@
-// Task: trace and measure work of your own (OPS-02, OPS-04, CTX-05).
+// Task: trace and measure work of your own (OPS-02, OPS-04, CN-20).
 //
 // The starter `telemetry` needs no code for the usual things: every request has a span and a point in
 // `http.server.request.duration`, every call of another service has a span and carries the trace on, and every log

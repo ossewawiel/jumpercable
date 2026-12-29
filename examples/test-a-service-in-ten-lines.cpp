@@ -68,13 +68,13 @@ bool an_order_is_found_over_http() {
     return answer.status() == 200 && jumper::from_json<shop::Order>(answer.body()).value().customer == "ann";
 }
 
-// A request with a body is a jumper::Request with a path. The log line of the handler is there when `send` has returned.
+// A request with a body: `app.request` gives it the application's own address. The log line of the handler is there when `send` has returned.
 bool a_placed_order_is_saved_and_logged() {
     shop::MemoryStore fake;
     jumper::TestApplication app{settings(), jumper::starters::async, jumper::starters::web, orders, api};
     app.replace<shop::Store>(fake);
     app.start();
-    const jumper::Response answer = app.send(jumper::Request{"POST", "/orders"}.with_json(NewOrder{"ann", {{"a-1", 2}}}));
+    const jumper::Response answer = app.send(app.request("POST", "/orders").with_json(NewOrder{"ann", {{"a-1", 2}}}));
     const std::vector<jumper::LoggedLine> lines = app.log_lines();
     const auto placed = std::ranges::find(lines, "placed order {order}", &jumper::LoggedLine::message);
     return answer.status() == 201 && fake.saved.size() == 1 && placed != lines.end() && placed->logger == "OrderApi" && !placed->trace_id.empty();

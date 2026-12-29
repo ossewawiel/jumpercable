@@ -1,6 +1,5 @@
 // Sketches for jumper-ops (AG-01). Each one is a use that the header must carry. They are short on purpose: the files
-// one level up are the examples to start from. Sketch 4 is the check that timewarp, the first judge, gets from Spring
-// Boot with no code: the database.
+// one level up are the examples to start from. The check `db` of the first database needs no code: jumper-sql adds it.
 #include <jumper/async/async.hpp>
 #include <jumper/jumper.hpp>
 #include <jumper/ops/ops.hpp>
@@ -9,6 +8,7 @@
 #include <jumper/web/web.hpp>
 
 #include <atomic>
+#include <cmath>
 #include <cstddef>
 #include <stdexcept>
 #include <string>
@@ -51,15 +51,16 @@ public:
 };
 } // namespace ops_sketch3
 
-// 4. The database, by hand: one statement that reads nothing.
+// 4. A check that asks the database a question of the program's own. It runs on the plain pool, so it may use the
+//    plain client. The name `db` belongs to the check that jumper-sql adds.
 namespace ops_sketch4 {
 class Database : public jumper::HealthCheck {
 public:
     explicit Database(jumper::SqlClient& db) : db_(db) {}
-    std::string_view name() const noexcept override { return "db"; }
+    std::string_view name() const noexcept override { return "ledger"; }
     jumper::Health check() override {
-        db_.sql("select 1").update();
-        return jumper::Health::up();
+        const long long open = db_.sql("select count(*) from ledger where closed_at is null").query<long long>().single();
+        return jumper::Health::up().with("open", open);
     }
 
 private:
@@ -95,8 +96,9 @@ bool by_hand() {
     ops_sketch2::Queue queue;
     const jumper::Health answer = queue.check();
     const jumper::Health more = answer.with("seen", true);
+    const jumper::Health odd = jumper::Health::up().with("ratio", std::nan("")).with("load", 0.25); // "nan" in quotes, and 0.25 in every locale
     return answer.status() == jumper::Health::Status::up && answer.details().size() == 5 && more.details().back().name == "seen" &&
-           !more.details().back().quoted;
+           !more.details().back().quoted && odd.details().front().quoted && odd.details().back().value == "0.25";
 }
 } // namespace ops_sketch6
 
@@ -126,15 +128,10 @@ private:
 };
 } // namespace ops_sketch9
 
-// 10. The server of the management port, when it has a port of its own.
+// 10. The wiring: the starters in main.
 namespace ops_sketch10 {
-std::string address(jumper::Application& app) { return app.component<jumper::tagged<jumper::Management, jumper::HttpServer>>().url(); }
-} // namespace ops_sketch10
-
-// 11. The wiring: the starters in main.
-namespace ops_sketch11 {
 int program(int argc, char** argv) {
     return jumper::run(argc, argv, jumper::starters::async, jumper::starters::web, jumper::starters::sql, jumper::starters::postgres, jumper::starters::ops,
                        ops_sketch1::parts, ops_sketch4::parts, ops_sketch7::parts, ops_sketch8::storage);
 }
-} // namespace ops_sketch11
+} // namespace ops_sketch10

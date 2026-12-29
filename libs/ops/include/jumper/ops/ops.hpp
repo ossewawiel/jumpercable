@@ -1,7 +1,8 @@
 // jumper-ops: what a platform and an operator ask a running service over HTTP. Does it live, does it take traffic,
 // what does it count, and one action: the level of a logger. One include for the module (AG-05). The starter serves
 // the endpoints, and a user writes code only for a health check of the program's own.
-// Contracts: OPS-01, OPS-05, the first step of APP-02, and the endpoint half of OPS-02. Records: D-78, D-79, D-80, D-82.
+// Contracts: OPS-01, OPS-05, the first step of APP-02, and the endpoint half of OPS-02. Cloud rules: CN-02, CN-23.
+// Records: D-78, D-79, D-80, D-82.
 //
 //     class InvoiceFolder : public jumper::HealthCheck {
 //     public:
@@ -17,132 +18,25 @@
 //         return jumper::run(argc, argv, jumper::starters::async, jumper::starters::web, jumper::starters::ops, invoices);
 //     }
 //
-// In this file, in this order: `jumper::Health`, `jumper::HealthCheck`, `jumper::Management`, the starter, the codes.
+// In this file, in this order: `jumper::Health`, `jumper::HealthCheck`, the starter with its endpoints and its
+// settings, the codes. Each rule stands at the class, the endpoint or the setting that it is about.
 //
-// The endpoints are those of Spring Boot's Actuator, with its paths, its settings and its JSON, so that a probe, a
-// dashboard and a script that know the one work with the other. Every answer is `application/json`, and every
-// refusal is a problem document of jumper-web. "Where this differs from Spring Boot" lists what is not the same.
-//
-//   GET  /actuator/health             200 or 503   {"status":"UP","groups":["liveness","readiness"]}
-//   GET  /actuator/health/liveness    200 or 503   {"status":"UP"}
-//   GET  /actuator/health/readiness   200 or 503   {"status":"UP"}
-//   GET  /actuator/health/{check}     200 or 503   one check, when details are shown. 404 otherwise
-//   GET  /actuator/info               200          {"app":{"name":"shop","version":"1.4.2"}}
-//   GET  /actuator/loggers            200          {"levels":[...],"loggers":{"shop.orders":{"effectiveLevel":"INFO"}}}
-//   GET  /actuator/loggers/{name}     200 or 404   {"configuredLevel":"DEBUG","effectiveLevel":"DEBUG"}
-//   POST /actuator/loggers/{name}     204          the body is {"configuredLevel":"DEBUG"}, or null to clear it
-//   GET  /actuator/metrics            200          {"names":["http.server.request.duration","shop.orders.placed"]}
-//   GET  /actuator/metrics/{name}     200 or 404   {"name":...,"baseUnit":...,"measurements":[...],"availableTags":[...]}
-//   GET  /actuator/conditions         200          the report of `jumper::Application::conditions()`
-//
-// What is open, and who may call (D-79). 0.1 has no login, so the answer is in the defaults and in the network:
-//   - Only `health` is served unless the settings name more: `management.endpoints.web.exposure.include`. An
-//     endpoint that is not named has no route: 404. `*` is refused: name each one.
-//   - `health` shows a status and nothing else, unless `management.endpoint.health.show-details` is `always`.
-//   - The one action is off: a POST to a logger answers 405, with `allow: GET`, until
-//     `management.endpoint.loggers.access` is `unrestricted`. Whoever can reach the port can then make the service log more, which costs disk and can put
-//     the data of customers into the log. Switch it on only with a port of its own.
-//   - By default the endpoints are on the port of the application, and pass its middleware. So a middleware that
-//     asks for a login asks here too: leave the probes open by their names, such as `GET /actuator/health/liveness`.
-//   - `management.server.port` moves every endpoint to a port of its own, with no middleware of the application.
-//     Who reaches that port is then decided outside the process: by the address it binds, and by the network.
-//   - Nobody who calls an endpoint gets: a setting, a secret, the text of a fault or of an exception, a value of an SQL
-//     statement, a header or a body of a request. `metrics` gives names, sums and the values of attributes, and
-//     `loggers` gives the names of loggers, which show how the program is built.
-//
-// Health (OPS-01):
-//   - `liveness` is the state that the application keeps itself: `jumper::Availability::liveness()`. It never runs
-//     a check and never calls another system, and no setting changes that. `correct` is `UP`, `broken` is `DOWN`.
-//   - `readiness` is `jumper::Availability::readiness()`: `accepting_traffic` is `UP`, and `refusing_traffic` is
-//     `OUT_OF_SERVICE`. It turns to refusing as the first step of a stop (APP-02), and the port still answers for
-//     `jumper.stop.delay`, so that a balancer hears it.
-//   - Readiness also reflects the checks that the settings declare, and no others:
-//     `management.endpoint.health.group.readiness.include: readinessState,db`. A declared check that is `DOWN`
-//     makes readiness `DOWN`, which is 503.
-//   - `/actuator/health` is the worst of the two states and of every check: `DOWN`, then `OUT_OF_SERVICE`, then
-//     `UP`, then `UNKNOWN`. `DOWN` and `OUT_OF_SERVICE` answer 503, the other two 200.
-//   - A check runs on the pool for calls that block, never on an event loop, with the time limit
-//     `jumper.health.timeout`. A check that throws, and one that is still running at the limit, counts as `DOWN`.
-//     The log gets one line at `warn` when a check turns from `UP`, with the name, and with the code of a
-//     `jumper::Error`. The caller gets the status.
-//   - One check runs once at a time, and its answer is used again for `jumper.health.cache`. So a caller who asks a
-//     thousand times a second makes the database answer once a second.
-//   - With `show-details` as `always`, the root shows `components`: for each check its status and its details, and
-//     `/actuator/health/{check}` answers for one. A check that failed has the detail `error`: the code of the
-//     `jumper::Error`, or `exception`, or `timeout`. Never a text.
-//   - With `jumper::starters::sql` in the list, a check `db` is there with no code. It is not in 0.1 yet (D-82).
-//
-// Loggers (OPS-05): the names and the levels are those of `jumper::Logs`.
-//   - A GET answers for a logger that code has asked for, or that has a level of its own. Any other name is 404.
-//     `configuredLevel` is left out when the logger has none.
-//   - A POST sets the level of the logger, and of everything below it that has no level of its own, for as long as
-//     the process runs. A logger that nobody has asked for yet gets its level too. `null`, and a body without the
-//     member, clear the level.
-//   - The levels are TRACE, DEBUG, INFO, WARN, ERROR and OFF, in any case. Any other word is 400. The top logger
-//     is `root`, and `ROOT` names it too.
-//   - Each change writes one log line at `info` to the logger `jumper.ops`: the logger, the old level and the new one.
-//
-// Metrics: what `jumper::Telemetry` holds, in the JSON of the Actuator. It needs `jumper::starters::telemetry`.
-//   - A counter has one measurement, `COUNT`. A histogram has `COUNT` and `TOTAL`, and `TOTAL_TIME` in place of
-//     `TOTAL` when its unit is `s`. `baseUnit` is the unit, and is left out when there is none.
-//   - `availableTags` lists each attribute with its values. `?tag=name:value` keeps the points with that value, and
-//     may come several times: all must fit. An attribute that a filter names is left out of `availableTags`. A filter without a colon is 400. A name that no metric has, and a filter
-//     that fits no point, are 404.
-//
-// Info: `info.app.name`, `info.app.version` and `info.app.description`, each shown when it is set. Nothing else.
-//
-// Settings. Those that begin with `management.` are Spring Boot's, and mean what they mean there unless the list of
-// differences says otherwise:
-//   - `management.endpoints.web.exposure.include`, `health`: a list of `health`, `info`, `loggers`, `metrics` and
-//     `conditions`.
-//   - `management.endpoint.health.show-details`, `never`: or `always`.
-//   - `management.endpoint.health.group.readiness.include`, `readinessState`: and the names of health checks.
-//   - `management.endpoint.loggers.access`, `read-only`: or `unrestricted`, or `none`.
-//   - `management.server.port`, not set: the port of the application. A number is a port of its own, and 0 is a
-//     free one. `management.server.address`, every address, counts only with a port of its own.
-//   - `jumper.health.timeout`, 2s: the time limit of one check.
-//   - `jumper.health.cache`, 1s: how long the answer of a check is used again. 0 runs it for every caller.
-//   - `info.app.name`, `info.app.version`, `info.app.description`, none.
-//   A setting that 0.1 cannot follow stops the start with JUMPER-OPS-0001, and `--jumper-check` finds it.
-//
-// A port of its own (`management.server.port`):
-//   - It opens in the phase `resources`, so before the startup tasks of the program, and closes after the port of
-//     the application has closed. During a long start, liveness answers 200 and readiness 503 there.
-//   - A probe on that port says nothing about the port of the application. Readiness turns to `UP` only after the
-//     port of the application is open, so a balancer that reads readiness is not misled.
-//   - `jumper::tagged<jumper::Management, jumper::HttpServer>` is that server, for a test that needs its address.
-//   - It needs a way to serve routes on a second server, which jumper-web does not have yet (D-82). Until then a
-//     value for this setting stops the start with JUMPER-OPS-0001, `why` is `port`.
-//
-// Where this differs from Spring Boot. A name stays, and this is what it does differently:
-//   - `management.endpoint.loggers.access` is `read-only` by default. Spring Boot's default is `unrestricted`.
-//   - `management.endpoints.web.exposure.include` takes no `*`, and there is no list to exclude.
-//   - `management.endpoint.health.group.liveness.include` is not a setting: liveness never includes a check.
-//   - `management.server.port` stops the start in 0.1, with every value, `-1` too: see "A port of its own".
-//   - `show-details` has no `when-authorized`: 0.1 has no login. A failed check shows a code, never a message.
-//   - A check has a time limit, runs beside the other checks, and its answer is used again for a second. Spring
-//     Boot runs them one after another, with no limit, each time.
-//   - The name of a check is what its `name()` returns. Spring Boot takes the name of the component.
-//   - FATAL is no level. The top logger answers to `root` and to `ROOT`.
-//   - `info` shows three settings and needs no `management.info.env.enabled`. It shows no build and no git facts.
-//   - `metrics` has the names of OpenTelemetry: `http.server.request.duration`, where Spring Boot says
-//     `http.server.requests` by default. A histogram has no `MAX`.
-//   - `conditions` is the report of this library, in its own JSON.
-//   - No endpoint for the environment, the settings, the components, the routes, a thread dump, a heap dump or a
-//     shutdown. No page at `/actuator`. No Prometheus format. No `/livez` and `/readyz`. No groups of the user's own.
-//   - A refusal is a problem document. Spring Boot answers a 404 of the Actuator with no body.
-//   - The answer for a logger or a metric with a dot in its name has no `Content-Disposition` header.
-//
-// Rules:
-//   - A check answers fast and reads little: one cheap question to one system. It runs for every probe.
-//   - Put a check into readiness only when the service is of no use without that system. A database that is down
-//     takes every pod out of traffic at once, and then nobody answers, not even with an honest 503.
-//   - Never put a secret, a name of a person or the text of a fault into a detail.
+// What holds everywhere:
+//   - The endpoints are those of Spring Boot's Actuator, with its paths, its settings and its JSON, so that a probe, a
+//     dashboard and a script that know the one work with the other. A line with "Spring Boot:" says where they differ.
+//   - 0.1 has no login and one port. Who may call an endpoint is decided by what the settings switch on, and by the
+//     network in front of the port. Only `health` is on by default.
+//   - Nobody who calls an endpoint gets a setting, a secret, the text of a fault or of an exception, a value of an
+//     SQL statement, or a header or a body of a request.
+//   - Every answer is `application/json`, and the order of the members of an object carries no meaning. Every
+//     refusal is a problem document of jumper-web (Spring Boot: no body for a 404).
 #pragma once
 
 #include <jumper/base/error.hpp>
 #include <jumper/container/container.hpp>
 
+#include <charconv>
+#include <cmath>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -185,6 +79,11 @@ template <class V>
 inline constexpr bool is_health_value = (std::is_arithmetic_v<V> && !std::is_same_v<V, char> && !std::is_same_v<V, wchar_t> && !std::is_same_v<V, char8_t> &&
                                          !std::is_same_v<V, char16_t> && !std::is_same_v<V, char32_t>) ||
                                         (std::is_convertible_v<const V&, std::string_view> && !std::is_null_pointer_v<V>);
+// A number as JSON writes it, whatever the locale of the program is: the shortest text that reads back the same.
+template <class V> std::string health_number(V value) {
+    char text[40];
+    return std::string(text, std::to_chars(text, text + sizeof text, value).ptr);
+}
 } // namespace detail
 
 /// What a health check answers: a status, and details for an operator.
@@ -195,12 +94,13 @@ inline constexpr bool is_health_value = (std::is_arithmetic_v<V> && !std::is_sam
 /// The details are shown only when `management.endpoint.health.show-details` is `always`. Give short facts that
 /// the program chose itself: a number, a `bool`, a word. A detail is no place for the text of an exception: that
 /// text can hold an address, a user name or a row, and whoever asks for health is not known.
-class Health {
+class [[nodiscard("jumper: with(...) gives a new Health and changes nothing. Write health = health.with(...), or return jumper::Health::up().with(...)")]] Health {
 public:
     /// The four statuses of Spring Boot's Actuator, in its order of severity: `down` is the worst.
     enum class Status : unsigned char { down, out_of_service, up, unknown };
 
-    /// One detail, as JSON shows it: a number and a `bool` without quotes, a text with them.
+    /// One detail, as JSON shows it: a number and a `bool` without quotes, a text with them. A number that is
+    /// infinite or no number is a text: `"inf"`, `"nan"`.
     struct Detail {
         std::string name;
         std::string value;
@@ -214,7 +114,7 @@ public:
     /// For a check that cannot tell. It answers 200.
     static Health unknown() { return Health{Status::unknown}; }
 
-    /// Adds a detail, and gives the answer back: `Health::up().with("pending", 3).with("mode", "primary")`.
+    /// A new answer with one more detail: `Health::up().with("pending", 3).with("mode", "primary")`.
     template <class V> Health with(detail::detail_name name, const V& value) && {
         constexpr bool fits = detail::is_health_value<V>;
         static_assert(fits, "jumper: a detail of a health answer is a number, a bool or a short text");
@@ -234,17 +134,19 @@ public:
                                            "and the log gets it. For a fact of your own write Health::down().with(\"why\", \"folder\")");
         return Health{Status::down};
     }
-    // Not offered: Spring Boot's name for `with`.
+    // Not offered: Spring Boot's name for `with`, in both spellings.
     template <class... A> Health with_detail(A&&...) const {
         static_assert(detail::never<A...>, "jumper: write with(name, value): jumper::Health::up().with(\"pending\", 3)");
         return *this;
     }
+    template <class... A> Health withDetail(A&&... given) const { return with_detail(std::forward<A>(given)...); }
 
 private:
     explicit Health(Status status) noexcept : status_(status) {}
     template <class V> void add(std::string_view name, const V& value) {
         if constexpr (std::is_same_v<V, bool>) details_.push_back({std::string(name), value ? "true" : "false", false});
-        else if constexpr (std::is_arithmetic_v<V>) details_.push_back({std::string(name), std::to_string(value), false});
+        else if constexpr (std::is_floating_point_v<V>) details_.push_back({std::string(name), detail::health_number(static_cast<double>(value)), !std::isfinite(static_cast<double>(value))});
+        else if constexpr (std::is_arithmetic_v<V>) details_.push_back({std::string(name), detail::health_number(value), false});
         else if constexpr (std::is_pointer_v<V>) details_.push_back({std::string(name), value ? std::string(value) : std::string(), true}); // A `const char*` may be null.
         else details_.push_back({std::string(name), std::string(std::string_view(value)), true});
     }
@@ -252,8 +154,8 @@ private:
     std::vector<Detail> details_;
 };
 
-/// A health check of the program's own: one question to one thing that the service needs. Derive from it, and add
-/// the class with `.as<jumper::HealthCheck>()`.
+/// A health check of the program's own: one cheap question to one thing that the service needs. Derive from it, and
+/// add the class with `.as<jumper::HealthCheck>()`.
 ///
 ///     class Warehouse : public jumper::HealthCheck {
 ///     public:
@@ -265,17 +167,35 @@ private:
 ///     };
 ///     app.add<Warehouse>(jumper::deps<jumper::HttpClient>{}).as<jumper::HealthCheck>();
 ///
+/// The name:
 ///   - `name()` is the name in the answer, in the path and in the settings: small letters, digits and `-`, beginning
-///     with a letter. It returns the same text every time. `liveness`, `readiness`, `livenessState` and
-///     `readinessState` are taken. A name that does not fit, and a name twice, stop the start with JUMPER-OPS-0002.
-///   - `check()` may block: it runs on the pool for calls that block, one call at a time for one check. It may throw:
-///     that is `down`. It has the time limit `jumper.health.timeout`, and `jumper::Context::current()` carries that
-///     limit, so a call of `jumper::HttpClient` or of `jumper::SqlClient` inside it ends in time.
-///   - A check counts for `/actuator/health`. It counts for readiness only when the settings name it:
-///     `management.endpoint.health.group.readiness.include: readinessState,warehouse`. It never counts for liveness.
+///     with a letter, the same text every time (Spring Boot: the name of the component). `liveness`, `readiness`,
+///     `livenessState` and `readinessState` are taken. A name that does not fit, and a name twice, stop the start
+///     with JUMPER-OPS-0002.
 ///   - Without `.as<jumper::HealthCheck>()` the class would be built and never asked. So the start fails then, with
-///     JUMPER-OPS-0003, which names the class.
-///   - Without `jumper::starters::ops` in the list, nobody asks a check, and nothing fails.
+///     JUMPER-OPS-0003, which names the class. Without `jumper::starters::ops` nobody asks a check, and nothing fails.
+/// What it counts for:
+///   - `/actuator/health`, always. Readiness, only when the settings name it:
+///     `management.endpoint.health.group.readiness.include: readinessState,warehouse`. Liveness, never.
+///   - Name a check for readiness only when the service is of no use without that system. A database that is down
+///     then takes every pod out of traffic at once.
+/// How `check()` runs (Spring Boot: one after another, with no limit, for every caller):
+///   - On a thread of the plain pool, the pool of the plain handlers (`jumper.async.plain.threads`). So it may block,
+///     and it may call `jumper::HttpClient` and `jumper::SqlClient`, as a plain handler may.
+///   - One run at a time for one check, beside the runs of the other checks. Its answer is used again for
+///     `jumper.health.cache`. While a run is on its way, every caller waits for that run, and no second one starts.
+///   - A run has `jumper.health.timeout`. `jumper::Context::current()` carries that limit, so a call of
+///     `jumper::HttpClient` or of `jumper::SqlClient` inside it ends there. A run that is still going at the limit
+///     is `DOWN` for every caller, at once, until it has returned.
+///   - A run that throws is `DOWN`. The caller then sees one detail, `error`: the code of a `jumper::Error`,
+///     `exception`, `timeout` or `no_thread`. Never a text. The log gets one line at `warn` when a check turns from
+///     `UP`, with its name and the code.
+///   - When the plain pool is full, the run does not start, and the check keeps its last answer for as long as that
+///     answer is younger than `jumper.health.max-age`. Past that, and with no answer yet, it is `DOWN` with
+///     `no_thread`. So a short peak of load takes no pod out of traffic, and a pool that stays full, as it does when
+///     every handler waits for a database that is gone, shows after that time.
+///   - The limit, the cache and the age are real time, also under a `jumper::TestClock`.
+///   - A run that has not returned at the end of the stop makes the stop incomplete (JUMPER-APP-0003).
 class HealthCheck : public detail::jumper_collected {
 public:
     ~HealthCheck() override = default;
@@ -289,24 +209,125 @@ protected:
     HealthCheck() = default;
 };
 
-/// The tag of the server on the management port. It is there only when `management.server.port` is set:
-///
-///     const std::string url = app.component<jumper::tagged<jumper::Management, jumper::HttpServer>>().url();
-struct Management {};
-
 namespace starters {
-/// Serves the management endpoints. It needs `jumper::starters::web`. The endpoint `metrics` also needs
-/// `jumper::starters::telemetry`.
+/// Serves the management endpoints on the port of the application. It needs `jumper::starters::web`, and the
+/// endpoint `metrics` also needs `jumper::starters::telemetry`.
+/// The endpoints are routes of the web starter, so they pass the middleware of the application. A middleware that
+/// asks for a login lets the three probes pass by their names: `GET /actuator/health`,
+/// `GET /actuator/health/liveness` and `GET /actuator/health/readiness`. Without that, the platform restarts the
+/// pod again and again.
+///
+/// `health` (OPS-01), always served:
+///
+///     GET /actuator/health             200 or 503   {"status":"UP","groups":["liveness","readiness"]}
+///     GET /actuator/health/liveness    200 or 503   {"status":"UP"}
+///     GET /actuator/health/readiness   200 or 503   {"status":"UP"}
+///     GET /actuator/health/{check}     200 or 503   {"status":"UP","details":{"free_bytes":1048576}}
+///
+///   - `liveness` is `jumper::Availability::liveness()`: `correct` is `UP`, `broken` is `DOWN`. It never runs a check
+///     and never calls another system, and no setting changes that (Spring Boot: a setting can add a check).
+///   - `readiness` is `jumper::Availability::readiness()`: `accepting_traffic` is `UP`, `refusing_traffic` is
+///     `OUT_OF_SERVICE`. It turns to refusing as the first step of a stop (APP-02), and the port still answers for
+///     `jumper.stop.delay`, so that a balancer hears it. A check that the settings name for readiness, and that is
+///     `DOWN`, makes readiness `DOWN`.
+///   - `/actuator/health` is the worst of the two states and of every check: `DOWN`, then `OUT_OF_SERVICE`, then
+///     `UP`, then `UNKNOWN`. `DOWN` and `OUT_OF_SERVICE` answer 503, the other two 200.
+///   - Liveness, and readiness without a named check, are answered on the event loop and wait for no pool. So load
+///     alone fails no probe.
+///   - With `show-details` as `always`, the root and `readiness` also have `components`: the two states, and each
+///     check that counts there, with its details. `/actuator/health/{check}` then answers for one check, and is
+///     404 otherwise.
+///
+///         {"status":"DOWN","components":{"invoices":{"status":"UP","details":{"free_bytes":1048576}},
+///          "livenessState":{"status":"UP"},"readinessState":{"status":"UP"},
+///          "warehouse":{"status":"DOWN","details":{"error":"JUMPER-HTTP-0001"}}},"groups":["liveness","readiness"]}
+///
+///   - With `jumper::starters::sql` in the list there is a check `db` with no code: jumper-sql adds it. It makes one
+///     round trip to the database over a connection of the pool, and has no details. `management.health.db.enabled`
+///     as `false` leaves it out. A check of the program's own with the name `db` beside it stops the start with
+///     JUMPER-OPS-0002: switch the library's off, or give yours another name.
+///
+/// `loggers` (OPS-05), when the settings name it. The names and the levels are those of `jumper::Logs`:
+///
+///     GET  /actuator/loggers          200   {"levels":["OFF","ERROR","WARN","INFO","DEBUG","TRACE"],
+///                                            "loggers":{"root":{"configuredLevel":"INFO","effectiveLevel":"INFO"},
+///                                                       "shop.Billing":{"effectiveLevel":"INFO"}}}
+///     GET  /actuator/loggers/{name}   200   {"configuredLevel":"DEBUG","effectiveLevel":"DEBUG"}
+///     POST /actuator/loggers/{name}   204   no body. The request has {"configuredLevel":"DEBUG"}
+///
+///   - A GET answers for a logger that code has asked for, or that has a level of its own. Any other name is 404.
+///     `configuredLevel` is left out when the logger has no level of its own.
+///   - A POST sets the level of the logger, and of everything below it that has no level of its own, for as long as
+///     the process runs. `{"configuredLevel":null}` and `{}` clear the level. A name that no code has asked for yet
+///     gets its level too: the service keeps 1000 such names, and one more is 400.
+///   - The levels are TRACE, DEBUG, INFO, WARN, ERROR and OFF, in any case. Any other word is 400 (Spring Boot: FATAL
+///     too). The top logger is `root`, and `ROOT` names it too.
+///   - The POST is 405, with `allow: GET`, until `management.endpoint.loggers.access` is `unrestricted`. Without
+///     `content-type: application/json` it is 415: a page of another site can then not send it from a browser
+///     without asking the server first, and nothing here says yes.
+///   - Each change writes one log line at `info` to the logger `jumper.ops`, whatever the levels are: the logger, the
+///     old level and the new one. So nobody switches the log off unseen.
+///
+/// `metrics`, when the settings name it: what `jumper::Telemetry` holds, under OpenTelemetry's names (Spring Boot:
+/// `http.server.requests` by default, where this has `http.server.request.duration`):
+///
+///     GET /actuator/metrics          200   {"names":["http.server.request.duration","shop.orders.placed"]}
+///     GET /actuator/metrics/{name}   200   {"name":"shop.orders.placed","baseUnit":"{order}",
+///                                           "measurements":[{"statistic":"COUNT","value":28.0}],
+///                                           "availableTags":[{"tag":"shop.channel","values":["web","phone"]}]}
+///
+///   - `names` is in the order of the names. A counter has one measurement, `COUNT`, which is 0 before anything was
+///     added. A histogram has `COUNT` and `TOTAL`, and `TOTAL_TIME` in place of `TOTAL` when its unit is `s` (Spring
+///     Boot: a timer has `MAX` too). `baseUnit` is the unit as the instrument has it, and is left out when there is
+///     none (Spring Boot: `seconds`, where this has `s`).
+///   - `availableTags` lists each attribute with its values, in the order in which they were first recorded.
+///     `?tag=name:value` keeps the points with that value, and may come several times: all must fit. An attribute
+///     that a filter names is left out of `availableTags`. A filter without a colon is 400. A name that no metric
+///     has, and a filter that fits no point, are 404.
+///
+/// `info`, when the settings name it: `GET /actuator/info` gives `{"app":{"name":"shop","version":"1.4.2"}}`, from
+/// `info.app.name`, `info.app.version` and `info.app.description`, each shown when it is set, and `{}` with none
+/// (Spring Boot: every setting below `info.` after a second setting, and the facts of the build).
+///
+/// `conditions`, when the settings name it: `GET /actuator/conditions` gives the JSON of
+/// `jumper::Application::conditions()` (Spring Boot: its own report).
+///
+/// Not in 0.1, so 404: the endpoints for the environment, the settings, the components, the routes, a thread dump,
+/// a heap dump, a shutdown and Prometheus, the page at `/actuator`, `/livez` and `/readyz`, and groups of the
+/// program's own.
+///
+/// Settings. Those that begin with `management.` are Spring Boot's, and mean what they mean there unless the line
+/// says otherwise. A value that 0.1 cannot follow stops the start with JUMPER-OPS-0001.
+///   - `management.endpoints.web.exposure.include`, `health`: a list of `health`, `info`, `loggers`, `metrics` and
+///     `conditions`. An endpoint that is not named has no route. `*` stops the start: name each one (Spring Boot:
+///     `*` serves all, and a second list excludes).
+///   - `management.endpoint.health.show-details`, `never`: or `always` (Spring Boot: also `when-authorized`).
+///   - `management.endpoint.health.group.readiness.include`, `readinessState`: and the names of the checks that
+///     readiness follows. `readinessState` stays in the list (Spring Boot: it may be left out).
+///     `management.endpoint.health.group.liveness.include` is no setting.
+///   - `management.health.db.enabled`, true: the check `db` of jumper-sql.
+///   - `management.endpoint.loggers.access`, `read-only`: or `unrestricted`, or `none`, which takes the endpoint away
+///     (Spring Boot: `unrestricted` by default). With `unrestricted`, whoever reaches the port can make the service
+///     log everything, which costs disk and can put the data of customers into the log, or log nothing. Switch it
+///     on only where a proxy or a network rule keeps strangers from `/actuator/loggers`. A page in a browser that
+///     reaches the port under a host name of its own (DNS rebinding) is such a stranger.
+///   - `management.server.port` and `management.server.address` stop the start: 0.1 has one port (Spring Boot: a
+///     port of their own for the endpoints).
+///   - `jumper.health.timeout`, 2s, `jumper.health.cache`, 1s, and `jumper.health.max-age`, 30s: see
+///     `jumper::HealthCheck`. With a cache of 0 no answer is used again, and callers that wait together still share
+///     one run.
+///   - `info.app.name`, `info.app.version`, `info.app.description`, none.
 inline constexpr Starter ops{"ops", detail::ops_parts};
 } // namespace starters
 
 namespace codes {
-/// A setting of the management endpoints that 0.1 cannot follow. It is found at the start, before a port opens,
-/// and by `--jumper-check`. Details: `key`, `value`, and `why`: `wildcard` (a `*` in the list to include),
-/// `endpoint` (a name that is no endpoint of 0.1), `access` (not `none`, `read-only` or `unrestricted`), `details`
-/// (not `never` or `always`), `member` (the readiness group names a check that no component has, or leaves out
-/// `readinessState`), `telemetry` (`metrics` is included and `jumper::starters::telemetry` is not in the list) or
-/// `port` (a port of its own, which 0.1 cannot serve yet).
+/// A setting of the management endpoints that 0.1 cannot follow. It is found at the start, before the port opens.
+/// Details: `key`, `value`, and `why`: `wildcard` (a `*` in the list to include), `endpoint` (a name that is no
+/// endpoint of 0.1), `access` (not `none`, `read-only` or `unrestricted`), `details` (not `never` or `always`),
+/// `member` (the readiness group names a check that no component has, or leaves out `readinessState`), `telemetry`
+/// (`metrics` is included and `jumper::starters::telemetry` is not in the list) or `port` (`management.server.port`
+/// or `management.server.address`). `--jumper-check` finds each of these but a wrong name of a check in `member`:
+/// the name of a check is known only when the check is built.
 inline constexpr Code management_setting_refused{"JUMPER-OPS-0001"};
 /// The name of a health check cannot be used. Details: `name`, `component` (the class), and `why`: `letters`,
 /// `taken` (one of the four names of the library) or `twice` (then `component` comes twice).

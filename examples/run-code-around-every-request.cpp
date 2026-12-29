@@ -39,8 +39,12 @@ public:
     explicit Login(Tokens& tokens) : tokens_(tokens) {}
     int order() const noexcept override { return -50; }
     jumper::Task<jumper::Response> handle(jumper::Request request, jumper::Next next) override {
-        // One route is open. The name is the whole route, with its method, and never the path alone.
-        if (jumper::Context::current().name() == "GET /health") co_return co_await next(std::move(request));
+        // Some routes are open. The name is the whole route, with its method, and never the path alone. With
+        // `jumper::starters::ops` in the list the three probes are open too. Without them the platform restarts the
+        // pod again and again.
+        const std::string& route = jumper::Context::current().name();
+        if (route == "GET /health" || route == "GET /actuator/health" || route == "GET /actuator/health/liveness" || route == "GET /actuator/health/readiness")
+            co_return co_await next(std::move(request));
         const std::string token = request.header("authorization").value_or("");
         // The lookup blocks, so it runs on the blocking pool, and the event loop serves other requests meanwhile.
         // `this` and `token` live until the co_await has ended.
