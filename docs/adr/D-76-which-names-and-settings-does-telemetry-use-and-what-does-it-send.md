@@ -82,8 +82,8 @@ Contracts: OPS-02, OPS-04. Cloud rules: CN-16, CN-17, CN-18, CN-20.
   log lines over OTLP, baggage and B3.
 - **One key does not fit the rule of the settings.** `otel.traces.sampler` is a value, and `otel.traces.sampler.arg` lies below it. A
   field list binds a struct, where one name is either a value or a struct. In a YAML file the two cannot be nested either. The
-  header tells the user to write both keys whole, each on a line of its own. `config.hpp` does not say that a file may hold a key
-  with dots: D-82 has the sentence that it needs. The builder reads the two keys by their whole names.
+  header tells the user to write both keys whole, each on a line of its own. `config.hpp` says now that a file may hold a
+  key with dots (D-82, row 2). The builder reads the two keys by their whole names.
 - **Which sampler is "one in ten".** A newcomer took `traceidratio`, and so cut the traces of his callers in pieces. The header now
   says what each name does, and that "one in ten of what begins here" is `parentbased_traceidratio` with 0.1.
 - **The cost if we are wrong.** A Spring user looks for `management.tracing.sampling.probability` and finds nothing. The map has the rows.

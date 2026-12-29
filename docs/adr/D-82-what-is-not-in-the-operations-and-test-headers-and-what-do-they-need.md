@@ -29,7 +29,7 @@ Each row says what a user does today and what it costs to add the thing later. E
 | Left out | What a user does today | What it costs to add later |
 |---|---|---|
 | A span and a duration for each SQL statement | The span of the request covers the statement. A span of the program's own goes around the call | Work in jumper-sql: a span of the kind CLIENT and a point in `db.client.operation.duration`, with the text and never a value (09, SC-15 to SC-20) |
-| A span and a point for an answer that the server makes before any middleware runs | Nothing. Such a request is in no trace and in no duration | Work in jumper-web |
+| A span and a point for an answer that the server makes before any middleware runs | Nothing. Such a request is in no trace and in no duration. OPS-02 says "every request", so it does not hold for these | Work in jumper-web |
 | The status of a request that its time limit, a stop or its client ended | The span and the point have no status | Work in jumper-web: the final status reaches the observer |
 | A gauge, an up-down counter, an instrument with a callback | A histogram that records the value each time it changes | One function of `jumper::Telemetry` each |
 | Bounds of a histogram, and a description of an instrument | The unit `s` for a duration, and the default bounds otherwise | One more argument each |

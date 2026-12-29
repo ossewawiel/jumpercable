@@ -232,6 +232,8 @@ namespace starters {
 ///
 ///   - `liveness` is `jumper::Availability::liveness()`: `correct` is `UP`, `broken` is `DOWN`. It never runs a check
 ///     and never calls another system, and no setting changes that (Spring Boot: a setting can add a check).
+///   - Nothing answers before the start has ended, because the port opens last. A start that can take long, such as one
+///     with a long migration, needs a startup probe of the platform on `/actuator/health/liveness`.
 ///   - `readiness` is `jumper::Availability::readiness()`: `accepting_traffic` is `UP`, `refusing_traffic` is
 ///     `OUT_OF_SERVICE`. It turns to refusing as the first step of a stop (APP-02), and the port still answers for
 ///     `jumper.stop.delay`, so that a balancer hears it. A check that the settings name for readiness, and that is
@@ -239,8 +241,8 @@ namespace starters {
 ///     its listeners do not.
 ///   - `/actuator/health` is the worst of the two states and of every check: `DOWN`, then `OUT_OF_SERVICE`, then
 ///     `UP`, then `UNKNOWN`. `DOWN` and `OUT_OF_SERVICE` answer 503, the other two 200.
-///   - Liveness, and readiness without a named check, are answered on the event loop and wait for no pool. So load
-///     alone fails no probe.
+///   - Liveness, and readiness without a named check, are answered on the event loop and wait for no pool. So a full
+///     pool fails no probe.
 ///   - With `show-details` as `always`, the root and `readiness` also have `components`: the two states, and each
 ///     check that counts there, with its details. `/actuator/health/{check}` then answers for one check, and is
 ///     404 otherwise.

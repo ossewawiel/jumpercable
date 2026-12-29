@@ -31,6 +31,8 @@ Contracts: OPS-01, the first step of APP-02. Cloud rules: CN-02, CN-03, CN-23.
 - **During a start and a stop.** Readiness answers `OUT_OF_SERVICE`, which is 503 (09, AC-12, AC-16), as the first step of a stop, and the
   port answers for `jumper.stop.delay` after that (APP-02). Nothing answers before the start has ended, because the port opens last
   (D-43).
+- **There is no startup endpoint.** CN-02 asks for three endpoints: startup, liveness and readiness. 0.1 has the last two, so it does not
+  meet that part. A platform points its startup probe at `/actuator/health/liveness`, which answers once the port is open.
 - **The probes need no pool.** Liveness, and readiness without a named check, are answered on the event loop. A plain handler gets
   503 when the plain pool is full (`async.hpp`), and a 503 from liveness under load would restart the pod, which makes the load worse.
 
@@ -115,7 +117,7 @@ Contracts: OPS-01, the first step of APP-02. Cloud rules: CN-02, CN-03, CN-23.
 - **A check of the program's own with the name `db`.** Beside the library's it stops the start with `JUMPER-OPS-0002`, `twice`, and
   the fault names both classes. The user switches the library's off, or gives the own check another name. The options were: the
   user's check wins in silence, or the library's does. Both hide a check that somebody wrote.
-- **What it needs.** The header of the starter is the signed `sql.hpp`. It is not changed here: the table of D-82 has the sentence.
+- **What it needs.** The header of the starter is the signed `sql.hpp`. The sentence stands there now, for the owner to sign (D-82, row 1).
   Without that sentence the check still works, because `ops.hpp` describes it, and a reader of `sql.hpp` alone does not learn of it.
 
 ## The cost if we are wrong

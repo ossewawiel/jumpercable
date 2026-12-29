@@ -40,7 +40,8 @@ Contracts: OPS-03, CTX-01, the last step of APP-02. Cloud rules: CN-04, CN-20, C
   every clean deployment into a failed one. `jumper::HttpServer` and the pools keep such a reserve too.
 - **After a stop that was incomplete** the stop functions that had not run yet are never called (D-43), and that includes this one.
   What waits is then lost with the process. `jumper::run` gives the log one second at that moment (D-47), and D-47 leaves it to this
-  record whether telemetry shares it. *Recommended:* it does. D-82 has the need, because jumper-app must call it.
+  record whether telemetry shares it. *Recommended:* it does not. `app.hpp` promises that second to the log alone, so what waits is
+  lost with the process, and the header says so. D-82 lists it among what is left out.
 - **The cost if we are wrong.** The spans of the last seconds before a hard stop are the ones that explain it, and they are the ones
   that are lost.
 
@@ -59,7 +60,7 @@ network in the clear. The header says both, and says where to send instead: to a
   has a span id of its own (09, TC-9).
 - **Where `tracestate` lives.** `jumper::Trace` in the signed `context.hpp` has no field for it (D-51 left that open). It needs none: the
   context keeps it out of sight, and no code of a user reads it in 0.1. `Context::with_trace` with another trace id drops it, because
-  it belongs to the old trace. That sentence is a need for `context.hpp` (D-82).
+  it belongs to the old trace. That is work for the builder of jumper-base (D-82, section 3).
 - **Whose trace counts.** By default the caller's: the trace id and the flag "sampled". That is OpenTelemetry's default
   (09, OT-12, OT-21) and Spring Boot's way, and inside a cluster it is what makes a trace whole.
   - *The risk.* W3C warns that passing on the flag of public traffic lets a stranger make a service trace everything (09, TC-10).

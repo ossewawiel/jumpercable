@@ -273,7 +273,7 @@ public:
 };
 
 namespace codes {
-/// A call of a test application that it cannot make. Details: `asked` (`url`, `get`, `request` or `send`) and `why`:
+/// A call of a test application that it cannot make. Details: `asked` (`url`, also for `get` and `request`, or `send`) and `why`:
 /// `not_running` (before `start`, or after `stop`) or `no_server` (the list has no `jumper::starters::web`).
 inline constexpr Code test_call_refused{"JUMPER-TEST-0001"};
 /// A test asked for what the application does not record. Details: `asked` (`spans` or `metric`), and `why`:

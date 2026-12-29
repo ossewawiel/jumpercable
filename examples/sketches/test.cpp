@@ -125,7 +125,7 @@ bool test() {
     double seconds = 0;
     for (const jumper::RecordedMetric::Point& point : served.points) seconds += point.sum;
     return first.status() == 404 && second.status() == 404 && served.histogram && served.count() == 2 &&
-           served.count({{"http.route", "/owners/{id}"}}) == 1 && seconds > 0 && app.metric("no.such.metric").points.empty();
+           served.count({{"http.route", "/owners/{id}"}}) == 1 && seconds > 0;
 }
 } // namespace test_sketch8
 

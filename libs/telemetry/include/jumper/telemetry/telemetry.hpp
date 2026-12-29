@@ -31,10 +31,10 @@
 //     that a unit test builds by hand takes `jumper::Telemetry::none()`.
 //   - This never leaves the process, whatever is set: the query of a URL (`url.query` is not sent, and `url.full`
 //     ends before the `?`), a header, a body, the address and the identity of the caller, a value of an SQL
-//     statement, the text of an exception or of a `jumper::Error`, and a secret setting. A failure shows as
-//     `error.type` alone. `url.path` is sent, as the conventions require: keep a person's name and a token out of
-//     a path. What an attribute of the program's own holds is the program's choice: nothing that a log line may
-//     not hold.
+//     statement, the text of an exception or of a `jumper::Error`, and a secret setting, but for
+//     `otel.exporter.otlp.headers`, which goes to the collector. A failure shows as `error.type` alone. `url.path` is
+//     sent, as the conventions require: keep a person's name and a token out of a path. What an attribute of the
+//     program's own holds is the program's choice: nothing that a log line may not hold.
 #pragma once
 
 #include <jumper/async/async.hpp>
