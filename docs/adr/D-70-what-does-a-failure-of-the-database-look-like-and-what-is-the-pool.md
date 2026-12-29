@@ -19,12 +19,19 @@ Contracts: DATA-03, DATA-04, DATA-05, CTX-05.
 - **`broken_reference` is a kind of its own.** DATA-03 asks for it. Spring puts it under the same class as every other broken rule
   (08, S-6). *Review:* from PostgreSQL 18 on, a row that is removed against a `restrict` rule has the code `23001`, and no longer `23503`
   (08, P-6). The first version made a 500 of it. Both are a broken reference now.
-- **Review: a value that the database cannot take has a code of its own, `value_refused`.** 0.1 sends a date, a UUID and JSON as text with
-  a cast, so a text from a request reaches the database unchecked: `abc` for a UUID is `22P02`, and a text that is too long is `22001`
-  (08, section 5). The first version gave both the code of a grammar error, so a handler could not tell a caller's bad value from a
-  programmer's bad statement. Now every code that begins with `22` is `JUMPER-SQL-0017`, and a handler answers 400 for it:
-  `examples/handle-a-database-failure.cpp`. *The cost:* a division by zero and a number out of range in the program's own arithmetic have
-  the same code. The detail `sqlstate` tells them apart.
+- **A value that the database cannot take has a code of its own, `value_refused`.** 0.1 sends a date, a UUID and JSON as text with a
+  cast, so a text from a request reaches the database unchecked: `abc` for a UUID is `22P02`, and a text that is too long is `22001`
+  (08, section 5). With the code of a grammar error for both, a handler could not tell a caller's bad value from a programmer's bad
+  statement. Every code that begins with `22` is `JUMPER-SQL-0017`.
+  - *The code alone is no reason to answer 400.* The same class holds faults of the program: a division by zero (`22012`), a sum that
+    outgrew its type (`22003`), a logarithm of zero (`2201E`), a negative length (`22011`), a sequence at its end (`2200H`). The width rule
+    of D-69 makes one of them more likely: `:n * 2` with an `int` of 2000000000 is `22003`. A handler that answered 400 for the whole code
+    would hide a fault of the server from everybody.
+  - *So the header says:* answer 400 only where the handler knows which value the failure is about, and `sqlstate` tells the case.
+    `examples/handle-a-database-failure.cpp` casts one text to a date, and answers 400 for `22007` and `22008` alone. A name that is too
+    long passes on as a fault.
+  - *Not chosen: two codes,* one for a text that does not fit its cast and one for the rest. The classes of PostgreSQL do not divide
+    that way: `22003` is a caller's number in one statement and the program's sum in the next.
 - **Review: which kind can be tried again.** `deadlock` and `serialization_failure` both say it in the header. A newcomer had to guess for
   the first.
 - **The name of the broken rule is data.** `constraint` is `account_email`. So a handler can say which value is taken, as
@@ -36,8 +43,9 @@ Contracts: DATA-03, DATA-04, DATA-05, CTX-05.
   undone what the statement did. `no`: no report came, and nobody knows. Trial 5, point 5, needs this for a retry that must not place an
   order twice. The driver knows it, so it is in the driver's interface from the start.
   *Review:* the first version said "nothing was done" for `yes`, and two reviewers found where that is false. A procedure that commits and
-  then fails leaves its row (08, section 5): the header names that exception. And a `commit` that was cancelled, or that lost its
-  connection, may have saved the work: its fault says `no`.
+  then fails leaves its row (08, section 5): the header names that exception. And a `commit` that did not come to its end may have
+  saved the work. When its connection was lost, the fault says `no`. When its work was cancelled, the call ends with `jumper::Cancelled`,
+  which is no `jumper::Error`, has no fault, and tells nothing.
 - **The library repeats nothing.** Not a statement, not a connect after the first one of the pool.
 - **A statement that returns nothing useful is no failure.** `single()` with no row is `JUMPER-SQL-0003`, as in Spring (08, S-2).
   *Review:* when a call throws for the shape of its answer, the statement has run. An `insert ... returning id` whose row does not fit has
@@ -64,10 +72,14 @@ Contracts: DATA-03, DATA-04, DATA-05, CTX-05.
 - **Review: each time says which clock counts it.** Two follow the clock of the application, so a test moves them: the wait of a caller
   for a connection, and `timeout(...)`. Three are real time, because a database does not follow the clock of a test: opening one
   connection, the 5 seconds for an answer after a request to give up, and the 10 minutes after which an idle connection is closed.
-- **Review: opening a connection has a limit.** It is `connection-timeout`, in real time. PostgreSQL's client library has no limit of its
-  own when it is used without blocking, so a host that does not answer held a caller for ever. Past the limit, whoever waited for that
-  connection gets `cannot_connect`. The fault of an exhausted pool counts the connections that are being opened, as `opening`: its
-  sentence "every connection was in use" was false for that case.
+- **Opening a connection has a limit.** It is `connection-timeout`, in real time. PostgreSQL's client library has no limit of its own
+  when it is used without blocking, so a host that does not answer would hold a caller for ever.
+- **Which code a call gets that found no connection.** Two limits can end the wait, `connection-timeout` and `timeout(...)`, and two
+  codes could fit, `no_free_connection` and `cannot_connect`. One rule decides for both limits: the state of the pool at that moment.
+  With a connection open, the code is `JUMPER-SQL-0012`: the load is the cause, and the fault counts the connections. With none open, it
+  is `JUMPER-SQL-0015`, with what the last attempt to open one said: the database is the cause. An attempt that fails while none is open
+  ends the calls that wait at once, because the library does not try again for them. *Why the state and not the limit:* a handler that
+  answers 503 for a busy pool and raises an alarm for a database that is gone needs the two apart, whichever clock ran out.
 
 ## The pool
 
@@ -96,8 +108,15 @@ Contracts: DATA-03, DATA-04, DATA-05, CTX-05.
 - **Review: what stays behind on a connection.** A statement through the client can change its session: `set`, `set role`, a lock of the
   session, a temporary table. The next caller of that connection would get them. Two rules now. A connection that somebody kept is put
   back as it was after its login before anybody else gets it, or it is closed (D-72). A single statement through the client is not
-  followed by that, because a round trip after every statement is too dear: the header says at `SqlClient::sql` what such a statement
-  leaves, and to keep a connection for it. A client statement that leaves a transaction open throws: D-71.
+  followed by that, because a round trip after every statement is too dear. Two things are refused there instead, and the rest is
+  documented at `SqlClient::sql`:
+  - A client statement whose first word is `set` throws `JUMPER-SQL-0004` with `why` as `session_setting`, and is not sent. *Why:* such a
+    statement is never useful through the client, because the next statement of the same caller can run on another connection. And it
+    is silent and crosses requests: `set role`, or a setting for a tenant, would hold for the next request on that connection. The pool
+    reads the first word already, so the check costs no round trip. A refusal that is added later breaks programs that run.
+  - A client statement that leaves a transaction open throws: D-71.
+  - `select set_config(...)`, a lock of the session and a temporary table cannot be seen in a text. They are documented, with the kept
+    connection as the place for them.
 - **Review, not repaired: a call that fails at once when its own work holds a connection.** A piece of work that keeps a connection and
   asks for a second one can wait for itself, for the whole `connection-timeout`. The pool cannot see that the two calls are one piece of
   work without the mark of D-74, need 2. The header says the danger, and says to send every statement of one piece of work over the kept

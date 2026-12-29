@@ -30,7 +30,9 @@ D-32 wants PostgreSQL now and MariaDB next. D-55 says how something outside the 
 - **Review: how the header grows.** D-74 plans rows one at a time and a batch as new functions of a session. A pure virtual one breaks
   every driver that exists. Three rules stand in the header now. A new function has a default body. A new field comes at the end of
   its struct, with a default that means what the pool did before, and a driver fills these structs by the names of their fields. A new
-  kind of value reaches only a driver that can take it (D-69).
+  kind of value can reach a driver that does not know it, and that driver refuses it (D-69): the pool cannot know what a driver knows.
+  So the header says to write a `default` in every `switch` over a kind. Without one, a new kind stops the build of a driver where
+  warnings are errors.
 - **The pool does what every database needs the same way.** It finds the names in the text, keeps the time limits, decides when to give
   up, cleans a connection, and turns a failure into a `jumper::Error`. *Why:* the scanner for names, quotes and comments is the part where a
   mistake is an injection. It exists once, and `SqlDialect` tells it the few things in which PostgreSQL and MariaDB differ.
@@ -57,10 +59,18 @@ D-32 wants PostgreSQL now and MariaDB next. D-55 says how something outside the 
 - **Review: the state after a statement has four values, and the default is `lost`.** `failed_transaction` is new (D-71). A driver that
   forgets the field loses its session. With the first default, `idle`, it gave an open transaction to the next caller. A driver reads
   the state from the answer of the database, and never from the text. The pool sends one statement of its own: `rollback`, through `run`.
-- **Review: a session can be put back, and can say that it is dead.** `reset` puts a session back as it was after its login. The pool
-  calls it for a connection that somebody kept (D-70). `usable` says, without a wait, whether the other side has closed the connection.
-  The pool asks before it hands out a session that was idle, so a restart of the database does not cost one failed request for each idle
-  connection.
+  jumper-migrate sends text of its own too: the statements for its table through `run`, and each file through `run_script`.
+- **A session can be put back, and can say that it is dead.** `reset` puts a session back as it was after its login. The pool
+  calls it for a connection that somebody kept (D-70).
+  - *The order.* A transaction that is open is undone first, with `rollback`. PostgreSQL refuses `discard all` inside a transaction (08,
+    section 5).
+  - *What ends a `reset` that hangs.* It is no statement that `give_up` serves. After 5 seconds of real time without an answer the pool
+    cancels the call and destroys the session.
+  - *What it costs.* One round trip for each kept connection that is given back, and the plans that the session had: PostgreSQL forgets
+    them (08, section 5). In 0.1 that is the price of a kept connection. In 0.3 every transaction is a kept connection, and jumper-tx must
+    decide whether each one pays it: a question for that record, and no change to this interface.
+  - `usable` says, without a wait, whether the other side has closed the connection. The pool asks before it hands out a session that
+    was idle, so a restart of the database does not cost one failed request for each idle connection.
 - **Review: a column says its kind and its width,** so the pool checks a result once, also with no row (D-69). Its `type` is the name
   that the database has for it, or what the driver knows: PostgreSQL's client library gives a number for a type, and a name only for
   the types that the driver has a table of.
@@ -94,48 +104,68 @@ D-32 wants PostgreSQL now and MariaDB next. D-55 says how something outside the 
 ## jumper-postgres
 
 The header says which address it reads, what decides a connection, what the session is set to, what each C++ value is in PostgreSQL,
-what each column is, and which code of the database is which kind.
+what each column is, and which code of the database is which kind. The driver is built on PostgreSQL's own client library, from version
+17 on: the limit on the ways of login needs 16, and the cancel request that does not block needs 17 (08, P-8).
 
-- **Review: the settings decide a connection, and nothing beside them.** PostgreSQL's client library fills a parameter that the program
-  leaves out from a variable of the environment, and reads a password file (08, P-3). So `PGSSLMODE=disable` or `PGOPTIONS` on a machine
-  would change a connection that the settings describe, and nobody would see why. The driver gives the library each parameter itself,
-  so those variables do not count, and the header lists them. A password setting that is empty sends no password: not `PGPASSWORD`, and
-  not the password file. *Why:* `--jumper-config` shows the settings, and a connection must not depend on what it does not show.
-  *The cost:* a machine that is set up with `PGPASSWORD` names the password as `JUMPER_DATASOURCE_PASSWORD`.
-  *Not proven:* that every such variable can be overruled, because the library treats an empty value as one that was not given. The
-  builder proves it with a test that sets each variable.
+What follows about that library was read in its source, in the branch `REL_18_STABLE` of PostgreSQL: 08 has each file and place, as
+P-13 to P-19. Nothing of it was run.
+
+- **The settings decide a connection, and nothing beside them.** The library fills a parameter that the program leaves out from a
+  variable of the environment, and reads a password file and a service file (08, P-3). So `PGSSLMODE=disable` or `PGHOSTADDR` on a machine
+  would change a connection that the settings describe, and nobody would see why. *Why so strict:* `--jumper-config` shows the settings,
+  and a connection must not depend on what it does not show. How the promise is kept, part by part:
+  - *Every parameter.* The driver gives the library every parameter that the library knows, which the library lists itself, each from
+    the settings or with the library's own default. A variable counts only for a parameter that was not given.
+  - *An empty password.* When the parameters go as an array, an empty value counts as not given, and `PGPASSWORD` applies. In a
+    connection string, `password=''` stays empty and wins (08, P-13). The password file is still read for an empty password, unless the
+    parameter `passfile` names a file that is not there (08, P-14). So the driver sends a connection string, with both. The promise "an
+    empty setting sends no password" can be kept.
+  - *The service file.* The library reads the service that `PGSERVICE` names whenever the program names none, and an empty name does not
+    switch that off (08, P-15). What the driver names still wins over the service, but a service that is not there fails the connection.
+    So the smallest honest promise is a fault: a program that finds `PGSERVICE` set stops with `JUMPER-SQL-0016`, and the fault names it.
+  - *The time zone and the date style.* The library has no parameter for either, so the driver asks for them in `options`. But the
+    library adds `PGTZ` and `PGDATESTYLE` to the start of the connection by itself, after `options` (08, P-16), and the server takes the
+    later value (08, P-17). `discard all` goes back to that same value (08, P-18). With `PGTZ=America/New_York` a day would be stored as
+    the day before again (D-69). So the driver does not rely on what it sent. The server reports the four settings of the session to
+    the library, and the driver reads them after the login and after each `reset`, and sets each one that differs. A default of the
+    role or of the database is overruled the same way.
+  *The cost:* a machine that is set up with `PGPASSWORD` names the password as `JUMPER_DATASOURCE_PASSWORD`, and one with `PGSERVICE` set
+  for another program must start this one without it.
 - **`sslmode` is `prefer` when the address does not say.** That is the default of PostgreSQL's own client library and of its JDBC driver
   (08, P-1): the connection is encrypted when the server offers it, and nobody checks who the server is. The header says to set
   `verify-full` and `sslrootcert` for a database on another network. *The other way:* refuse a connection that is not checked, unless the
   address says `sslmode=disable`. It is safer, and it breaks every local database of a developer and of a test at the first start.
-- **Review: the plain password goes out only where nobody can read it.** By default the client library takes any way of login that the
-  server asks for, also the password as plain text (08, P-2). With `prefer`, whoever stands between the program and the database can ask
-  for it. The driver now takes the plain-text way only when `sslmode` is `require` or stronger, or when the host is this computer.
-  Everywhere else it takes `scram-sha-256` and `md5`, and refuses a server that asks for the plain password, with a fix that names the
-  two ways out. `verify-full` and `verify-ca` need `sslrootcert`, a file or the word `system` (08, P-4), and are a fault without it.
-  *The cost:* an old server that asks for the plain password over a connection without TLS is refused, until the address says
-  `sslmode=require` or the server changes. *What it does not stop:* with `require`, the connection is encrypted and the server is still
-  not checked. Only `verify-full` checks it. These two paragraphs of the header are defaults about security, so the owner should read
-  them, though the header is not on the list of D-09.
-- **Review: the login sets the session** to UTC, ISO dates, UTF-8 and standard strings (D-69). `reset` is `discard all`.
-  *Not proven:* that the four settings hold after `discard all`. They do when they travel as parameters of the connection, which become
-  the defaults of the session †. The builder tests it.
-- **Review: a cancel request that does not block exists,** from version 17 of the client library on (08, P-8). The first version of this
-  record had left that open. The driver waits until the server has closed the connection of the request, as the blocking call of the
-  library does for the same reason (08, P-9).
-- **Review: more codes have a kind.** `23001` is a broken reference, and codes that begin with `22` are a refused value (D-70). `25P04`
-  and `57P05` are a lost connection, beside `25P03`. `55P03` stays a time-out, and the header says that `nowait` gives it too.
-- **Review: the fault of a connection that could not be opened** has the address, the stage and what the library said. It has no
-  `sqlstate` as a rule: the client library gives a code for a statement, and none for a connection.
-- **Review: what a statement can hold.** At most 65,535 values, of which each element of a list is one. The header says it. The database
-  refuses more, aloud, and no code of ours names it.
+- **The plain password goes out only to a server that was checked, or to this computer.** By default the library takes any way of
+  login that the server asks for, also the password as plain text (08, P-2). Whoever stands between the program and the database can
+  ask for it. Encryption alone does not stop that: `require` encrypts and checks no certificate, so the one in between shows any
+  certificate and gets the password. So the driver takes the plain-text way only with `sslmode=verify-full`, or when the host has an
+  address of 127.x.x.x or ::1. Everywhere else it takes `scram-sha-256` and `md5`, and refuses a server that asks for the plain
+  password, with a fix that names `verify-full` with `sslrootcert`, or another way of login at the server.
+  *The cost:* a server that asks for the plain password is refused until the address has `verify-full` and a certificate to trust, or
+  the server changes its way of login. `scram-sha-256` is the default of PostgreSQL since version 14 †, so a server of today is not
+  touched.
+- **A server that asks for no password is accepted.** A local database of a developer is often set up so. Nothing is sent to such a
+  server, so nothing can be taken. Who the server is, only `verify-full` tells, as for every other way of login.
+- **The certificate and the mode go together.** `verify-full` and `verify-ca` need `sslrootcert`. `sslrootcert` with a mode that checks
+  nothing is a fault: the library would check the certificate all the same, and the header would say that it does not. The word
+  `system` works with `verify-full` alone (08, P-19), so it is a fault with any other mode.
+- **The cancel request** does not block (08, P-8). The driver waits until the server has closed the connection of the request, as the
+  blocking call of the library does for the same reason (08, P-9).
+- **More codes have a kind.** `23001` is a broken reference, and codes that begin with `22` are a refused value (D-70). `25P04` and
+  `57P05` are a lost connection, beside `25P03`. `55P03` stays a time-out, and the header says that `nowait` gives it too.
+- **The fault of a connection that could not be opened** has the address, the stage and what the library said. It has no `sqlstate` as
+  a rule: the client library gives a code for a statement, and none for a connection.
+- **What a statement can hold.** At most 65,535 values, of which each element of a list is one. The database refuses more, aloud, and
+  no code of ours names it.
+- These paragraphs of the header are defaults about security, so the owner should read "What decides a connection" and "Encryption, and
+  the password", though the header is not on the list of D-09.
 
 - **The cost if we are wrong.** The interface is too narrow for a database that is not like these two: one that cannot give a statement
   up, or one that streams rows. Its driver then leaves the default bodies, and the pool closes a connection where it would have used it
   again.
 - **What would reopen it.** The MariaDB driver in 0.2. A driver for a database that streams rows.
-- **The question for the owner.** *May the PostgreSQL driver refuse to send the password as plain text over a connection that is not
-  encrypted, and ignore `PGPASSWORD` and its like?* *Recommended:* yes to both. *The cost if wrong:* a setup that worked with PostgreSQL's
-  own tools needs one setting more here, and the fault says which.
+- **The question for the owner.** *May the PostgreSQL driver refuse to send the password as plain text unless the server was checked
+  with `verify-full` or is this computer, and ignore `PGPASSWORD` and its like?* *Recommended:* yes to both. *The cost if wrong:* a
+  setup that worked with PostgreSQL's own tools needs one setting more here, and the fault says which.
 - **Rows for the map:** the JDBC driver interface, which the map has already; what decides a connection.
 - **Where it shows:** `<jumper/sql/driver.hpp>`, `<jumper/postgres/postgres.hpp>`, sketches 10 and 12.

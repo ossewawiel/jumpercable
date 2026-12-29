@@ -49,6 +49,7 @@ code was read at 7.0.12 and compared with 6.2.19. Spring Framework 7.1.1 was not
 | F-17 | Placeholders `${name}` are replaced by default, and one without a value stops the start | F18, F20 |
 | F-18 | Spring Boot's keys are `spring.flyway.enabled` (true) and `spring.flyway.locations` (`classpath:db/migration`). `classpath:` and `filesystem:` are the two prefixes, and a location without one is on the classpath | B1, F21 |
 | F-19 | From Spring Boot 4 on, Flyway needs the starter `spring-boot-starter-flyway`. The two keys and their defaults did not change | B1, B2 |
+| F-20 | Before each migration Flyway restores the role of the connection and sets its schema again. **From the code only** | F13 |
 
 ## 3. HikariCP
 
@@ -75,6 +76,19 @@ code was read at 7.0.12 and compared with 6.2.19. Spring Framework 7.1.1 was not
 | P-10 | A `commit` in a failed transaction is no error. The server undoes the transaction, and its answer names `ROLLBACK`. The JDBC driver returns from `commit()` normally: version 42.2.11 threw there, and 42.2.12 took that back | P9, P10 |
 | P-11 | An advisory lock keeps out the sessions of one database, and not those of another database on the same server | P14 |
 | P-12 | The client library takes a text value in the text format up to its first zero byte, whatever length is given | P15 |
+
+A reviewer read the next rows in the source of PostgreSQL, in the branch `REL_18_STABLE`, on 2026-12-29. A line number is the line of that
+day. **From the code only.**
+
+| # | Fact | Where |
+|---|---|---|
+| P-13 | When the parameters of a connection are given as an array, an empty value counts as not given, and the variable of the environment applies. In a connection string, `password=''` stays empty and wins over `PGPASSWORD` | `src/interfaces/libpq/fe-connect.c`, line 6524 |
+| P-14 | For an empty password the library reads the password file, unless the parameter `passfile` names a file that is not there | `fe-connect.c`, line 1429 |
+| P-15 | The library reads the service that `PGSERVICE` names whenever the program names no service. An empty name is looked up too. A service that is not there fails the connection. A value that the program names wins over the service | `fe-connect.c`, lines 5945 to 6010 |
+| P-16 | The library adds `PGDATESTYLE` and `PGTZ` to the start of a connection by itself, after `options`. No parameter switches that off. `PGGEQO` is the third variable of that kind † | `src/interfaces/libpq/fe-protocol3.c`, lines 2480 and 2494 to 2501 |
+| P-17 | The server applies `options` first and the other settings of the start after it, with the same rank, so the later one holds | `src/backend/utils/init/postinit.c`, lines 1255 to 1299 |
+| P-18 | `reset all`, and so `discard all`, goes back to the value of the start of the connection | `src/backend/utils/misc/guc.c`, line 3701 |
+| P-19 | `sslrootcert=system` works with `sslmode=verify-full` alone. The four settings `TimeZone`, `DateStyle`, `client_encoding` and `standard_conforming_strings` are reported to the client whenever they change | `fe-connect.c`, line 1866; the flag `GUC_REPORT` in the server's table of settings |
 
 ## 5. Measured on PostgreSQL [PG]
 
@@ -121,6 +135,22 @@ Each line was run as section "How to read this file" says. A type in brackets is
 - `create index concurrently` and `vacuum` fail with `25001` inside a transaction.
 - A text with `create table m1; commit; create table m2; select 1/0;`, sent inside a transaction: `m1` stays, `m2` does not.
 - A procedure that inserts, commits and then fails leaves its row.
+
+**A second run, the same day, on the same PostgreSQL**
+
+- These codes begin with `22` and came from the statement and not from a value of a caller: `22012` for a division by zero, `22003` for
+  `$1 * 2` with an `integer` of 2000000000, `2201E` for a logarithm of zero, `22011` for a negative length, `2200H` for a sequence at its end.
+- A double of 2.5 goes into a `smallint` column as 2, and 3.5 as 4.
+- With a value declared `bigint`, these fail too: `split_part`, `chr`, `substr`, `make_date` and `get_byte`.
+- After a failure in a transaction, `rollback to savepoint` makes the transaction take statements again. `abort` and `end` are taken
+  as `rollback` and `commit`.
+- After a `commit` that fails by itself, no transaction is open.
+- `discard all` drops settings, advisory locks, temporary tables and prepared statements. Inside a transaction it fails with `25001`.
+- `reset all` keeps an advisory lock of the session.
+- After `set_config('search_path', '', false)`, an insert into a table that is named without its schema fails with `42P01`, and a
+  `create table` without a schema fails with `3F000`.
+- A savepoint, then a text with `commit; begin;` in it, then `release savepoint`: the release fails with `3B001`. The session reports
+  an open transaction all the while.
 
 **What stays on a session**
 

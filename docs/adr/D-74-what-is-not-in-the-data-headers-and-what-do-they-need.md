@@ -27,7 +27,7 @@ what it costs to add the thing later. Every row is an addition, unless the row s
 | A time limit for every statement, as a setting | `timeout(...)` on a statement. The request's own limit holds for all (D-70) | One key under `jumper.datasource` |
 | The other settings of the pool: a least number of idle connections, the longest life of a connection, a test query | Fixed behaviour: one connection at the start, the others when needed, closed after 10 minutes without use | A key each |
 | A call that fails at once when its own work holds a connection already | It waits the whole `connection-timeout`. The header says to send every statement of one piece of work over the kept connection (D-70) | Need 2 below. Then inside the library |
-| A session that is put back after every single statement of the client | A statement that changes its session goes over a kept connection, which is put back. The header says what stays behind otherwise (D-70) | A setting, at the price of a round trip for each statement |
+| A session that is put back after every single statement of the client | A statement that changes its session goes over a kept connection, which is put back. A client statement that begins with `set` is refused, and the header says what else stays behind (D-70) | A setting, at the price of a round trip for each statement |
 | A password from `PGPASSWORD` or a password file, a certificate of a client, a login without a password | `JUMPER_DATASOURCE_PASSWORD` in the environment, and a login with a password (D-72) | A parameter of the address each |
 | What a database says beside an answer: a notice | The driver drops it | One field at the end of `SqlAnswer` |
 | Two databases in one program | One | A tag on the pool and the clients. The container has tags |

@@ -236,7 +236,7 @@ A row with † is still from the designer's memory. Check such a row before the 
 | A session has the time zone of the JVM, with PostgreSQL's driver † | 3.9 | Change | Every session counts in UTC, so a moment becomes the same day on every machine | D-69 |
 | A failure is caught by its class: `DuplicateKeyException`. The class follows from the SQLSTATE (08, S-6) | 3.9 | Change | By its code: `error.code() == jumper::codes::duplicate_key`. The database's code is the detail `sqlstate` | D-70 |
 | A broken reference, `23503` or `23001`, is a `DataIntegrityViolationException`, like every other broken rule (08, S-6) | 3.9 | Change | `broken_reference` is a kind of its own, for both codes (DATA-03) | D-70 |
-| A value that the database cannot take, with a code that begins with `22`, is a `DataIntegrityViolationException` † | 3.9 | Change | `value_refused`, a code of its own, so a handler can answer 400 | D-70 |
+| A value that the database cannot take, with a code that begins with `22`, is a `DataIntegrityViolationException` † | 3.9 | Change | `value_refused`, a code of its own. A handler answers 400 where it knows which value it is, and `sqlstate` tells the case | D-70 |
 | `40001` is `CannotAcquireLockException`, `40P01` is `PessimisticLockingFailureException`, and `55P03` has no class of its own (08, S-6) | 3.9 | Change | `serialization_failure`, `deadlock` and `statement_timeout` | D-70 |
 | A statement of a request whose client went away runs to its end † | 3.9 | Change | The database is asked to give it up (DATA-05) | D-70 |
 | `JdbcTemplate.setQueryTimeout`, in seconds, and `spring.jdbc.template.query-timeout` | 3.9 | Change | `timeout(...)` on one statement. The limit of the request holds for every statement (CTX-05) | D-70 |
@@ -254,10 +254,10 @@ A row with † is still from the designer's memory. Check such a row before the 
 | Flyway tries for its lock once a second, 50 times (08, F-10) | 3.9 | Keep | The same. Then the start fails with `JUMPER-MIGRATE-0009` | D-73 |
 | Flyway goes on without a location that is not there (08, F-15) | 3.9 | Change | It stops the start, and the fault gives the whole path | D-73 |
 | Flyway passes over a file whose name does not fit (08, F-15) | 3.9 | Change | A `.sql` file in the folder that is no versioned migration stops the start | D-73 |
-| Flyway replaces `${name}` in a file (08, F-17) | 3.9 | Drop | No word is replaced. A file that holds `${` stops the start | D-73 |
+| Flyway replaces `${name}` in a file (08, F-17) | 3.9 | Drop | No word is replaced. A file that is about to run and holds `${` stops the start | D-73 |
 | Flyway saves a file and its row one after the other, on two connections, by default (08, F-12) | 3.9 | Change | One transaction on one connection: a file that fails leaves nothing, and no change is without its row | D-73 |
 | Flyway runs a file with `create index concurrently` outside a transaction (08, F-13) | 3.9 | Drop | Not in 0.1. The statement fails in the database, and the start stops | D-73 |
 | Repeatable and undo migrations, callbacks, a baseline, settings for one script | 3.9 | Drop | Not in 0.1. Such a file stops the start, and is never passed over | D-73 |
 | PostgreSQL's JDBC driver uses `sslmode=prefer` unless the address says otherwise (08, P-1) | 3.9 | Keep | The same default | D-72 |
-| The password goes as plain text when the server asks for it: PostgreSQL's client library does so (08, P-2), and its JDBC driver too † | 3.9 | Change | Only when `sslmode` is `require` or stronger, or to this computer. A question for the owner | D-72 |
-| The address, the user and the password of a connection come from the settings † | 3.9 | Keep | The same, and nothing beside them: no variable of the environment that PostgreSQL's client library reads decides a connection (08, P-3) | D-72 |
+| The password goes as plain text when the server asks for it: PostgreSQL's client library does so (08, P-2), and its JDBC driver too † | 3.9 | Change | Only with `sslmode=verify-full`, or to this computer. A question for the owner | D-72 |
+| The address, the user and the password of a connection come from the settings † | 3.9 | Keep | The same, and nothing beside them: no variable of the environment that PostgreSQL's client library reads decides a connection (08, P-3). `PGSERVICE` set is a fault | D-72 |

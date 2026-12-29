@@ -32,7 +32,11 @@ DATA-02 says: a row maps to a described struct, and a missing or mistyped column
 - **Review: the columns are checked once for a result, before its rows.** A driver says the kind and the width of each column. So a
   column that is missing or of the wrong kind is a fault also when the result has no row, or only nulls: the first version found it at
   the first value, which can be in production. A row function has no such check, because nothing says what it will read. The header says
-  to test it with a row.
+  to test it with a row. One check a row function does get: `row.get<std::optional<T>>` looks at the kind of the column before it looks at
+  the value, so a column of text that is read as a whole number is a fault in a row where it is null too.
+- **"Nothing is converted" is a rule for the library, and not for the database.** PostgreSQL rounds a double on its way into a column of
+  whole numbers, and into `numeric` (08, section 5). The library cannot see that, so the rule in `sql.hpp` speaks of the library alone,
+  and `postgres.hpp` says where the database rounds.
 - **Every field needs its column.** Spring leaves a property alone when a class with setters has no column for it, and throws for a
   parameter of a constructor or a record (08, S-3). Here it is a fault in each case, as DATA-02 asks.
 - **A fault names the column, the field and the struct.** `JUMPER-SQL-0002` has the details `column`, `field`, `type`, `column_type` and `why`.

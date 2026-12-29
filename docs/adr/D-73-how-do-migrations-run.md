@@ -48,11 +48,11 @@ database that the Spring probe migrated, started with ours, and the other way ro
 | A location that is not there: it goes on (08, F-15) | The start stops, and the fault gives the whole path that was looked at | A relative path depends on where the program was started. A program that starts with no table fails at its first request |
 | A `.sql` file whose name does not fit: passed over (F-15) | The start stops | `v2_orders.sql` that is skipped without a word is a table that is missing in production |
 | Repeatable, undo and baseline files, callbacks | The start stops | Not in 0.1. A file that is passed over is work that does not happen |
-| `${name}` is replaced, and a name without a value stops Flyway (F-17) | A file that holds `${` stops the start | No word is replaced in 0.1. Such a file would run with the wrong text |
+| `${name}` is replaced, and a name without a value stops Flyway (F-17) | A file that is about to run and holds `${` stops the start. A file that ran is compared by its checksum alone | No word is replaced in 0.1, so a new file with `${` would run with the wrong text. A file that Flyway ran with its replacing switched off can never change again, so a fault for it would lock that folder out for ever |
 | Settings for one script, in a `.sql.conf` file | Such a file stops the start | Not read in 0.1 |
 | The file and its row are saved one after the other, on two connections, by default (F-12) | One transaction on one connection | A crash between the two saves leaves a change without its row. Here it cannot |
 | A file with `create index concurrently` runs outside a transaction (F-13) | The statement fails in the database, and the start stops | 0.1 has no way to run a file outside a transaction |
-| A file that ends its transaction itself | The start stops when the file has run, with `why` as `transaction`. What the file did before that stays, without a row | The library sees it by the state of the session after the script (08, section 5). It cannot undo it |
+| A file that ends its transaction itself | The start stops when the file has run, with `why` as `transaction`. What the file did before that stays, without a row | The library sets a savepoint before the file and releases it after. The release fails when the transaction of the savepoint is gone, also when the file began another one after its `commit` (08, section 5). The state of the session alone would miss that second case. The library cannot undo what was saved |
 
 *Not checked:* the row of Flyway for a file that failed outside a transaction (08, F-14), because 0.1 runs no file outside one.
 
@@ -73,13 +73,17 @@ database that the Spring probe migrated, started with ours, and the other way ro
   a component of the starter, and its start function applies the migrations. A component that takes a `jumper::Migrations&` comes after
   it, by the need alone: `container.hpp` shows that line already. A start function in the phase `application`, which is the default,
   needs nothing. The class has no call in 0.1. Sketch 9 has both cases.
-- **Review: the connection of the migrations is put back like every kept one** (D-70). A file can change its session: a line that empties
-  the search path made the next statement on that connection fail (08, section 5).
+- **The settings of the session are put back before each file, and before its row.** A file can change its session: a line that
+  empties the search path makes the insert into the table of the library fail, and the `create table` of the next file too (08,
+  section 5). Flyway restores the role and the schema before each file (08, F-20). So the library puts the settings back as they were
+  after the login, at both places. It must not lose the lock while it does: on PostgreSQL `reset all` keeps a lock of the session, and
+  `discard all` drops it (08, section 5). That is text of jumper-migrate, for the database that it runs on, as the statement that makes
+  the table is. After the run the connection goes back to the pool like every kept one (D-70).
 - **The keys.** `jumper.flyway.enabled` and `jumper.flyway.locations`, which mean what Spring Boot's keys mean (D-39; 08, F-18), with one
   difference: a location is a folder on the disk. `filesystem:` before a path is read. `classpath:`, Spring's default, is a fault that says
   so: a C++ program has no such place. The default is `db/migration`, from the working folder, as the probe has it.
-- **`check()` needs no database (CLI-02).** It finds a folder that is not there, a file that 0.1 does not run, and two files of one
-  version.
+- **`check()` needs no database (CLI-02).** It finds a folder that is not there, a file that 0.1 does not run by its name, and two files of
+  one version. It does not look for `${`: only the table tells which file is about to run.
 
 ## Does jumper-migrate handle untrusted input or a secret in a new way?
 

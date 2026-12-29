@@ -15,14 +15,21 @@ serialisation failure exist only inside one, and the thin slice, which will try 
 - **It is no transaction handle, and the header says so.** Nothing checks that `commit` was reached. A statement through the client
   meanwhile runs on another connection. TX-01 to TX-08 are promises of jumper-tx.
 - **What is safe already.** A function that ends early commits nothing: with an exception, with a `return`, or as a task that was
-  cancelled. That is the half of TX-02 that loses data when it is wrong. *Review:* one exception is in the header now. A `commit` that
-  was cancelled or lost its connection while it ran may have saved the work.
+  cancelled. That is the half of TX-02 that loses data when it is wrong. One exception is in the header: a `commit` that did not come
+  to its end may have saved the work. A lost connection says so with `answered` as `no`, and `jumper::Cancelled` tells nothing (D-70).
 - **Review: a transaction that failed takes only `rollback`.** PostgreSQL answers the `commit` of a transaction that failed with a rollback,
   and with no error (08, P-10, and section 5; trial 5, point 6). The first version left that to the handle of 0.3: a caller that swallowed
   the failure of a statement and then sent `commit` heard nothing, and had saved nothing. Now the driver reports a failed transaction as a
   state of its own, and the pool remembers it. On such a connection every statement throws `JUMPER-SQL-0004` with `why` as
   `failed_transaction`, and is not sent, unless it begins with the word `rollback`. So a `commit` that would save nothing throws.
   `rollback to savepoint` passes, and the database then says whether the transaction is whole again.
+  - *What the pool reads.* The first word of the statement. White space, comments and capital letters before it do not count.
+  - *What it refuses aloud.* `abort`, which PostgreSQL takes for `rollback`, and `end`, which it takes for `commit`. One word is the rule,
+    and a caller that writes another gets a fault that names `rollback`.
+  - *A `commit` that failed by itself,* as a rule that the database checks at the end can make it. The database has ended the transaction
+    then. The connection still wants its `rollback` before the next `begin`: the pool keeps one rule for every failure in a transaction,
+    and a `rollback` with no transaction open costs one round trip and does no harm.
+  - *A kept connection that broke.* Every later statement on it throws `JUMPER-SQL-0004` with `why` as `lost`, and nothing is sent.
   *Why not send the `commit` and read its answer:* the answer names what was done in PostgreSQL alone, and a rule in the pool is the same
   for every driver. *The cost:* a database in which a failed statement leaves the transaction whole, as MariaDB does, reports
   `in_transaction`, and its `commit` saves the rest. That is what that database does.

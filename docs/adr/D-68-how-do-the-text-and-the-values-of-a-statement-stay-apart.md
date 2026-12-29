@@ -57,6 +57,9 @@ not always there.
   text goes to the database with its names in it (08, S-5). A second `param` with one name replaces the first, as in Spring †.
 - **A list.** A `std::vector` of values becomes `?, ?, ?` for `in (:ids)`, as in Spring. An empty one throws `JUMPER-SQL-0001`: Spring sends
   `in ()`, and the database refuses it (08, S-4). A list stands only inside `in (...)`: `= any(:ids)` wants an array, which is no value here.
+  The fault comes when the statement runs, and only when the text that is sent holds the name. *Why:* the filter that everybody writes
+  is `Sql::when(!ids.empty(), " and id in (:ids)")` with `.param("ids", ids)`, and the value is given in every case. A fault at `param`
+  would refuse exactly that. A text with a zero byte follows the same rule.
 - **The cost if we are wrong.** A program that builds SQL from a configuration, such as a report tool, cannot use this client.
 - **What would reopen it.** The port in 0.3, if it has statements that are built at run time. The typed builder of D-08, which would be
   the better answer for those.
