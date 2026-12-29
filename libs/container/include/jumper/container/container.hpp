@@ -229,20 +229,21 @@ template <bool Asked, class C, bool... L, class... D> constexpr bool constructor
 
 // The base of such a class. The start asks every component and every given object for it, so none is forgotten.
 // It has a virtual function, because Visual Studio gives an empty base class one address in a static_cast and another in a dynamic_cast.
-class collected {
+// The name is long, because every class that derives from it sees the name, and it would hide a user's own.
+class jumper_collected {
 protected:
-    collected() = default;
-    virtual ~collected() = default;
+    jumper_collected() = default;
+    virtual ~jumper_collected() = default;
 };
-using collected_finder = collected* (*)(void* object); // Null in a row: this class can hold none.
+using collected_finder = jumper_collected* (*)(void* object); // Null in a row: this class can hold none.
 
-template <class T> consteval bool hides_collected() noexcept { return std::is_base_of_v<collected, T> && !std::is_convertible_v<T*, collected*>; }
+template <class T> consteval bool hides_collected() noexcept { return std::is_base_of_v<jumper_collected, T> && !std::is_convertible_v<T*, jumper_collected*>; }
 #if defined(__cpp_rtti)
 // Asks the object itself. One of a class that was compiled without run-time type information cannot answer: null, and no crash.
-template <class T> collected* ask_for_collected(void* object) {
+template <class T> jumper_collected* ask_for_collected(void* object) {
 #if defined(_MSC_VER)
     try {
-        return dynamic_cast<collected*>(static_cast<T*>(object));
+        return dynamic_cast<jumper_collected*>(static_cast<T*>(object));
     } catch (const std::bad_typeid&) { // What Visual Studio throws for such an object.
         return nullptr;
     }
@@ -250,15 +251,15 @@ template <class T> collected* ask_for_collected(void* object) {
     // An object with a virtual function begins with a pointer to a table, and the entry before the table is its type (Itanium C++ ABI, 2.5.2).
     const void* const* table = nullptr;
     std::memcpy(&table, object, sizeof table);
-    return table[-1] == nullptr ? nullptr : dynamic_cast<collected*>(static_cast<T*>(object));
+    return table[-1] == nullptr ? nullptr : dynamic_cast<jumper_collected*>(static_cast<T*>(object));
 #endif
 }
 #endif
-// How to find the `collected` of an object that is held as a T. When T has it as a base class, the compiler knows the
+// How to find the `jumper_collected` of an object that is held as a T. When T has it as a base class, the compiler knows the
 // place. When the object may be of a class derived from T, only the object itself knows.
 template <class T, bool MayBeDerived> consteval collected_finder find_collected() noexcept {
-    if constexpr (std::is_convertible_v<T*, collected*>) {
-        return [](void* object) -> collected* { return static_cast<T*>(object); };
+    if constexpr (std::is_convertible_v<T*, jumper_collected*>) {
+        return [](void* object) -> jumper_collected* { return static_cast<T*>(object); };
     } else if constexpr (MayBeDerived && std::is_polymorphic_v<T> && !std::is_final_v<T>) {
 #if defined(__cpp_rtti)
         return &ask_for_collected<T>;
@@ -686,7 +687,8 @@ public:
     /// Adds a component that a function makes, for a constructor that takes values, or for a class that is chosen while the
     /// program starts. The function is a lambda without captures. It takes the listed dependencies by reference, and it
     /// returns a C, or a `std::unique_ptr` to a C or to a class derived from C. A derived class needs a virtual destructor
-    /// in C. An empty `std::unique_ptr` fails the start with JUMPER-CTR-0008, as an exception does.
+    /// in C. An empty `std::unique_ptr` fails the start with JUMPER-CTR-0008, as an exception does. A `std::unique_ptr` to a
+    /// C with a virtual function needs run-time type information, as `jumper::Application::provide` describes.
     ///
     ///     app.add<Greeter>(jumper::deps<GreeterSettings>{}, [](const GreeterSettings& s) { return Greeter{s.words}; });
     template <class C, class F, class... D, class Seen = detail::lists_of<D...>>

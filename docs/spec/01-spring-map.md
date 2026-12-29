@@ -204,7 +204,7 @@ say so: `tests/acceptance/timewarp/answers/problem-details.json`.
 | `server.shutdown=graceful` † | 3.6 | Keep | Always: the server lets requests finish within the time of the stop. There is no `immediate` | D-64 |
 | A `;` in a path, and what follows it in that part, is cut off: `/summary;v=1` is `/summary`. Measured by the judge | 3.7 | Change | 400. A proxy and the server must not read one path in two ways | D-64 |
 | `%2F` and a bad escape in a path give 400 from Tomcat itself, in its own format | 3.7 | Change | 400 as a problem. Measured by the judge, which lists the cases as stricter | D-64 |
-| A bean of the type `Filter` is in the chain by itself | 3.7 | Change | `.as<jumper::Middleware>()` puts it there. Without it the start fails with JUMPER-WEB-0003 | D-61 |
+| A bean of the type `Filter` is in the chain by itself | 3.7 | Change | `.as<jumper::Middleware>()` puts it there. Without it the start fails with JUMPER-WEB-0003. The code names four rare kinds of object that the start does not find | D-61 |
 | A returned `ProblemDetail` or `ResponseEntity` with an error status commits a transaction: only an exception rolls back † | 3.7, 3.9 | Change | A returned `jumper::Problem` rolls back, as a thrown one does (TX-02). A returned `jumper::Response{409}` commits | D-60, D-61 |
 | A handler runs to its end for a client that closed its connection † | 3.7 | Change | The request is cancelled, also when the client only ended its sending side, and no answer is sent (CTX-03) | D-64 |
 | A line break in a query value, `%0A` † | 3.7 | Change | 400. A form with a text area is sent with POST | D-64 |

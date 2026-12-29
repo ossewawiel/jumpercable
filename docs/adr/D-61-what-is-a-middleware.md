@@ -34,8 +34,8 @@ The rest of this record is the proposal. Only the points above are decided.
     `Application::check()` builds nothing, and does not see it. The header says so at the code JUMPER-WEB-0003.
   - *How the start finds such a component (issue #2).* The container holds a component as a `void*`, with no class. So the header writes
     down, while it still knows the class, how to find a middleware in that object. `jumper::Middleware` has a base class
-    `jumper::detail::collected`, and each row of `add`, `provide` and `replace` holds one function, or null:
-    1. The class in the brackets derives from `collected`: the compiler knows the place, and the function is a `static_cast`.
+    `jumper::detail::jumper_collected`, and each row of `add`, `provide` and `replace` holds one function, or null:
+    1. The class in the brackets derives from `jumper_collected`: the compiler knows the place, and the function is a `static_cast`.
     2. The object may be of a derived class, because a function made it as a `std::unique_ptr` or the caller gave it, and the class in the
        brackets has a virtual function: the function asks the object, with a `dynamic_cast`.
     3. Else the row holds null: the object can hold no middleware, or nothing can tell.
@@ -45,17 +45,18 @@ The rest of this record is the proposal. Only the points above are decided.
     virtual base and the thread that built the object make no difference. `web.hpp` lost the member `seat_`.
   - *What this asks of a user.* `provide` and `replace` need the header of the class in the brackets, because a declared class shows no base
     classes. They need run-time type information when that class has a virtual function, and so does a making function that returns a
-    `std::unique_ptr`. That is the default of every compiler, and a `static_assert` says so in a file without it. A private
-    `jumper::Middleware`, or one that is a base class twice, does not compile: the start could not reach it.
+    `std::unique_ptr`. That is the default of every compiler, and a `static_assert` says so in a file without it. When the
+    class in the brackets has `jumper::Middleware` as a private base class or twice, the line does not compile: the start could not reach it.
   - *An object from a library that was built with `-fno-rtti` or `/GR-`.* Its class cannot answer. A bare `dynamic_cast` ends the process
     on GCC and Clang, and throws with Visual Studio. So the header looks first, or catches, and the row then finds nothing. When the class in the brackets has
     its virtual table in such a library, GCC and Clang do not link the program: "undefined reference to typeinfo". The comment of
     `provide` says what to do.
   - *What it does not find.* A middleware behind a class in the brackets that is no middleware itself, when that class has no virtual
-    function, when the object cannot answer, or when the class of the object hides `jumper::Middleware` as a private base.
+    function, when the object cannot answer, or when the class of the object has `jumper::Middleware` as a base class twice, or has it or
+    the class in the brackets as a private base class. The code JUMPER-WEB-0003 names them. `asked.cpp` holds each one.
   - *Shown by a program that runs:* `trials/web-routes/seats/asked.cpp`, against the real headers, on GCC 14, Clang 21 and Visual Studio 2026. The
     two forms, which `seats.cpp` shows slipping through the way of round 3, are refused.
-  - *One interface can use it.* A class with two different `collected` base classes would not compile. A second interface that
+  - *One interface can use it.* A class with two different `jumper_collected` base classes would not compile. A second interface that
     needs the check gets a type argument here first.
   - *What round 3 did, and why it went.* The constructor of `jumper::Middleware` noted its address in a list of the process and in a scope
     around each `make`, and the start compared addresses. It changed no signed header. It missed both forms, because the address of a later
@@ -64,7 +65,7 @@ The rest of this record is the proposal. Only the points above are decided.
     in a chain. That refused a middleware that holds another one, a host with two applications, and a fixture with a fake that it did
     not use. It missed an object given with `provide` when another thread starts the application.
   - *What no check of this kind can do.* It is one check for one interface: every later interface that is collected with `jumper::All`
-    has the same hole until it uses `collected`.
+    has the same hole until it uses `jumper_collected`.
   - *What was tried and not taken.* A function `jumper::middleware<M>(app, deps)` does not refuse `app.add<Login>()`. A base class that
     takes a component of the web starter in its constructor makes the mistake impossible to write, and costs one more parameter in every
     middleware, and a fake that a test can no longer build before the application exists. A base class with one more pure function that

@@ -62,14 +62,14 @@ void Application::give(const detail::given_row& row) {
 
 // What the start of the library does before the port opens. It throws the names that JUMPER-WEB-0003 gives.
 void Application::start() {
-    std::vector<std::pair<std::string, const detail::collected*>> found;
-    std::set<const detail::collected*> chain; // `jumper::All<jumper::Middleware>`.
+    std::vector<std::pair<std::string, const detail::jumper_collected*>> found;
+    std::set<const detail::jumper_collected*> chain; // `jumper::All<jumper::Middleware>`.
     const detail::type_id wanted = &detail::identity<Middleware>;
     const auto look = [&](detail::type_id type, detail::collected_finder finder, void* object) {
 #if defined(NOBODY_ASKS) // Shows that the cases below can fail.
         finder = nullptr;
 #endif
-        if (const detail::collected* one = finder != nullptr ? finder(object) : nullptr) found.emplace_back(type->name, one);
+        if (const detail::jumper_collected* one = finder != nullptr ? finder(object) : nullptr) found.emplace_back(type->name, one);
     };
     for (detail::rows::item& item : state_->list.items) {
         if (item.left_out) continue;
@@ -91,7 +91,11 @@ void Application::start() {
 
 // ---- What a user writes.
 
+struct collected { // A user's own name, which no base class may hide.
+    int number = 0;
+};
 struct Guard : jumper::Middleware {
+    collected own;
     jumper::Task<jumper::Response> handle(jumper::Request, jumper::Next) override;
 };
 struct Other {
@@ -127,6 +131,13 @@ struct Root {
 };
 struct Ticket : virtual Root {}; // Its own table comes from a virtual base.
 struct LoginTicket final : Ticket, Guard {};
+struct GuardA : Guard {};
+struct GuardB : Guard {};
+struct Twice final : Tokens, GuardA, GuardB {};
+struct Private final : Tokens, private Guard {};
+struct Inside final : private Tokens, Guard {
+    void give_to(jumper::Application& app) { app.provide<Tokens>(*this); }
+};
 struct Plain { // No virtual function.
     long count = 0;
 };
@@ -212,6 +223,15 @@ int main() {
     expect("no middleware, and its first member is one", "starts", [](Registry& app) { app.add<Gate>(); }, nothing);
     PlainLogin hidden;
     expect("given as a class without a virtual function: not found", "starts", empty, [&](auto& app) { app.template provide<Plain>(hidden); });
+
+    std::puts("what the header names as not found");
+    Twice twice;
+    expect("given as a Tokens, and a middleware twice", "starts", empty, [&](auto& app) { app.template provide<Tokens>(twice); });
+    expect("made as a Tokens, and a middleware twice", "starts", [](Registry& app) { app.add<Tokens>(jumper::deps<>{}, [] { return std::make_unique<Twice>(); }); }, nothing);
+    Private secret;
+    expect("given as a Tokens, and a middleware privately", "starts", empty, [&](auto& app) { app.template provide<Tokens>(secret); });
+    Inside inside;
+    expect("given as its private base class", "starts", empty, [&](auto& app) { inside.give_to(app); });
 
     std::puts("an object from a library without run-time type information");
     expect("given: it cannot be asked, and nothing crashes", "starts", empty, [&](auto& app) { app.template provide<Untyped>(untyped()); });

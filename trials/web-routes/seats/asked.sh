@@ -11,7 +11,8 @@ flags=(-std=c++20 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno
 "$cxx" "${flags[@]}" -fno-sanitize=vptr -fno-rtti -c -o /tmp/untyped.o "$here/untyped.cpp"
 "$cxx" "${flags[@]}" "${includes[@]}" -o /tmp/asked "$here/asked.cpp" /tmp/untyped.o &
 "$cxx" "${flags[@]}" "${includes[@]}" -DNOBODY_ASKS -o /tmp/nobody "$here/asked.cpp" /tmp/untyped.o &
-wait -n && wait -n
+wait -n
+wait -n
 set +e
 /tmp/asked
 ours=$?

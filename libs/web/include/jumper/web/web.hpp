@@ -313,7 +313,7 @@ private:
 ///     An answer that a middleware makes anew has none, so change the answer of `next`, and do not copy it by hand.
 ///   - After a cancellation nothing may wait. What must be undone then is undone by a destructor that does not wait:
 ///     hold a transaction in an object that rolls back when it is destroyed, and await only the commit.
-class Middleware : public detail::collected {
+class Middleware : public detail::jumper_collected {
 public:
     ~Middleware() override;
     /// Lower runs first on the way in. Negative numbers are for what must see every request, such as a request id.
@@ -348,8 +348,10 @@ inline constexpr Code rival_routes{"JUMPER-WEB-0002"};
 /// another one holds as a member is no component, and neither is an object that a test built and gave to nobody.
 /// `Application::check()` builds nothing, and does not see it. The start reads no object of another application.
 /// It asks each object for its class. So it does not matter which base class comes first, which thread built the object,
-/// or that a making function built a class derived from the one in `add<...>`. An object cannot be asked when the class
-/// in the brackets is no middleware itself, and has no virtual function or was built without run-time type information.
+/// or that a making function built a class derived from the one in `add<...>`. Four kinds of
+/// object are not found, all given or made as a class that is itself no middleware: that class has no virtual function,
+/// or the class of the object was built without run-time type information, has `jumper::Middleware` as a base class
+/// twice, or has it or the class in the brackets as a private base class.
 /// A middleware that another one takes in its constructor is a component, and is refused too: hold it as a member.
 inline constexpr Code middleware_not_listed{"JUMPER-WEB-0003"};
 /// A middleware called `next` twice for one request. Details: `route`.

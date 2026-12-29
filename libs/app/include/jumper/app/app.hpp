@@ -169,8 +169,8 @@ public:
     /// A starter's default for the same type steps aside for the object, as it does for a component that a module adds.
     /// The file that calls it includes the header of the class in the brackets. When that class has a virtual function, the
     /// start asks the object for its whole class (JUMPER-WEB-0003). That needs run-time type information, the default of
-    /// every compiler. GCC and Clang do not link a class from a library that was built with -fno-rtti: "undefined
-    /// reference to typeinfo". Give an object of your own that holds it.
+    /// every compiler. With GCC and Clang, a class whose virtual table is in a library that was built with -fno-rtti
+    /// may not link: "undefined reference to typeinfo". Give an object of your own that holds it.
     template <class I> Application& provide(std::type_identity_t<detail::object_of<I>>& object, std::source_location at = std::source_location::current()) {
         give<I>(&object, false, at);
         return *this;
