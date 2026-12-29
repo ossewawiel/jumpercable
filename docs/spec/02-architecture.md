@@ -79,7 +79,8 @@ somebody else's request. This is a security fault, not only a tracing fault.
 
 ## 3. Shape of user code
 
-This sketch shows intent. It has not been compiled, and phase 2 replaces it with sketches that CI compiles.
+This sketch shows the shape. It leaves out the includes, the bodies, the other types and the field lists. The build compiles the full programs in `examples/`, such as
+`serve-routes.cpp` and `query-a-database.cpp`.
 
 ```cpp
 struct OrderSettings { int max_lines = 100; std::chrono::seconds timeout{5}; };
@@ -92,16 +93,15 @@ public:
 
 void orders(jumper::Registry& app) {           // a module: plain code, one place to read
     app.settings<OrderSettings>("orders");
-    app.add<PgOrderStore>(jumper::deps<jumper::Sql>{}).as<OrderStore>();
+    app.add<PgOrderStore>(jumper::deps<jumper::SqlClient>{}).as<OrderStore>();
     app.add<OrderService>(jumper::deps<OrderStore, OrderSettings>{});
-    app.routes([](jumper::Router& r, OrderService& svc) {
-        r.post("/orders", jumper::allow(jumper::scope("orders:write")),
-               [&](jumper::Body<NewOrder> body) { return svc.place(*body); });
+    jumper::routes(app, [](jumper::Routes<OrderService>& r) {
+        r.route<"POST /orders">(&OrderService::place);
     });
 }
 
 int main(int argc, char** argv) {
-    return jumper::run(argc, argv, jumper::starters::web, jumper::starters::postgres, orders);
+    return jumper::run(argc, argv, jumper::starters::async, jumper::starters::web, jumper::starters::sql, jumper::starters::postgres, orders);
 }
 ```
 

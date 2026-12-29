@@ -3,7 +3,14 @@
 Proposed 2026-12-29 by the designer of issue #1, stage 1.
 Changed again the same day, after a critic, two newcomers and a fact checker tried the headers: the changes carry the word *Review*.
 The facts behind them are in `docs/research/08-data-access-facts.md`, cited here as 08 with the number of a row.
-Not closed: only the owner closes a decision.
+Closed in part on 2026-12-29: only the points directly under the owner's answer. The rest is still a proposal, and only the owner closes it.
+
+**The owner's answer, 2026-12-29:** "Yes to all the questions", to eight questions with a recommendation each, and to the signature of the headers of jumper-sql.
+
+- The settings of the pool keep the word `hikari`.
+- A statement through the client that changes the settings of the session with `set` is refused.
+
+The rest of this record is the proposal. Only the points above are decided.
 
 Contracts: DATA-03, DATA-04, DATA-05, CTX-05.
 
@@ -87,7 +94,7 @@ Contracts: DATA-03, DATA-04, DATA-05, CTX-05.
   A call that waits past the limit throws `no_free_connection`, and the fault has `size`, `in_use`, `opening`, `waiting`, `waited` and `limit`. Its reason says
   the first two in words, which is what the probe reads.
 - **The keys.** `jumper.datasource.url`, `.username`, `.password`, `.hikari.maximum-pool-size` and `.hikari.connection-timeout`. D-39 gives the
-  rule: Spring's key with our first word. *The question:* `hikari` is the name of another project's pool, and ours is not that pool. The
+  rule: Spring's key with our first word. *The question, answered on 2026-12-29: the word stays.* `hikari` is the name of another project's pool, and ours is not that pool. The
   two keys mean here what they mean there, and a settings file of a Spring service works after one word is changed. *The other way:*
   `jumper.datasource.pool.*`, which is honest about the product, and which every ported file gets wrong once. CFG-04 then stops the start
   and names the closest key.

@@ -3,7 +3,7 @@
 Status: every design question from before the headers is closed. Of the records of the first headers, D-38, D-39, D-40, D-41, D-43, D-44 and D-45 are
 closed in part, and D-37, D-42, D-46 and D-47 are still proposals. Of those of jumper-async, D-48 to D-52, D-54, D-56 and D-57 are closed in part,
 and D-53 and D-55 are still proposals. Of those of the web modules, D-58 to D-64 and D-66 are closed in part, and D-65 is still a proposal. Those
-of the data modules, D-67 to D-74, are proposals: see section 2. This file is the index.
+of the data modules, D-67, D-68 and D-70 to D-74 are closed in part, and D-69 is still a proposal. This file is the index.
 Each decision has one record in `docs/adr/`, with the owner's words, the reason, what it rules out and what would reopen it. Only the owner closes or
 reopens a decision.
 
@@ -55,6 +55,7 @@ reopens a decision.
 | Trademark search for "Jumper" and "Jumpercable" (D-18). The first check is done | The owner | No date is set. The repository opens without waiting for it (D-24) |
 | The other points of D-48 to D-57. The headers that follow them are signed | The owner | Before step 7 builds them |
 | The other points of D-58 to D-66. The headers that follow them are signed | The owner | Before step 7 builds them |
+| The other points of D-67 to D-74. The headers of jumper-sql are signed | The owner | Before step 7 builds them |
 
 Issue #14 proposed these records on 2026-12-28, with the headers of stage 1. The owner signed the headers. These two are still proposals:
 
@@ -70,22 +71,14 @@ on 2026-12-29. This one is still a proposal:
 |---|---|---|
 | [D-65](../adr/D-65-does-jumper-net-have-a-public-header-in-0-1.md) | Does jumper-net have a public header in 0.1? | No. D-54 binds its builder |
 
-Stage 1 of issue #1 proposed D-67 to D-74 on 2026-12-29, with the headers of jumper-sql, jumper-postgres and jumper-migrate. The owner signs
-the two headers of jumper-sql (D-09). A critic, two newcomers and a fact checker tried the headers the same day, and each record says what
-changed after that, under the word *Review*. `docs/research/08-data-access-facts.md` has the facts. All eight are proposals:
+Stage 1 of issue #1 proposed D-67 to D-74 on 2026-12-29, with the headers of jumper-sql, jumper-postgres and jumper-migrate. The owner signed
+the two headers of jumper-sql the same day. `docs/research/08-data-access-facts.md` has the facts. This one is still a proposal:
 
 | ID | Question | Recommended |
 |---|---|---|
-| [D-67](../adr/D-67-how-does-a-user-run-sql.md) | How does a user run SQL? | The chain of Spring's `JdbcClient`, in a plain and an awaiting form over one pool. The number of `update()` has one meaning |
-| [D-68](../adr/D-68-how-do-the-text-and-the-values-of-a-statement-stay-apart.md) | How do the text and the values of a statement stay apart? | `jumper::Sql` is made from text in quotes only. No way in for text that was made at run time. A `param` that no part of the text names is a fault |
 | [D-69](../adr/D-69-what-is-a-row-and-what-is-a-value.md) | What is a row, and what is a value? | A struct by the names of its fields, one value, or a row function. Nothing is converted, and a result is checked once. The C++ type of a whole number decides its width. Every session counts in UTC. A field list needs a time |
-| [D-70](../adr/D-70-what-does-a-failure-of-the-database-look-like-and-what-is-the-pool.md) | What does a failure of the database look like, and what is the pool? | The kind is the code of the error, with one for a value that the database cannot take. The keys of the pool keep the word `hikari`. Each time of the pool names its clock |
-| [D-71](../adr/D-71-what-of-a-transaction-is-in-jumper-sql-now.md) | What of a transaction is in jumper-sql now? | One kept connection, with `begin` and `commit` as statements. A transaction that failed takes only `rollback`. The handle waits for jumper-tx |
-| [D-72](../adr/D-72-what-does-the-author-of-a-driver-write.md) | What does the author of a driver write? | One function that must be written and six with a default body, in a header of its own. For PostgreSQL: `sslmode=prefer` by default, a plain password only to a server that was checked, and no variable of the environment decides a connection |
-| [D-73](../adr/D-73-how-do-migrations-run.md) | How do migrations run? | Flyway's versioned files, table, checksum and lock, with everything checked before anything is applied. Where the library differs from Flyway, it stops the start and says so |
-| [D-74](../adr/D-74-what-is-not-in-the-data-headers-and-what-do-they-need.md) | What is not in the data headers, and what do they need? | A time and bytes as kinds of field. A wait for a socket and a start that can see a stop are needs of signed headers. Eight needs of stage 2 are named |
 
-These records are closed in part. The owner decided these points on 2026-12-28, and those of D-58 to D-66 on
+These records are closed in part. The owner decided these points on 2026-12-28, and those of D-58 to D-74 on
 2026-12-29. The record says what is still a proposal:
 
 | ID | Question | Decided |
@@ -106,13 +99,20 @@ These records are closed in part. The owner decided these points on 2026-12-28, 
 | [D-56](../adr/D-56-how-does-one-function-own-tasks-that-it-cannot-count.md) | How does one awaiting function own tasks that it cannot count, and who won? | `jumper::TaskGroup` waits until after 0.1. In `jumper::first`, the first in the list wins a tie, and the result of a loser is thrown away |
 | [D-57](../adr/D-57-which-names-does-jumper-async-keep.md) | Which names does jumper-async keep? | `EventLoops`, `TaskScope`, `Completion` and `plain_handler` |
 | [D-58](../adr/D-58-how-is-a-route-written-and-what-does-a-wrong-handler-say.md) | How is a route written, and what does a wrong handler say? | In 0.1, `--jumper-check` does not see two routes with one path. The start reports them |
-| [D-59](../adr/D-59-what-does-a-handler-take-and-return.md) | What does a handler take and return, and what becomes of a value that a stranger sent? | 406 comes before the handler runs |
+| [D-59](../adr/D-59-what-does-a-handler-take-and-return.md) | What does a handler take and return, and what becomes of a value that a stranger sent? | 406 comes before the handler runs, for a route that returns a struct |
 | [D-60](../adr/D-60-what-does-a-refused-or-failed-request-look-like.md) | What does a refused or failed request look like on the wire? | Every refused value stands in `errors`, with `field` and `rule` |
 | [D-61](../adr/D-61-what-is-a-middleware.md) | What is a middleware, and what does it see of a failure? | A forgotten middleware stops the start. `container.hpp` and `app.hpp` tell the start where to look (issue #2) |
 | [D-62](../adr/D-62-how-does-a-struct-become-json-and-what-does-the-reader-refuse.md) | How does a struct become JSON, and what does the reader refuse? | `\u0000` in a text is refused |
 | [D-63](../adr/D-63-what-are-a-request-and-a-response-and-how-does-a-service-call-another.md) | What are a request and a response, and how does a service call another one? | Every status is an answer, and none throws |
 | [D-64](../adr/D-64-what-does-the-server-refuse-and-limit-by-default.md) | What does the server refuse and limit by default? | A caller that hangs up ends its request. The five default limits, and a refused `;` in a path |
 | [D-66](../adr/D-66-what-is-not-in-the-web-headers-and-what-do-they-need-from-the-foundation.md) | What is not in the web headers, and what do they need from the foundation? | `json_name` in `describe.hpp`. Four judge cases move to the list of stricter answers |
+| [D-67](../adr/D-67-how-does-a-user-run-sql.md) | How does a user run SQL? | `single()` and `optional()` keep their names, although a null value is treated in another way than in Spring |
+| [D-68](../adr/D-68-how-do-the-text-and-the-values-of-a-statement-stay-apart.md) | How do the text and the values of a statement stay apart? | A `param` that the text does not name is a fault |
+| [D-70](../adr/D-70-what-does-a-failure-of-the-database-look-like-and-what-is-the-pool.md) | What does a failure of the database look like, and what is the pool? | The settings of the pool keep the word `hikari`. `set` through the client is refused |
+| [D-71](../adr/D-71-what-of-a-transaction-is-in-jumper-sql-now.md) | What of a transaction is in jumper-sql now? | A kept connection with `begin` and `commit` as statements in 0.1. After a failure, only `rollback` |
+| [D-72](../adr/D-72-what-does-the-author-of-a-driver-write.md) | What does the author of a driver write? | A plain-text password goes only to a server that was checked, or to this computer |
+| [D-73](../adr/D-73-how-do-migrations-run.md) | How do migrations run? | Flyway's own table and rules |
+| [D-74](../adr/D-74-what-is-not-in-the-data-headers-and-what-do-they-need.md) | What is not in the data headers, and what do they need? | A change to `describe.hpp` may be prepared, for a time and bytes. It needs a signature |
 
 ## 3. Assumptions to attack
 

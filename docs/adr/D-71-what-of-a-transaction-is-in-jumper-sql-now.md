@@ -3,7 +3,14 @@
 Proposed 2026-12-29 by the designer of issue #1, stage 1.
 Changed again the same day, after a critic, two newcomers and a fact checker tried the headers: the changes carry the word *Review*.
 The facts behind them are in `docs/research/08-data-access-facts.md`, cited here as 08 with the number of a row.
-Not closed: only the owner closes a decision.
+Closed in part on 2026-12-29: only the points directly under the owner's answer. The rest is still a proposal, and only the owner closes it.
+
+**The owner's answer, 2026-12-29:** "Yes to all the questions", to eight questions with a recommendation each, and to the signature of the headers of jumper-sql.
+
+- 0.1 gives a kept connection, with `begin` and `commit` written as statements. The transaction handle waits for 0.3.
+- After a transaction that failed, a kept connection takes only `rollback`.
+
+The rest of this record is the proposal. Only the points above are decided.
 
 jumper-tx ships in 0.3, and this record does not design it. But two things need a transaction in 0.1: the database probe, whose deadlock and
 serialisation failure exist only inside one, and the thin slice, which will try one. And D-61 fixed the form that jumper-tx must offer:
@@ -91,8 +98,8 @@ today (`examples/wrong/sql_transaction_on_the_client.cpp`).
   A handle that is signed now and changed in 0.3 costs more than three lines of text in a probe.
 - **The cost if we are wrong.** Users of 0.1 write `begin` and `commit` by hand. A caller that swallows a failure must send `rollback`
   before it goes on, and the fault says so. They move to the handle in 0.3 by choice, because the connection stays.
-- **What would reopen it.** The owner's answer to the question below. A thin slice that needs more than one transaction in one place.
-- **The question for the owner.** *Does 0.1 give a kept connection with `begin` and `commit` as text, or the transaction handle of 0.3 already?*
+- **What would reopen it.** A thin slice that needs more than one transaction in one place.
+- **The question that the owner answered on 2026-12-29, as recommended.** *Does 0.1 give a kept connection with `begin` and `commit` as text, or the transaction handle of 0.3 already?*
   *Recommended:* the kept connection. *The cost if wrong:* 0.1 looks poorer beside Spring, and the probe and the thin slice send two words
   by hand.
 - **Rows for the map:** `TransactionTemplate` and `@Transactional` in 0.1.
