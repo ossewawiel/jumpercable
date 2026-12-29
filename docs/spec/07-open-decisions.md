@@ -76,7 +76,7 @@ the two headers of jumper-sql the same day. `docs/research/08-data-access-facts.
 
 | ID | Question | Recommended |
 |---|---|---|
-| [D-69](../adr/D-69-what-is-a-row-and-what-is-a-value.md) | What is a row, and what is a value? | A struct by the names of its fields, one value, or a row function. Nothing is converted, and a result is checked once. The C++ type of a whole number decides its width. Every session counts in UTC. A field list needs a time |
+| [D-69](../adr/D-69-what-is-a-row-and-what-is-a-value.md) | What is a row, and what is a value? | A struct by the names of its fields, one value, or a row function. Nothing is converted, and a result is checked once. The C++ type of a whole number decides its width. Every session counts in UTC. A field list holds a time and bytes with D-83 |
 
 Issue #14 of this repository proposed this record on 2026-12-29. It changes signed headers, so the owner signs it:
 

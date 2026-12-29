@@ -87,7 +87,8 @@ namespace detail {
 struct json_node; // A value that was read. Only the library sees inside.
 
 // A bool, a number, a std::string, a duration, a moment in time, bytes, a struct with a field list, and a std::vector or
-// std::optional of those. A std::vector of char or of unsigned char is neither bytes nor a list of numbers.
+// std::optional of those. A std::vector of char, of signed char, of unsigned char or of char8_t is neither bytes nor a
+// list of numbers.
 template <class T>
 inline constexpr bool can_be_json = std::is_integral_v<T> || std::is_same_v<T, float> || std::is_same_v<T, double> || std::is_same_v<T, std::string> ||
                                     is_duration<T>::value || is_moment<T>::value || described<T>;

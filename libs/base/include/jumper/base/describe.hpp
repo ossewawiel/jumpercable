@@ -432,8 +432,8 @@ template <auto Pointer, class... Options> consteval auto field(Options... option
                   "std::chrono::sys_time<std::chrono::milliseconds>. A time of another clock, a time without a zone and a time that is "
                   "counted in fractions are none");
     static_assert(refused != detail::no_field::small_numbers,
-                  "jumper: bytes are a std::vector<std::byte>. A std::vector of char, of unsigned char or of char8_t is neither bytes nor a list of "
-                  "numbers: for a list of small numbers, write std::vector<int>");
+                  "jumper: bytes are a std::vector<std::byte>. A std::vector of char, of signed char, of unsigned char or of char8_t is neither "
+                  "bytes nor a list of numbers: for a list of small numbers, write std::vector<int>");
     static_assert(!is_field || known, "jumper: after field<&T::name> come a description in quotes, named{...}, json_name{...}, secret, required, bytes, or a rule: "
                                       "at_least(1), at_most(99), not_empty, not_blank, size(1, 30)");
     static_assert(fitting, "jumper: this rule does not fit the type of the field. A number takes at_least(1) and at_most(99), a float or a double also "
