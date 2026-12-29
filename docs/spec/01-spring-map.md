@@ -213,7 +213,8 @@ say so: `tests/acceptance/timewarp/answers/problem-details.json`.
 | A controller without the web starter on the class path: the program starts and serves nothing † | 3.7 | Change | Routes without `jumper::starters::web` stop the start with JUMPER-CTR-0001 | D-58 |
 
 Issue #1, stage 1, proposed these rows with the records D-67 to D-74, on 2026-12-29, with the headers of jumper-sql, jumper-postgres and
-jumper-migrate. Every row is a proposal. The same day a fact checker read the code of Spring, HikariCP, Flyway and PostgreSQL at their
+jumper-migrate. The owner signed the headers of jumper-sql the same day and decided some of these points: the records say which. Everything else in
+these rows is a proposal. The same day a fact checker read the code of Spring, HikariCP, Flyway and PostgreSQL at their
 release tags: `docs/research/08-data-access-facts.md` has what was read, with its links. A row cites it as 08 with the number of a fact.
 A row with † is still from the designer's memory. Check such a row before the owner closes it.
 

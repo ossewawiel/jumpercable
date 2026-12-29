@@ -3,7 +3,13 @@
 Proposed 2026-12-29 by the designer of issue #1, stage 1. Changed the same day, after a newcomer wrote a program from the headers alone.
 Changed again the same day, after a critic, two newcomers and a fact checker tried the headers: the changes carry the word *Review*.
 The facts behind them are in `docs/research/08-data-access-facts.md`, cited here as 08 with the number of a row.
-Not closed: only the owner closes a decision.
+Closed in part on 2026-12-29: only the points directly under the owner's answer. The rest is still a proposal, and only the owner closes it.
+
+**The owner's answer, 2026-12-29:** "Yes to all the questions", to eight questions with a recommendation each, and to the signature of the headers of jumper-sql.
+
+- The PostgreSQL driver sends a plain-text password only to a server whose identity was checked, or to this computer.
+
+The rest of this record is the proposal. Only the points above are decided.
 
 D-32 wants PostgreSQL now and MariaDB next. D-55 says how something outside the library ends a wait: with a `jumper::Completion`.
 

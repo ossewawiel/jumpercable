@@ -3,7 +3,14 @@
 Proposed 2026-12-29 by the designer of issue #1, stage 1.
 Changed again the same day, after a critic, two newcomers and a fact checker tried the headers: the changes carry the word *Review*.
 The facts behind them are in `docs/research/08-data-access-facts.md`, cited here as 08 with the number of a row.
-Not closed: only the owner closes a decision.
+Closed in part on 2026-12-29: only the points directly under the owner's answer. The rest is still a proposal, and only the owner closes it.
+
+**The owner's answer, 2026-12-29:** "Yes to all the questions", to eight questions with a recommendation each, and to the signature of the headers of jumper-sql.
+
+- The settings of the pool keep the word `hikari`.
+- A statement through the client that changes the settings of the session with `set` is refused.
+
+The rest of this record is the proposal. Only the points above are decided.
 
 Contracts: DATA-03, DATA-04, DATA-05, CTX-05.
 

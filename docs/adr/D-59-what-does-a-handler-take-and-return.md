@@ -5,7 +5,9 @@ only the points directly under the owner's answer. The rest is still a proposal,
 
 **The owner's answer, 2026-12-29:** "Yes to all seven design questions as you recommend them", and the signature of the headers.
 
-- A request that cannot be answered in a format that its caller accepts gets 406 before the handler runs, and changes nothing.
+- A request that cannot be answered in a format that its caller accepts gets 406 before the handler runs, and changes nothing. This holds for a
+  route that returns a struct. *Corrected on 2026-12-29 with the owner's yes:* the first wording promised it for every route, and the signed `web.hpp`
+  does not. A handler that returns `jumper::Response` checks the `accept` header itself, before it changes anything.
 
 The rest of this record is the proposal. Only the points above are decided.
 
