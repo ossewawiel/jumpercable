@@ -781,8 +781,8 @@ public:
     ///
     ///     db_.sql("select id, last_name, city from owners where last_name like :start").param("start", start + "%").query<Owner>().list()
     ///
-    /// Such a statement leaves nothing on its connection for the next caller, and the library cannot check that: `set`,
-    /// `set role`, a lock of the session and a temporary table stay where they were made. They belong on a kept
+    /// Such a statement must leave nothing on its connection for the next caller, and the library cannot check that:
+    /// `set`, `set role`, a lock of the session and a temporary table stay where they were made. They belong on a kept
     /// connection, which is put back as it was when it is given back. One thing is checked: a statement that leaves a
     /// transaction open, such as `begin`, throws JUMPER-SQL-0004 (`why` is `transaction_left_open`), and the pool
     /// undoes that transaction.

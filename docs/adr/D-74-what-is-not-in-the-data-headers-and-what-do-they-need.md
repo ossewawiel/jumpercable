@@ -70,8 +70,9 @@ somebody else fixed, and `describe.hpp` says that `json_name` does that.
    waits for that. The pool and the migrations use the phases and the stop functions as they are (D-43).
 5. **Review. What the newcomers asked of other headers,** as notes for their owners, and nothing that these headers wait for:
    `config.hpp` shows no `application.yaml`, and says in no sentence that a secret comes from the environment, as `JUMPER_DATASOURCE_PASSWORD`.
-   `jumper::Config{}` gives the compiler's own words, and no sentence that names `Config::of`. And plain code has no pause that ends when its
-   work is cancelled, which a retry after a deadlock wants.
+   `jumper::Config{}` gives the compiler's own words, and no sentence that names `Config::of`. Plain code has no pause that ends when its
+   work is cancelled, which a retry after a deadlock wants. And no header says whether a key such as `jumper.flyway.locations` stops the
+   start of a program that does not list the starter of that key (CFG-04): a settings file that several programs share needs the answer.
 
 ## 3. What stage 2 needs from these headers
 
