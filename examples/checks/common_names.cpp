@@ -16,13 +16,17 @@ int route, routes, handler, request, response, answer, body, query, path, method
 int component, marks, place, taken, last, node, nesting, url, title, detail, errors, refused, problem, order;
 int held, column, columns, whole, moment, duration, all, statement, sql, db, connection, driver, session, address;
 int password, username, affected, after, said, constraint, sqlstate, marker, opened, version, file, location, fitted, numerator, denominator;
+int span, spans, telemetry, counter, histogram, unit, sum, point, points, attribute, attributes, took, pointed, health, details, recorded, passing;
 
 #include <jumper/app/app.hpp>
 #include <jumper/async/async.hpp>
 #include <jumper/migrate/migrate.hpp>
+#include <jumper/ops/ops.hpp>
 #include <jumper/postgres/postgres.hpp>
 #include <jumper/sql/driver.hpp>
 #include <jumper/sql/sql.hpp>
+#include <jumper/telemetry/telemetry.hpp>
+#include <jumper/test/test.hpp>
 #include <jumper/web/web.hpp>
 
 int common_names_are_used() { return names + count + size + value + first + next + low + high; }

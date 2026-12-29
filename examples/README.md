@@ -25,6 +25,14 @@ Each file is one task, written as a user writes it. Start from the file whose na
 | Query a database | `query-a-database.cpp` | The common case of SQL: `jumper::SqlClient` and its awaiting form, values under names, rows as structs, a filter that is not always there, one connection for several statements |
 | Handle a failure of the database | `handle-a-database-failure.cpp` | **A failure:** a duplicate key that becomes a 409, a statement with a time limit, and what the report says when no connection is free |
 | Test code that uses the database | `test-against-a-database.cpp` | **A test:** a check with no database, a test database with the real migrations, work that leaves no row behind, and an edited migration that stops the start |
+| Trace and measure work of your own | `trace-and-measure-your-own-work.cpp` | The common case of telemetry: what the starter records with no code, and a span, a counter and a duration of the program's own |
+| Test what a request left behind | `test-what-was-traced-and-counted.cpp` | **A test:** the span and the duration of a request, a caller's trace that goes on. **A failure:** a collector that is not there |
+| Report health | `report-health.cpp` | The common case of operations: the probes with no code, a health check of the program's own, and the settings that put it into readiness |
+| Take a service out of traffic | `refuse-traffic-while-a-dependency-is-down.cpp` | **A failure:** a declared dependency is down, readiness answers 503, liveness stays 200, and the caller learns no reason |
+| Change a log level while the service runs | `change-a-log-level-while-running.cpp` | **A test:** the one action of the management endpoints, what switches it on, and what a wrong call gets |
+| Test a service over HTTP, in ten lines | `test-a-service-in-ten-lines.cpp` | **A test:** `jumper::TestApplication`: a free port, one component replaced, a call, and the log line of the handler |
+| Test one layer alone | `test-a-slice.cpp` | **A test:** a shorter list of modules, and `provide` for what they need. **A failure:** a slice that lacks a component |
+| Test two services together | `test-two-services-together.cpp` | **A test:** two applications in one process, a stand-in for a called service, and one trace across both |
 
 - A program includes `<jumper/jumper.hpp>`: the five foundation modules in one include.
 - A program that awaits also includes `<jumper/async/async.hpp>`, and lists `jumper::starters::async` in `main`.
@@ -33,6 +41,9 @@ Each file is one task, written as a user writes it. Start from the file whose na
 - A program that uses a database includes `<jumper/sql/sql.hpp>` and the header of its driver, `<jumper/postgres/postgres.hpp>`, and lists
   `jumper::starters::sql` and `jumper::starters::postgres`. With `<jumper/migrate/migrate.hpp>` and `jumper::starters::migrate`, the start applies the SQL files
   in `db/migration`. Only the author of a driver includes `<jumper/sql/driver.hpp>`.
+- A program that sends traces and metrics includes `<jumper/telemetry/telemetry.hpp>` and lists `jumper::starters::telemetry`. A program that
+  serves the probes and the other management endpoints includes `<jumper/ops/ops.hpp>` and lists `jumper::starters::ops`.
+- A test includes `<jumper/test/test.hpp>` and builds a `jumper::TestApplication` from the list of `main`. It needs no test framework and brings none.
 - `shop/` is the domain that the examples share. It includes no `jumper` header (P-02). Its field lists sit beside it, in `shop_fields.hpp`.
 - `sketches/` holds the short sketches from which the headers were derived (AG-01), one file for each module.
 - `wrong/` holds one file for each likely mistake. Each must fail to compile, in the line that ends with `// wrong`, with the words of its first
