@@ -51,7 +51,7 @@ public:
             // error.report() is, in the log and never in an answer:
             //   JUMPER-SQL-0005: the database refused the statement: a value is there already
             //     constraint=account_email sqlstate=23505 answered=yes
-            // It also has `said`, the database's own sentence, which is left out here: it holds the address.
+            // It also has `said`, the database's own sentence, which is left out here.
             const jumper::Fault::Detail* rule = error.faults().front().detail("constraint");
             throw jumper::Problem{409, rule && rule->value == "account_email" ? "This address has an account already." : "The account is there already."};
         }
