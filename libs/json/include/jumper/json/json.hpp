@@ -10,7 +10,7 @@
 // What is written:
 //   - A struct becomes an object, with one member for each field of its list, in the order of the list. The field
 //     `time_to_pay` is the member `timeToPay`, `line_2` is `line2`, and `named{"house_number"}` gives `houseNumber`. For a name that
-//     somebody else fixed, such as `event_id`, see `named` in <jumper/base/describe.hpp>. A field that the list skips
+//     somebody else fixed, such as `event_id`, see `json_name` in <jumper/base/describe.hpp>. A field that the list skips
 //     is not written.
 //   - An empty std::optional is written as `null`. A field marked `secret` is written as `"******"`, to whoever
 //     gets the text: a struct that carries a secret to another service has a field without that mark.
