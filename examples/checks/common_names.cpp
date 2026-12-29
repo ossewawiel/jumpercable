@@ -14,7 +14,7 @@ int task, tasks, scope, limit, grace, context, work, pool, call, children, child
 int within, inner, identity, trace, subject, before, argument, kind, more, all_of_them, continuation, parent, blocked, timer, loop;
 int route, routes, handler, request, response, answer, body, query, path, method, status, header, headers, line, part, braces, letters, facts;
 int component, marks, place, taken, last, node, nesting, url, title, detail, errors, refused, problem, order;
-int held, column, columns, whole, read, moment, duration, all, statement, sql, db, connection, driver, session, address;
+int held, column, columns, whole, moment, duration, all, statement, sql, db, connection, driver, session, address;
 int password, username, affected, after, said, constraint, sqlstate, marker, opened, version, file, location, fitted, numerator, denominator;
 
 #include <jumper/app/app.hpp>

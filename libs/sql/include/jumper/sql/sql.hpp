@@ -206,8 +206,8 @@ struct sql_named {
 };
 // One statement before it runs: where it runs, its text and its values. Plain data that the library reads.
 struct sql_call {
-    sql_pool* pool = nullptr;
-    std::shared_ptr<sql_held> held; // Null: any connection of the pool.
+    sql_pool* pool = nullptr;       // Set for a statement of a client.
+    std::shared_ptr<sql_held> held; // Set for a statement of a kept connection. Both null: that connection was moved from, which is JUMPER-SQL-0004.
     Sql text;
     std::vector<sql_named> values;
     std::chrono::nanoseconds limit{0}; // 0: none of its own.
@@ -372,8 +372,11 @@ template <class F> using sql_row_of = std::remove_cvref_t<std::invoke_result_t<F
 
 // The sentences that the calls below share.
 template <class T> constexpr bool sql_value_checked() {
+    constexpr bool typed = !std::same_as<T, std::nullopt_t>;
     constexpr bool fits = sql_can_be_sent<T> || sql_is_list_of_values<T>;
-    static_assert(fits, "jumper: a value for a statement is a bool, a whole number, a double, a text, a std::chrono::system_clock::time_point, a "
+    static_assert(typed, "jumper: a null needs a type, because the database asks what it would have been. Give the std::optional that holds the value, "
+                         "or an empty one: std::optional<long long>{}");
+    static_assert(!typed || fits, "jumper: a value for a statement is a bool, a whole number, a double, a text, a std::chrono::system_clock::time_point, a "
                         "std::vector<std::byte>, a std::optional of those, or a std::vector of those for `in (:name)`. Write an enum as its word, and "
                         "give the fields of a struct with .param_source(object)");
     return fits;
