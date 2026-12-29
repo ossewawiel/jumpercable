@@ -1,0 +1,39 @@
+# D-67. How does a user run SQL?
+
+Proposed 2026-12-29 by the designer of issue #1, stage 1. Not closed: only the owner closes a decision.
+
+- **The proposal.** A statement is one chain: `db.sql("...").param("id", id).query<Owner>().list()`. The names are those of Spring's
+  [`JdbcClient`](https://docs.spring.io/spring-framework/reference/data-access/jdbc/core.html#jdbc-JdbcClient): `sql`, `param`, `query`, `list`, `single`,
+  `optional`, `update`. `param_source(object)` is its `paramSource`. A class asks for `jumper::SqlClient` in plain code, and for
+  `jumper::AwaitingSqlClient` in awaiting code. Both use one pool and one driver (D-30, D-53).
+- **Why Spring's names.** `01-spring-map.md` already says "Keep" for `JdbcClient`. Each of the seven calls does here what it does there, so the
+  name is a promise that holds (D-28). timewarp, the first judge, uses exactly these calls: sketches 1 to 4 of `examples/sketches/sql.cpp`
+  are its five classes, call for call. An agent that knows Spring writes the chain without a look at the header.
+- **Why a chain, and not one call with everything.** `db.list<Owner>("...", {{"id", id}})` is fewer classes. It was not chosen for three
+  reasons. The guess of an agent is the chain. A value of any type in a braced list needs a type of its own, which the chain does not.
+  And a statement that gets one value only sometimes is a chain that stops and goes on, as `SummaryEventRepository` of timewarp does.
+- **Two forms, as twins.** `SqlClient`, `SqlStatement`, `SqlQuery<T>` and `SqlConnection` each have an awaiting twin with the same calls.
+  In the awaiting twin, each call that goes to the database gives a `jumper::Task`. `HttpClient` and `AwaitingHttpClient` do the same (D-63).
+  *The other way,* one template with a parameter for the form, halves the text of the header. The compiler would then name
+  `jumper::SqlStatementOf<jumper::detail::awaiting>` in every message, and each comment would say "or a task of it". Twins read better.
+- **A task owns its statement.** `list()` of the awaiting form copies the text and the values into the task. So
+  `return db_.sql("...").param("id", id).query<Owner>().list();` from a plain function is safe, and so is `jumper::all` over two
+  statements (sketch 8). Trial 5, point 11, found the wrapper that dies before its work starts. This form has no such wrapper.
+- **A statement is a value.** A copy has its own values. It may run more than once. `param` changes it and returns it, so a statement
+  can be kept in a variable and given a value later.
+- **`update()` runs any statement.** It returns the number of rows that the database reports, and drops rows that come back. So one call
+  runs `begin`, `select pg_advisory_lock(7)` and a `call`. Spring's `update` on PostgreSQL fails for a statement that returns rows †.
+  *The cost if we are wrong:* a `select` that somebody ends with `update()` by mistake returns 0 and no error. The compiler warns when
+  a `query` is not ended, and `[[nodiscard]]` stands on `list`, `single` and `optional`.
+- **A new row's id** comes back with `insert ... returning id` and `.query<long long>().single()`. Spring's `KeyHolder` is not there.
+- **Two starters.** `jumper::starters::sql` has the pool and the clients. `jumper::starters::postgres` has the driver. *Why two:* a starter is
+  one link target with one capability (D-15), and the starter of a driver is then one line: sketch 10. A program without a driver fails
+  at the start, and the fault says that nothing gives a `jumper::SqlDriver`. *The cost:* one more word in `main`.
+- **What a wrong call says.** `db.query(...)`, `db.update(...)` and `db.execute(...)`, the calls of Spring's `JdbcTemplate`, do not compile, and
+  the sentence gives the chain. So do `db.begin()` and `db.transaction(...)`, with the sentence of D-71, and `param(value)` without a name
+  (AG-07). `examples/wrong/sql_*.cpp` holds each.
+- **The cost if we are wrong.** Eight classes for one idea. If the chain proves too long for the common case, a short form such as
+  `db.single<Owner>("...", ...)` is an addition.
+- **What would reopen it.** A judge whose data access does not fit the chain, or agents that keep writing another form.
+- **Rows for the map:** the calls of `JdbcTemplate`; `update` for a statement that returns rows; `KeyHolder`; values without a name.
+- **Where it shows:** `<jumper/sql/sql.hpp>`, `examples/query-a-database.cpp`, `examples/sketches/sql.cpp`.

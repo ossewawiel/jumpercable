@@ -2,8 +2,8 @@
 
 Status: every design question from before the headers is closed. Of the records of the first headers, D-38, D-39, D-40, D-41, D-43, D-44 and D-45 are
 closed in part, and D-37, D-42, D-46 and D-47 are still proposals. Of those of jumper-async, D-48 to D-52, D-54, D-56 and D-57 are closed in part,
-and D-53 and D-55 are still proposals. Of those of the web modules, D-58 to D-64 and D-66 are closed in part, and D-65 is still a proposal: see
-section 2. This file is the index.
+and D-53 and D-55 are still proposals. Of those of the web modules, D-58 to D-64 and D-66 are closed in part, and D-65 is still a proposal. Those
+of the data modules, D-67 to D-74, are proposals: see section 2. This file is the index.
 Each decision has one record in `docs/adr/`, with the owner's words, the reason, what it rules out and what would reopen it. Only the owner closes or
 reopens a decision.
 
@@ -69,6 +69,20 @@ on 2026-12-29. This one is still a proposal:
 | ID | Question | Recommended |
 |---|---|---|
 | [D-65](../adr/D-65-does-jumper-net-have-a-public-header-in-0-1.md) | Does jumper-net have a public header in 0.1? | No. D-54 binds its builder |
+
+Stage 1 of issue #1 proposed D-67 to D-74 on 2026-12-29, with the headers of jumper-sql, jumper-postgres and jumper-migrate. The owner signs
+the two headers of jumper-sql (D-09). All eight are proposals:
+
+| ID | Question | Recommended |
+|---|---|---|
+| [D-67](../adr/D-67-how-does-a-user-run-sql.md) | How does a user run SQL? | The chain of Spring's `JdbcClient`, in a plain and an awaiting form over one pool |
+| [D-68](../adr/D-68-how-do-the-text-and-the-values-of-a-statement-stay-apart.md) | How do the text and the values of a statement stay apart? | `jumper::Sql` is made from text in quotes only. No way in for text that was made at run time |
+| [D-69](../adr/D-69-what-is-a-row-and-what-is-a-value.md) | What is a row, and what is a value? | A struct by the names of its fields, one value, or a row function. Nothing is converted. A field list needs a time |
+| [D-70](../adr/D-70-what-does-a-failure-of-the-database-look-like-and-what-is-the-pool.md) | What does a failure of the database look like, and what is the pool? | The kind is the code of the error. The keys of the pool keep the word `hikari` |
+| [D-71](../adr/D-71-what-of-a-transaction-is-in-jumper-sql-now.md) | What of a transaction is in jumper-sql now? | One kept connection, with `begin` and `commit` as statements. The handle waits for jumper-tx |
+| [D-72](../adr/D-72-what-does-the-author-of-a-driver-write.md) | What does the author of a driver write? | Five waits and three facts, in a header of its own. `sslmode=prefer` by default for PostgreSQL |
+| [D-73](../adr/D-73-how-do-migrations-run.md) | How do migrations run? | Flyway's files, Flyway's table and Flyway's checksum, under a lock, with everything checked before anything is applied |
+| [D-74](../adr/D-74-what-is-not-in-the-data-headers-and-what-do-they-need.md) | What is not in the data headers, and what do they need? | A time and bytes as kinds of field. Seven needs of stage 2 are named |
 
 These records are closed in part. The owner decided these points on 2026-12-28, and those of D-58 to D-66 on
 2026-12-29. The record says what is still a proposal:

@@ -211,3 +211,37 @@ say so: `tests/acceptance/timewarp/answers/problem-details.json`.
 | `RestClient` has no time limit unless one is set † | 3.7 | Change | `jumper.http.client.timeout`, 10s | D-63 |
 | The client keeps connections and uses them again † | 3.7 | Change | A connection for each call in 0.1 | D-63 |
 | A controller without the web starter on the class path: the program starts and serves nothing † | 3.7 | Change | Routes without `jumper::starters::web` stop the start with JUMPER-CTR-0001 | D-58 |
+
+Issue #1, stage 1, proposed these rows with the records D-67 to D-74, on 2026-12-29, with the headers of jumper-sql, jumper-postgres and
+jumper-migrate. Every row is a proposal. A row with † describes Spring, HikariCP or Flyway from the designer's memory of their documentation.
+Check such a row against the documentation before the owner closes it.
+
+| Spring | Section | Verdict | Jumpercable | Record |
+|---|---|---|---|---|
+| `JdbcClient`: `sql`, `param`, `paramSource`, `query`, `list`, `single`, `optional`, `update` | 3.9 | Keep | The same calls, with the same meaning: `param_source` for `paramSource`. `jumper::SqlClient` in plain code, `jumper::AwaitingSqlClient` in awaiting code | D-67 |
+| `JdbcTemplate`: `query`, `queryForObject`, `update`, `execute` | 3.9 | Drop | One client. Each of those calls does not compile, and the sentence gives the chain | D-67 |
+| `sql(String)`: the text may be built while the program runs | 3.9 | Change | `jumper::Sql` is made from text in quotes only. A `std::string` does not compile (DATA-01) | D-68 |
+| A value without a name, for `?` | 3.9 | Drop | Names only | D-68 |
+| A filter that is not always there is joined as a `String` | 3.9 | Change | `jumper::Sql::when(condition, " and city = :city")`, and the value is given in every case | D-68 |
+| A collection for `in (:ids)` becomes a list of markers | 3.9 | Keep | A `std::vector` does the same. An empty one is `JUMPER-SQL-0001`: Spring sends `in ()`, and the database refuses it † | D-68 |
+| `update()` for a statement that returns rows fails with PostgreSQL's driver † | 3.9 | Change | `update()` runs any statement and drops its rows | D-67 |
+| `KeyHolder` for the id that the database made | 3.9 | Drop | `insert ... returning id`, and `.query<long long>().single()` | D-67 |
+| A row becomes a record or a class by the names of its columns, and a property without a column is left alone in a class with setters † | 3.9 | Change | Every field needs its column. A fault names the column, the field and the struct (DATA-02) | D-69 |
+| A column is converted to the type of the property where a conversion exists † | 3.9 | Change | Nothing is converted. A column of another kind is a fault, and the statement casts | D-69 |
+| `LocalDate`, `LocalDateTime`, `UUID`, arrays and JSON as values | 3.9 | Change | Text in 0.1, with a cast in the statement. A moment in time is `std::chrono::system_clock::time_point` and `timestamptz` | D-69 |
+| A failure is caught by its class: `DuplicateKeyException` | 3.9 | Change | By its code: `error.code() == jumper::codes::duplicate_key`. The database's code is the detail `sqlstate` | D-70 |
+| A broken reference is a `DataIntegrityViolationException`, like every other broken rule | 3.9 | Change | `broken_reference` is a kind of its own (DATA-03) | D-70 |
+| A statement of a request whose client went away runs to its end † | 3.9 | Change | The database is asked to give it up (DATA-05) | D-70 |
+| `JdbcTemplate.setQueryTimeout`, in seconds, and `spring.jdbc.template.query-timeout` | 3.9 | Change | `timeout(...)` on one statement. The limit of the request holds for every statement (CTX-05) | D-70 |
+| `spring.datasource.url`, `username`, `password` | 3.9 | Keep | `jumper.datasource.*`. The address is read with `jdbc:` before it and without | D-70 |
+| `spring.datasource.hikari.maximum-pool-size`, 10, and `connection-timeout`, 30s | 3.9 | Keep | `jumper.datasource.hikari.*`, with the same defaults. The word `hikari` is a question for the owner | D-70 |
+| HikariCP opens every connection of the pool at the start † | 3.9 | Change | One at the start, the others when they are needed. One that nobody used for 10 minutes is closed | D-70 |
+| The other settings of HikariCP | 3.9 | Drop | Not in 0.1 | D-74 |
+| `TransactionTemplate` and `@Transactional`, in 0.1 | 3.8 | Change | Until jumper-tx: `db.connection()`, with `begin` and `commit` as statements. A connection that comes back with a transaction open is undone | D-71 |
+| `spring.flyway.locations`, `classpath:db/migration` | 3.9 | Change | `jumper.flyway.locations`, `db/migration`: a folder on the disk. `filesystem:` is read, `classpath:` is a fault | D-73 |
+| Flyway's table `flyway_schema_history` and its checksum | 3.9 | Keep | The same table and the same checksum, so a database of a Spring service goes on. A question for the owner | D-73 |
+| Flyway warns about a location that is not there † | 3.9 | Change | It stops the start | D-73 |
+| Flyway skips a file whose name does not fit † | 3.9 | Change | A `.sql` file in the folder that is no versioned migration stops the start | D-73 |
+| Flyway replaces `${name}` in a file † | 3.9 | Drop | The file goes to the database unchanged | D-73 |
+| Repeatable and undo migrations, callbacks, a baseline | 3.9 | Drop | Not in 0.1 | D-73 |
+| PostgreSQL's JDBC driver uses `sslmode=prefer` unless the address says otherwise † | 3.9 | Keep | The same default. A question for the owner | D-72 |
