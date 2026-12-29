@@ -112,5 +112,6 @@ A stop rule names a measurement and the action that follows it. The owner decide
 
 - "Spring" does not appear in a product name, package, namespace, macro or domain. Comparison in prose is allowed
   and carries the trademark notice. Rules: `research/01`, section 1.3.
-- The first check of the name "Jumpercable" is done. The trademark question (D-18) closes before anything goes public.
+- The first check of the name "Jumpercable" is done. The full trademark search (D-18) is still open. The
+  owner decided on 2026-12-29 that the repository opens without waiting for it (D-24).
 - Spring's documentation is paraphrased and linked. It is never pasted.

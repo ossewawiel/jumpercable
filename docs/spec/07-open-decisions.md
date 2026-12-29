@@ -52,7 +52,7 @@ reopens a decision.
 | Open | Who | Due |
 |---|---|---|
 | The other points of D-37 to D-47. The four headers that follow them are signed | The owner | Before step 7 builds them |
-| Trademark search for "Jumper" and "Jumpercable" (D-18). The first check is done | The owner | Before Jumpercable goes public |
+| Trademark search for "Jumper" and "Jumpercable" (D-18). The first check is done | The owner | No date is set. The repository opens without waiting for it (D-24) |
 | The other points of D-48 to D-57. The headers that follow them are signed | The owner | Before step 7 builds them |
 | The other points of D-58 to D-66. The headers that follow them are signed | The owner | Before step 7 builds them |
 | The change to `container.hpp` that closes the two rare forms of a forgotten middleware (D-61) | The owner signs it | Before 0.1 is released |
