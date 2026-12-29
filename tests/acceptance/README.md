@@ -68,6 +68,19 @@ A run that is killed leaves containers behind. Remove them with `docker rm -f -v
 even with its switch on. There a port keeps Spring's status and sends only the standard members. `detail` may be left out or repeat the title,
 so nothing from inside the program can leak.
 
+**Where a port may differ from Spring.** `stricter_answers` in `requests.json` gives four cases one more right answer, with its rule and the
+reason. The owner agreed to each (D-66, section 4). A port gives the answer above or this one, checked in full, and nothing between the two.
+
+| Case | Also right |
+|---|---|
+| `route-path-parameter` | 400 as a problem without `instance`: a `;` in a path is refused |
+| `events-database-refuses` | 400 as a problem: `\u0000` in a JSON text is refused. The other right answer is 500 as a problem, not Spring's older body |
+| `employee-object-for-text` | The same problem, with `errors`: one entry, with `field` `name` and `rule` `text` |
+| `employee-new-accept-xml-again` | 201 with the employee, but only when `employee-new-accept-xml` was answered 406 |
+
+The requests share one database, so a stricter answer could change a later one. These four change none. The employee `E-025` is there after
+the last case in both ways. The refused event is stored in neither. Its batch holds nothing else, and the original counts nothing for it.
+
 **Which contract is blamed.** A wrong status or `Allow` header counts against the behaviour, such as WEB-06. A wrong format counts against
 WEB-05. The correlation id is timewarp's own feature, and an extra header such as `Server` comes from a library. Both are reported under
 `timewarp`, not under a contract. One thing in a header does count against WEB-05: an error whose header tells the caller about files, types, SQL
@@ -99,8 +112,10 @@ python tests/acceptance/lifecycle.py --program "<command>" --kind <kind> --metad
 The reference runs in a container. Another program runs directly, on Windows or Linux. Each run has its own working folder, so write every path
 after the first word of the command in full. A normal run takes half a minute.
 
+Two scenarios judge events (APP-07). They do not look at the order of the listeners, because there a port differs from Spring (D-40, D-44).
+
 `stricter` in `probe/scenarios.json` lists where a port must differ from Spring: it ends with 0 after a stop request, where Java ends with 143
-(APP-02). On Windows the stop request is Ctrl+Break.
+(APP-02), also after an event. On Windows the stop request is Ctrl+Break.
 
 ## The database probe
 

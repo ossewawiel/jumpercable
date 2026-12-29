@@ -32,10 +32,10 @@ IGNORED = {name.lower() for name in SPEC["not_compared"]["headers"]}
 FORMAT = {"content-type", "content-language"}
 CORRELATION = "x-correlation-id"
 LISTS = {"accept", "allow"}  # The order inside these headers has no meaning.
-INSIDE = re.compile(  # A path, a source file, a C++ or dotted type name, a host with its port, SQL
+INSIDE = re.compile(  # A path, a source file, a C++, dotted or exception type name, a host with its port, SQL
     r"[/\\]\w+[/\\]|\.(?:c|cc|cpp|cppm|cxx|h|hpp|hxx|ixx|java)\b|::|\w+\.\w+\.\w+|[a-z][\w-]*:\d+"
     r"|\bselect\b.+\bfrom\b|\binsert into\b|\bupdate\b.+\bset\b|\bdelete from\b"
-    r"|\b(?:relation|constraint|column|table) \"", re.IGNORECASE)
+    r"|\b(?:relation|constraint|column|table|byte sequence for encoding) \"|\bsqlstate\b|\w+exception\b", re.IGNORECASE)
 VERSION = re.compile(r"(?<=[\w-]/)\d+(?:\.\d+){0,2}(?![\w./\\])")  # In Server: name/1.2.3. An address has a fourth number.
 
 
@@ -92,7 +92,7 @@ def header_leak(case, answer, name, value):
 def body_fault(case, one, two):
     if one["body"] == two["body"]:
         return None
-    different = f"original  {one['body']!r}\n    candidate {two['body']!r}"
+    different = f"expected  {one['body']!r}\n    candidate {two['body']!r}"
     is_problem = headers(one).get("content-type") == PROBLEM
     # timewarp fixes the order of its members and writes 8.0, so its own bodies must be equal as text.
     if not is_problem and not case["path"].startswith("/actuator"):
@@ -109,49 +109,71 @@ def body_fault(case, one, two):
     return None if first == second else different
 
 
+def differences(case, one, two, strict=False):
+    """The contracts to blame, and the faults: each is a part of the answer and a text."""
+    name, contracts = case["id"], case["contracts"] or ["timewarp"]
+    want, have = headers(one), headers(two)
+    if strict:
+        want["content-type"] = PROBLEM
+        want.pop("content-language", None)
+        if "allow" in want:
+            want["allow"] = SPEC["stricter"]["allow"].get(name, want["allow"])
+        if CORRELATION not in want and not header_leak(case, two, CORRELATION, have.get(CORRELATION)):
+            have.pop(CORRELATION, None)  # Spring's server refused the request before timewarp saw it.
+    behaviour, form, faults, blamed = contracts, contracts, [], set()
+    if "WEB-05" in contracts or want.get("content-type") == PROBLEM:  # A stricter answer can be an error where Spring's is none.
+        behaviour, form = [other for other in contracts if other != "WEB-05"] or contracts, ["WEB-05"]
+
+    def fault(part, text, guilty):
+        faults.append((part, text))
+        blamed.update(guilty)
+
+    if one["status"] != two["status"]:
+        fault("status", f"original  {one['status']}\n    candidate {two['status']}", behaviour)
+    for header in sorted(set(want) | set(have)):
+        if want.get(header) == have.get(header):
+            continue
+        leak = header_leak(case, two, header, have.get(header))
+        if leak:
+            fault(header, f"tells the caller about the inside of the program: {leak.group()!r}", ["WEB-05"])
+        if not (header in FORMAT and one["status"] != two["status"]):
+            extra = header not in want and header != "allow"  # Such as Server, from the port's HTTP library
+            guilty = form if header in FORMAT else ["timewarp"] if extra or header == CORRELATION else behaviour
+            if leak and guilty == ["timewarp"]:
+                continue  # Already reported, against WEB-05
+            fault(header, f"expected  {want.get(header)}\n    candidate {have.get(header)}", guilty)
+    if one["status"] == two["status"]:  # Another status explains another format and body.
+        text = problem_fault(case, two) if strict else body_fault(case, one, two)
+        if text:
+            fault("body", text, form)
+    return sorted(blamed), faults
+
+
+def stricter_answer(case, candidate):
+    """The one other answer that is right for this case (D-66, section 4), in the form of a recorded one, or None."""
+    accepted = SPEC["stricter_answers"]["cases"].get(case["id"])
+    if not accepted or any(candidate[name]["status"] != status for name, status in accepted.get("after", {}).items()):
+        return None
+    return {"status": accepted["status"], "headers": list(accepted["headers"].items()),
+            "body": json.dumps(accepted["body"], ensure_ascii=False, separators=(",", ":"))}
+
+
 def compare(original, candidate, same_program=False):
     """Returns {case: (contracts, faults)} for each case that differs. A fault is a part of the answer and a text."""
     found = {}
     for case in SPEC["cases"]:
-        name, contracts = case["id"], case["contracts"] or ["timewarp"]
-        one, two = original[name], candidate[name]
+        name = case["id"]
+        two = candidate[name]
         strict = name in SPEC["stricter"]["cases"] and not same_program
-        want, have = headers(one), headers(two)
-        if strict:
-            want["content-type"] = PROBLEM
-            want.pop("content-language", None)
-            if "allow" in want:
-                want["allow"] = SPEC["stricter"]["allow"].get(name, want["allow"])
-            if CORRELATION not in want and not header_leak(case, two, CORRELATION, have.get(CORRELATION)):
-                have.pop(CORRELATION, None)  # Spring's server refused the request before timewarp saw it.
-        behaviour, form, faults, blamed = contracts, contracts, [], set()
-        if "WEB-05" in contracts:
-            behaviour, form = [other for other in contracts if other != "WEB-05"] or contracts, ["WEB-05"]
-
-        def fault(part, text, guilty):
-            faults.append((part, text))
-            blamed.update(guilty)
-
-        if one["status"] != two["status"]:
-            fault("status", f"original  {one['status']}\n    candidate {two['status']}", behaviour)
-        for header in sorted(set(want) | set(have)):
-            if want.get(header) == have.get(header):
-                continue
-            leak = header_leak(case, two, header, have.get(header))
-            if leak:
-                fault(header, f"tells the caller about the inside of the program: {leak.group()!r}", ["WEB-05"])
-            if not (header in FORMAT and one["status"] != two["status"]):
-                extra = header not in want and header != "allow"  # Such as Server, from the port's HTTP library
-                guilty = form if header in FORMAT else ["timewarp"] if extra or header == CORRELATION else behaviour
-                if leak and guilty == ["timewarp"]:
-                    continue  # Already reported, against WEB-05
-                fault(header, f"expected  {want.get(header)}\n    candidate {have.get(header)}", guilty)
-        if one["status"] == two["status"]:  # Another status explains another format and body.
-            text = problem_fault(case, two) if strict else body_fault(case, one, two)
-            if text:
-                fault("body", text, form)
+        contracts, faults = differences(case, original[name], two, strict)
+        other = None if same_program else stricter_answer(case, candidate)
+        if faults and other and other["status"] == two["status"]:
+            # Each right answer is compared as a whole. When both differ, the report is about the nearer one.
+            blamed, wrong = differences(case, other, two)
+            if original[name]["status"] != two["status"] or len(wrong) <= len(faults):
+                contracts, faults = blamed, wrong
         if faults:
-            found[name] = sorted(blamed), faults
+            found[name] = contracts, faults
     return found
 
 
