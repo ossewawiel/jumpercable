@@ -51,6 +51,7 @@ public:
             // error.report() is, in the log and never in an answer:
             //   JUMPER-SQL-0005: the database refused the statement: a value is there already
             //     constraint=account_email sqlstate=23505 answered=yes
+            // It also has `said`, the database's own sentence, which is left out here: it holds the address.
             const jumper::Fault::Detail* rule = error.faults().front().detail("constraint");
             throw jumper::Problem{409, rule && rule->value == "account_email" ? "This address has an account already." : "The account is there already."};
         }
@@ -76,7 +77,7 @@ public:
     // 3. Nothing to catch: every connection of the pool is in use, and none came free in time. The report says how many
     // there are, so the reader knows whether the pool is small or a connection is held too long (DATA-04):
     //   JUMPER-SQL-0012: no connection came free in 30s: the pool has 10 connections, and 10 are in use
-    //     size=10 in_use=10 waiting=3 waited=30s
+    //     size=10 in_use=10 opening=0 waiting=3 waited=30s limit=10
     // 4. Nothing to catch either: the connection broke while the statement ran. The call throws
     // jumper::codes::lost_connection, the pool drops that connection, and the next call gets another one. The library
     // repeats nothing: only the caller knows whether the statement may run twice.

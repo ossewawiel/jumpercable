@@ -219,7 +219,8 @@ A row with † is still from the designer's memory. Check such a row before the 
 
 | Spring | Section | Verdict | Jumpercable | Record |
 |---|---|---|---|---|
-| `JdbcClient`: `sql`, `param`, `paramSource`, `query`, `list`, `single`, `optional`, `update` (08, S-1, S-2) | 3.9 | Keep | The same calls, with the same meaning: `param_source` for `paramSource`. `jumper::SqlClient` in plain code, `jumper::AwaitingSqlClient` in awaiting code | D-67 |
+| `JdbcClient`: `sql`, `param`, `paramSource`, `query`, `list`, `single`, `optional`, `update` (08, S-1, S-2) | 3.9 | Keep | The same calls, with the same meaning, except where a row below says otherwise: `param_source` for `paramSource`. `jumper::SqlClient` in plain code, `jumper::AwaitingSqlClient` in awaiting code | D-67 |
+| `single` throws for a null value, and `optional` is empty for one (08, S-2) | 3.9 | Change | The type says whether a null may come. `query<std::string>()` throws `JUMPER-SQL-0002` (`why` is `null`) for a null value with either call, so `optional()` is empty only when there is no row. `query<std::optional<std::string>>()` reads a null value as an empty one, also with `single()` | D-67 |
 | `JdbcTemplate`: `query`, `queryForObject`, `update`, `execute` | 3.9 | Drop | One client. Each of those calls does not compile, and the sentence gives the chain | D-67 |
 | `sql(String)`: the text may be built while the program runs | 3.9 | Change | `jumper::Sql` is made from text in quotes only. A `std::string` does not compile (DATA-01) | D-68 |
 | A value without a name, for `?` | 3.9 | Drop | Names only | D-68 |

@@ -1,4 +1,4 @@
-// expect: jumper::Sql
+// expect: is not a constant expression
 // The program can change the array, so a value could become a part of the statement. Write the text in quotes.
 #include <jumper/sql/sql.hpp>
 

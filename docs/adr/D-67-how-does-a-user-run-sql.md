@@ -9,8 +9,12 @@ Not closed: only the owner closes a decision.
   [`JdbcClient`](https://docs.spring.io/spring-framework/reference/data-access/jdbc/core.html#jdbc-JdbcClient): `sql`, `param`, `query`, `list`, `single`,
   `optional`, `update`. `param_source(object)` is its `paramSource`. A class asks for `jumper::SqlClient` in plain code, and for
   `jumper::AwaitingSqlClient` in awaiting code. Both use one pool and one driver (D-30, D-53).
-- **Why Spring's names.** `01-spring-map.md` already says "Keep" for `JdbcClient`. Each of the seven calls does here what it does there, so the
-  name is a promise that holds (D-28). timewarp, the first judge, uses exactly these calls: sketches 1 to 4 of `examples/sketches/sql.cpp`
+- **Why Spring's names.** `01-spring-map.md` already says "Keep" for `JdbcClient`. Each of the seven calls does here what it does there, except
+  where the map has a row of its own that says "Change", so the name is a promise that holds (D-28). *Review:* a null value is the case that
+  an agent meets first. Spring's `single` throws for one, and its `optional` is empty for one (08, S-2). Here the type decides:
+  `query<std::string>()` throws for a null value with both calls, and `query<std::optional<std::string>>()` reads it as an empty value with
+  both. *Why:* an empty answer of `optional()` then has one meaning, no row, and a null that nobody expected is found. *The question for the
+  owner:* the names stay in spite of this difference. timewarp, the first judge, uses exactly these calls: sketches 1 to 4 of `examples/sketches/sql.cpp`
   are its five classes, call for call. An agent that knows Spring writes the chain without a look at the header.
 - **Why a chain, and not one call with everything.** `db.list<Owner>("...", {{"id", id}})` is fewer classes. It was not chosen for three
   reasons. The guess of an agent is the chain. A value of any type in a braced list needs a type of its own, which the chain does not.

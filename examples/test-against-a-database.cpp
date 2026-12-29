@@ -22,7 +22,7 @@ constexpr auto describe(jumper::type<Account>) {
     return fields(field<&Account::id>(), field<&Account::email>(), field<&Account::active>());
 }
 
-void none(jumper::Registry&) {} // The application under test is the three starters alone.
+void none(jumper::Registry&) {} // The application under test is the four starters alone.
 
 // The settings of every test here: nothing of the machine leaks in, so the address of the test database stands here.
 jumper::Config settings() {

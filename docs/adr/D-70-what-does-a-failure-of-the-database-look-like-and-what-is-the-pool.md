@@ -77,14 +77,14 @@ Contracts: DATA-03, DATA-04, DATA-05, CTX-05.
 - **Which code a call gets that found no connection.** Two limits can end the wait, `connection-timeout` and `timeout(...)`, and two
   codes could fit, `no_free_connection` and `cannot_connect`. One rule decides for both limits: the state of the pool at that moment.
   With a connection open, the code is `JUMPER-SQL-0012`: the load is the cause, and the fault counts the connections. With none open, it
-  is `JUMPER-SQL-0015`, with what the last attempt to open one said: the database is the cause. An attempt that fails while none is open
+  is `JUMPER-SQL-0015`, with what the last attempt to open one said: the database is the cause, or no attempt has ended yet. An attempt that fails while none is open
   ends the calls that wait at once, because the library does not try again for them. *Why the state and not the limit:* a handler that
   answers 503 for a busy pool and raises an alarm for a database that is gone needs the two apart, whichever clock ran out.
 
 ## The pool
 
 - **One bounded pool.** `maximum-pool-size`, 10, and `connection-timeout`, 30s: the names and the defaults of HikariCP, which Spring Boot uses.
-  A call that waits past the limit throws `no_free_connection`, and the fault has `size`, `in_use`, `waiting` and `waited`. Its reason says
+  A call that waits past the limit throws `no_free_connection`, and the fault has `size`, `in_use`, `opening`, `waiting`, `waited` and `limit`. Its reason says
   the first two in words, which is what the probe reads.
 - **The keys.** `jumper.datasource.url`, `.username`, `.password`, `.hikari.maximum-pool-size` and `.hikari.connection-timeout`. D-39 gives the
   rule: Spring's key with our first word. *The question:* `hikari` is the name of another project's pool, and ours is not that pool. The

@@ -16,9 +16,19 @@ endforeach()
 file(GLOB sketches CONFIGURE_DEPENDS sketches/*.cpp)
 jumper_type_check(jumper-sketches ${sketches} checks/common_names.cpp)
 
-# On Windows, every public header of every module builds after <windows.h>, whose macros take everyday words.
+# On Windows, every public header of every module builds after <windows.h>, without WIN32_LEAN_AND_MEAN. That header makes
+# macros of everyday words: `small`, `near`, `far`, `min`, `max`, `interface`, `IN`, `OUT`, `ERROR`. A name in a public
+# header that is one of those words stops the user's build, in our line, so it stops our build first. The list of headers
+# is made here, so a new header is in it without a thought.
 if(WIN32)
-    jumper_type_check(jumper-after-windows checks/after_windows.cpp)
+    file(GLOB_RECURSE public_headers CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/libs/*/include/jumper/*.hpp)
+    set(after_windows "#include <windows.h>\n\n")
+    foreach(header IN LISTS public_headers)
+        string(REGEX REPLACE "^.*/include/(jumper/.*)$" "\\1" header ${header})
+        string(APPEND after_windows "#include <${header}>\n")
+    endforeach()
+    file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/after_windows.cpp CONTENT "${after_windows}\nint headers_build_after_windows() { return 0; }\n" @ONLY)
+    jumper_type_check(jumper-after-windows ${CMAKE_CURRENT_BINARY_DIR}/after_windows.cpp)
 endif()
 
 # The domain of the examples builds without the jumper include path (P-02).

@@ -66,7 +66,7 @@ What jumper-tx needs is there:
 | TX-05: `requires_new` on an exhausted pool fails at once | The pool knows its use. jumper-tx asks through the library, and no header changes |
 | The isolation level | `begin isolation level serializable`, as text, in 0.1. jumper-tx gives it Spring's names |
 
-Three things are not there, and each is an addition:
+Four things are not there, and each is an addition:
 
 1. **TX-08: a statement through the client while the same request has a transaction open fails.** It needs a mark in the context of the
    request (`02-architecture.md`, section 2.4), which jumper-tx sets when its handle opens. The client reads the mark in the library. A

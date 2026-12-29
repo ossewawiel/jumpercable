@@ -672,7 +672,7 @@ public:
     /// were. For every other statement it returns 0.
     /// It runs a statement of any kind, and drops rows that come back: `begin`, `call`, and a `select` that is run for
     /// what it does. One kind is refused, with JUMPER-SQL-0013: a statement that wants data from the program or sends
-    /// a stream, such as PostgreSQL's `copy ... from stdin`. Through the client, `set` and `begin` are refused too, as
+    /// a stream, such as PostgreSQL's `copy ... from stdin`. Through the client, `set` is refused and `begin` throws, as
     /// `SqlClient::sql` says.
     std::int64_t update() const { return detail::sql_affected(*detail::sql_run(call_)); }
 

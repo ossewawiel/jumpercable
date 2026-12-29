@@ -8,8 +8,8 @@
 //
 // The address, `jumper.datasource.url`:
 //   - `postgresql://host:port/database`, or `postgres://`, or either with `jdbc:` before it. The port is 5432 when it is
-//     left out. A host is a name, an IPv4 address, or an IPv6 address in square brackets. A `%` and two digits stand
-//     for one byte, as in every URL.
+//     left out. A host is a name, an IPv4 address, or an IPv6 address in square brackets. A `%` and two hexadecimal
+//     digits stand for one byte, as in every URL.
 //   - After a `?` it may carry `sslmode`, `sslrootcert` and `application_name`.
 //   - Anything else is a fault with JUMPER-SQL-0016, found without a connection: a user or a password before the
 //     host, several hosts, no database, and a parameter that is not in this list. The user and the password are
