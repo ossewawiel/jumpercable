@@ -8,7 +8,8 @@ one step at a time: a step starts when the step before it has passed its gate.
 
 - A task is a GitHub issue. Its status lives there and nowhere else (`docs/spec/06-agents-as-builders.md`, section 8).
 - One issue, one branch, one pull request. Never commit to `main` directly after the first commit.
-- Leave your pull request open. Only the owner's main session merges, after green checks and a fresh review (BD-16).
+- Leave your pull request open. Only the owner's main session merges, after green checks and a fresh review, by moving `main`
+  forward to the reviewed commit (BD-16).
 - First thing in a job, here or in the cloud: put the label `started` on its issue.
 - A pull request from outside is for the owner. Never merge one, and never run its code on the owner's machine (BD-16).
 - `scripts/check.sh fast` is the check. With no GCC 14 or newer, run `scripts/lane.sh gcc-15 bash scripts/check.sh fast`, which needs Docker.
