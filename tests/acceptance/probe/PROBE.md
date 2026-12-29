@@ -101,8 +101,8 @@ The judge counts calls and different names, and does not look at which listener 
 - **The order of listeners** (D-40, D-44). Any of the three may run second.
 - **Events of derived classes** (D-44). The event has no base class, and no listener listens to one.
 
-It also does not test whether a listener of another class stays silent, when a component begins and ends to hear, what a listener of `ready` or `not ready` that throws does, a second publish
-after one that failed, or publishing from two threads at once. The text of APP-07 names none of these.
+It also does not test whether a listener of another class stays silent, when a component begins and ends to hear, what a
+listener of `ready` or `not ready` that throws does, a second publish after one that failed, or publishing from two threads at once. The text of APP-07 names none of these.
 
 In Jumpercable, `.listens<E>(&T::function)` adds a listener and `jumper::Events::publish` publishes.
 
