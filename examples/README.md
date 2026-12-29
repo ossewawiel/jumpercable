@@ -22,11 +22,17 @@ Each file is one task, written as a user writes it. Start from the file whose na
 | Run code around every request | `run-code-around-every-request.cpp` | `jumper::Middleware`: a header, a login that gives an identity, a transaction |
 | Call another service | `call-another-service.cpp` | `jumper::HttpClient` and its awaiting form: a status is a value, and the call ends with its request |
 | Read and write JSON yourself | `read-and-write-json.cpp` | `jumper::to_json`, `jumper::from_json` with every fault, and `jumper::Json` for a free form |
+| Query a database | `query-a-database.cpp` | The common case of SQL: `jumper::SqlClient` and its awaiting form, values under names, rows as structs, a filter that is not always there, one connection for several statements |
+| Handle a failure of the database | `handle-a-database-failure.cpp` | **A failure:** a duplicate key that becomes a 409, a statement with a time limit, and what the report says when no connection is free |
+| Test code that uses the database | `test-against-a-database.cpp` | **A test:** a check with no database, a test database with the real migrations, work that leaves no row behind, and an edited migration that stops the start |
 
 - A program includes `<jumper/jumper.hpp>`: the five foundation modules in one include.
 - A program that awaits also includes `<jumper/async/async.hpp>`, and lists `jumper::starters::async` in `main`.
 - A program that serves routes also includes `<jumper/web/web.hpp>`, and lists `jumper::starters::web`. That header brings `<jumper/http/http.hpp>`
   and `<jumper/json/json.hpp>` with it. A program that only calls other services includes `<jumper/http/http.hpp>` and lists `jumper::starters::http_client`.
+- A program that uses a database includes `<jumper/sql/sql.hpp>` and the header of its driver, `<jumper/postgres/postgres.hpp>`, and lists
+  `jumper::starters::sql` and `jumper::starters::postgres`. With `<jumper/migrate/migrate.hpp>` and `jumper::starters::migrate`, the start applies the SQL files
+  in `db/migration`. Only the author of a driver includes `<jumper/sql/driver.hpp>`.
 - `shop/` is the domain that the examples share. It includes no `jumper` header (P-02). Its field lists sit beside it, in `shop_fields.hpp`.
 - `sketches/` holds the short sketches from which the headers were derived (AG-01), one file for each module.
 - `wrong/` holds one file for each likely mistake. Each must fail to compile, in the line that ends with `// wrong`, with the words of its first

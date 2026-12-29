@@ -4,7 +4,7 @@ function(jumper_type_check target)
     add_library(${target} OBJECT ${ARGN})
     set_target_properties(${target} PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF CXX_SCAN_FOR_MODULES OFF)
     target_include_directories(${target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(${target} PRIVATE jumper::app jumper::async jumper::web jumper_build_flags)
+    target_link_libraries(${target} PRIVATE jumper::app jumper::async jumper::web jumper::sql jumper::postgres jumper::migrate jumper_build_flags)
 endfunction()
 
 # Each example has its own main, so each one is a target of its own.
@@ -25,13 +25,13 @@ target_link_libraries(jumper-examples-domain PRIVATE jumper_build_flags)
 # Each file in wrong/ must fail to compile, in the user's line, with the words of its first line (AG-06). One test runs them all.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 file(GLOB wrong_sources CONFIGURE_DEPENDS wrong/*.cpp)
-set(modules base config container app log async json http web)
+set(modules base config container app log async json http web sql postgres migrate)
 if(MSVC)
     # The compiler needs the environment that only the build sets, so the test builds one target and reads its output.
     add_library(jumper-wrong-uses OBJECT EXCLUDE_FROM_ALL ${wrong_sources})
     set_target_properties(jumper-wrong-uses PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
     target_include_directories(jumper-wrong-uses PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(jumper-wrong-uses PRIVATE jumper::app jumper::async jumper::web jumper_build_flags)
+    target_link_libraries(jumper-wrong-uses PRIVATE jumper::app jumper::async jumper::web jumper::sql jumper::postgres jumper::migrate jumper_build_flags)
     # No scan for modules (D-12): with the scan, the build compiles file by file and stops at the first files that fail.
     # Without it, one compiler run takes every file and reports on each.
     target_compile_options(jumper-wrong-uses PRIVATE /WX /MP)
