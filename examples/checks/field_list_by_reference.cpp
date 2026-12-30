@@ -1,6 +1,7 @@
-// A field list that is a constant of its own: `describe` hands it over by reference, or as a const value. The usual form is
-// `constexpr auto describe(...)`, and the headers read every form that gives the list. Each check that a header makes of
-// the fields has a line here, so a check that sees only the usual form stops the build.
+// A field list that is a constant of its own: `describe` hands it over by reference. The usual form is
+// `constexpr auto describe(...)`, and the headers read this form too. The check of a row and the check of a query have a
+// line here, so one that sees only the usual form stops the build. The check for an enum in JSON has its own file:
+// `json_enum_in_a_list_by_reference.cpp` in examples/wrong.
 #include <jumper/sql/sql.hpp>
 #include <jumper/web/web.hpp>
 
