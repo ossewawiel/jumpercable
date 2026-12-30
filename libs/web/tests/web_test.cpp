@@ -38,6 +38,8 @@ struct Api {
         if (name == "closed") throw Problem{409, "the order is closed"};
         return Order{name + "|" + Context::current().name(), {{"a", 2}}};
     }
+    std::vector<Trace> traces;
+    void trace() { traces.push_back(Context::current().trace()); }
     Order fixed() { return {"fixed", {}}; }
     std::string pair_seen;
     Order pair(std::string one, std::string two) { return {one + "+" + two, {}}; }
@@ -73,6 +75,7 @@ void api(Registry& app) {
         r.route<"GET /result">(&Api::try_it);
         r.route<"GET /forever">(&Api::forever);
         r.route<"GET /slow-call">(&Api::slow_call);
+        r.route<"GET /trace">(&Api::trace);
         r.route<"GET /">(&Api::fixed);
     });
 }
@@ -229,6 +232,11 @@ void traces() {
                               good.substr(0, 53) + "0x", std::string("00-4BF92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"), "00_" + good.substr(3), good + ", " + good, std::string()})
         CHECK(!trace_of(wrong));
     CHECK(!trace_of(std::nullopt));
+    // A request without a good one has a trace all the same: its log lines need it.
+    program one(api);
+    for (const std::string& lines : {"traceparent: " + good + "\r\n", std::string("traceparent: x\r\n"), std::string()}) CHECK_EQ(one.ask("GET /trace", lines).status, 204);
+    const std::vector<Trace>& seen = one.app.component<Api>().traces;
+    CHECK(seen.size() == 3 && seen[0] == read && seen[1] && seen[2] && seen[1].trace_id != seen[2].trace_id && seen[1].flags == 0);
 }
 
 // Many requests at once, plain and awaiting, and then a stop with work in flight.

@@ -42,7 +42,7 @@ struct span_state {
     span_state(telemetry_state& of, std::string_view called, span_kind is) : telemetry(of), name(called), kind(is) {}
 
     telemetry_state& telemetry; // Not used after the end.
-    std::string name;
+    const std::string name;
     const span_kind kind;
     bool is_sampled = false;
     Trace trace;                              // Its own ids.
@@ -71,7 +71,8 @@ struct telemetry_state {
     explicit telemetry_state(telemetry_plan wanted) : plan(std::move(wanted)) {}
     const telemetry_plan plan;
 
-    // The span of a request, or of code of the program. It begins now. `of` becomes the context of its work.
+    // The span of a request, or of code of the program. It begins now. `of` becomes the context of its work. A request that
+    // is not sampled gets its ids and no span.
     void begin(context_state& of, std::string_view name, span_kind kind, bool has_callers_trace);
     void end(const std::shared_ptr<span_state>& span) noexcept;
 

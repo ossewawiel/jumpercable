@@ -18,6 +18,7 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -29,6 +30,11 @@ using clock_ = std::chrono::steady_clock;
 namespace {
 
 inline constexpr Code sold_out{"SHOP-0001"};
+#if defined(_WIN32)
+constexpr bool is_windows = true;
+#else
+constexpr bool is_windows = false;
+#endif
 
 struct Shop {
     explicit Shop(Telemetry& given) : telemetry(given) {}
@@ -202,6 +208,7 @@ void spans_inside_spans() {
             std::this_thread::sleep_for(3ms);
         });
         CHECK(Context::current().trace() == outer);
+        jumper::with(Context::current().with_identity(Identity{"ann"}), [] { Span::current().set("a.login", true); }); // As a middleware does.
         return 7;
     });
     CHECK_EQ(got, 7);
@@ -210,6 +217,7 @@ void spans_inside_spans() {
     CHECK_THROWS(Error, telemetry.span("known", [] { throw Error(sold_out, "nothing left of s3cret", {}); }));
     CHECK_THROWS(std::runtime_error, telemetry.span("unknown", [] { throw std::runtime_error("s3cret"); }));
     CHECK_THROWS(std::runtime_error, telemetry.span("own word", [] {
+        Span::current().fail("in_doubt");
         Span::current().fail("out_of_stock");
         throw std::runtime_error("s3cret");
     }));
@@ -224,6 +232,7 @@ void spans_inside_spans() {
     CHECK(within.trace == outer.trace && within.parent == outer.id);
     CHECK(within.ended - within.began >= 3000000 && outer.began <= within.began && outer.ended >= within.ended);
     CHECK(outer["a.text"] == "y" && outer["a.whole"] == "int -3" && outer["a.real"] == "double 0.500000" && outer["a.truth"] == "bool true");
+    CHECK_EQ(outer["a.login"], "bool true");
     CHECK_EQ(outer["a.large"], "int 9223372036854775807");
     CHECK(named(all, "known")["error.type"] == "SHOP-0001" && named(all, "known").status == 2);
     CHECK(named(all, "unknown")["error.type"] == "_OTHER" && named(all, "own word")["error.type"] == "out_of_stock");
@@ -332,7 +341,7 @@ void the_share_of_a_sampler() {
             context.trace.flags = callers.value_or(0);
             state.begin(context, "one", inner::span_kind::server, callers.has_value());
             count += context.trace.flags;
-            CHECK_EQ(context.span->is_sampled, context.trace.flags == 1);
+            CHECK_EQ(context.span != nullptr, context.trace.flags == 1);
             // Whatever runs inside does the same.
             state.begin(context, "two", inner::span_kind::internal, false);
             CHECK_EQ(context.span->is_sampled, context.trace.flags == 1);
@@ -348,6 +357,19 @@ void the_share_of_a_sampler() {
     CHECK_EQ(recorded(1, true, 2), 0); // Another flag than "sampled".
     const int by_id = recorded(0.5, false, 0); // By the id, whatever the caller says.
     CHECK(by_id > 4500 && by_id < 5500);
+    // The last eight bytes of the id decide, as in the other languages. So two services with one share pick the same traces.
+    inner::otel_settings half;
+    half.metrics.exporter = "none";
+    half.traces.sampler = "traceidratio";
+    inner::telemetry_state state(inner::plan_of(half, {"0.5"}, {}));
+    for (const auto& [first, last, wanted] : std::vector<std::tuple<unsigned char, unsigned char, int>>{{0xFF, 0x7F, 1}, {0xFF, 0x00, 1}, {0x00, 0x80, 0}, {0x00, 0xFF, 0}}) {
+        inner::context_state context;
+        context.trace.trace_id.fill(first);
+        context.trace.trace_id[8] = last;
+        context.trace.span_id.fill(1);
+        state.begin(context, "one", inner::span_kind::server, true);
+        CHECK_EQ(static_cast<int>(context.trace.flags), wanted);
+    }
 }
 void the_trace_of_a_caller() {
     fake::collector to;
@@ -424,12 +446,16 @@ void a_request() {
 }
 void a_request_that_a_stop_ends() {
     fake::collector to;
-    program one(to.address(), {{"jumper.stop.timeout", "2s"}});
+    program one(to.address(), {{"jumper.stop.timeout", "1200ms"}, {"server.request-timeout", "700ms"}});
     raw_client waits(one.port());
-    waits.send("GET /forever HTTP/1.1\r\nhost: x\r\n\r\n");
+    waits.send("GET /forever HTTP/1.1\r\nhost: late\r\n\r\n");
+    CHECK_EQ(waits.answer().status, 503);
+    waits.send("GET /forever HTTP/1.1\r\nhost: stopped\r\n\r\n");
     std::this_thread::sleep_for(50ms);
     one.app.stop();
-    CHECK_EQ(named(to.spans(), "GET /forever")["error.type"], "stopped"); // The last send came after the server.
+    const std::vector<fake::span> all = to.spans(); // The last send came after the server.
+    CHECK_EQ(all.size(), 2u);
+    for (const fake::span& of : all) CHECK_EQ(of["error.type"], of["server.address"] == "late" ? "timeout" : "stopped");
 }
 
 // ---- The collector.
@@ -486,6 +512,14 @@ void a_collector_that_is_gone() {
     const auto began = clock_::now();
     one.app.stop();
     CHECK(clock_::now() - began < 1500ms);
+    {
+        program patient("http://127.0.0.1:" + std::to_string(port), {{"otel.bsp.schedule.delay", "1h"}});
+        patient.telemetry().span("one", [] {});
+        const auto again = clock_::now();
+        patient.app.stop();
+        CHECK(clock_::now() - again < 200ms + (is_windows ? 2000ms : 0ms)); // It tries nothing twice. Windows itself knocks three times.
+    }
+    CHECK_EQ(dropped_in_all, 1u);
 }
 void a_name_that_nobody_knows() {
     program one("http://no-such-host.invalid:4318", {{"otel.exporter.otlp.timeout", "100ms"}});
@@ -497,16 +531,47 @@ void a_name_that_nobody_knows() {
     CHECK_EQ(dropped_in_all, 1u);
 }
 void a_collector_that_lies() {
-    for (const std::string& says : std::vector<std::string>{"", "nonsense\r\n\r\n", "HTTP/1.1 99 x\r\n\r\n", "HTTP/1.1 2000 x\r\n\r\n", "SSH-2.0-x\r\n", std::string(100000, 'x'), std::string(500, '\0'), "HTTP/1.1 200", fake::collector::status(400),
-                                                            fake::collector::status(500), fake::collector::status(302)}) {
+    for (const std::string& says :
+         std::vector<std::string>{"nonsense\r\n\r\n", "FTTP/1.1 200 x\r\n\r\n", "HTTP/1.1 99 x\r\n\r\n", "HTTP/1.1 2000 x\r\n\r\n", "SSH-2.0-x\r\n", std::string(100000, 'x'), std::string(500, '\0'), "HTTP/1.1 200",
+                                  std::string(fake::collector::endless), fake::collector::status(400), fake::collector::status(500), fake::collector::status(302)}) {
         fake::collector to([&says](int) { return says; });
-        program one(to.address(), {{"otel.exporter.otlp.timeout", "300ms"}});
+        program one(to.address());
+        const auto began = clock_::now();
         one.telemetry().span("one", [] {});
-        for (int turn = 0; turn < 4000 && one.telemetry().dropped_spans() < 1; ++turn) std::this_thread::sleep_for(1ms);
+        for (int turn = 0; turn < 2000 && one.telemetry().dropped_spans() < 1; ++turn) std::this_thread::sleep_for(1ms);
         CHECK_EQ(one.telemetry().dropped_spans(), 1u);
-        check::that(to.asked == 1 || says.empty(), ("sent once: " + says.substr(0, 20)).c_str(), __FILE__, __LINE__); // A new try follows few answers only.
+        check::that(to.asked == 1 && clock_::now() - began < 1500ms, ("sent once: " + says.substr(0, 20)).c_str(), __FILE__, __LINE__); // A new try follows few answers only.
         CHECK_EQ(one.get("/orders/1"), 200);
     }
+}
+// Each batch has its time. A slow one is given up, and the next one arrives.
+void a_collector_that_is_slow() {
+    fake::collector to([](int number) {
+        if (number == 1) std::this_thread::sleep_for(400ms);
+        return fake::collector::status(200);
+    });
+    program one(to.address(), {{"otel.exporter.otlp.timeout", "100ms"}});
+    one.telemetry().span("late", [] {});
+    for (int turn = 0; turn < 2000 && one.telemetry().dropped_spans() < 1; ++turn) std::this_thread::sleep_for(1ms);
+    CHECK(to.asked == 1 && one.telemetry().dropped_spans() == 1);
+    std::this_thread::sleep_for(400ms);
+    one.telemetry().span("in time", [] {});
+    static_cast<void>(named(to.wait_for(2), "in time"));
+    CHECK_EQ(one.telemetry().dropped_spans(), 1u);
+}
+void several_batches_leave_with_the_stop() {
+    fake::collector to([](int number) {
+        if (number == 1) std::this_thread::sleep_for(100ms);
+        return fake::collector::status(200);
+    });
+    program one(to.address(), {{"otel.bsp.schedule.delay", "1h"}, {"otel.bsp.max.export.batch.size", "10"}});
+    for (int at = 0; at < 10; ++at) one.telemetry().span("one", [] {});
+    for (int turn = 0; turn < 1000 && to.asked == 0; ++turn) std::this_thread::sleep_for(1ms);
+    for (int at = 0; at < 25; ++at) one.telemetry().span("one", [] {});
+    one.app.stop();
+    CHECK_EQ(to.spans().size(), 35u);
+    CHECK_EQ(to.asked.load(), 4);
+    CHECK_EQ(dropped_in_all, 0u);
 }
 void a_new_try() {
     fake::collector to([](int number) { return number == 1 ? fake::collector::status(503) : number == 2 ? std::string() : fake::collector::status(200); });
@@ -523,17 +588,22 @@ void wide_spans_do_not_fill_the_memory() {
     inner::telemetry_state state(inner::plan_of(all, {}, {}));
     static std::vector<std::string> names;
     for (int at = 0; at < 128; ++at) names.push_back("w" + std::to_string(at));
-    for (int turn = 0; turn < 200; ++turn) {
-        inner::context_state context;
-        state.begin(context, "wide", inner::span_kind::server, false);
-        for (const std::string& name : names) context.span->put(name, std::string(1024, 'x'));
-        state.end(context.span);
-        state.end(context.span); // Twice counts once.
-    }
+    const auto fill = [&state] {
+        for (int turn = 0; turn < 200; ++turn) {
+            inner::context_state context;
+            state.begin(context, "wide", inner::span_kind::server, false);
+            for (const std::string& name : names) context.span->put(name, std::string(1024, 'x'));
+            state.end(context.span);
+            state.end(context.span); // Twice counts once.
+        }
+    };
+    fill();
     CHECK_EQ(state.waiting(), 64u); // Of 128 kB each, in 8 MB.
     CHECK_EQ(state.queue_full.load(), 136u);
     CHECK_EQ(state.take(10).size(), 10u);
     CHECK_EQ(state.waiting(), 54u);
+    fill();
+    CHECK_EQ(state.waiting(), 64u); // What has left makes room.
 }
 void many_threads() {
     fake::collector to;
@@ -573,6 +643,8 @@ int main(int argc, char** argv) {
                        {"a collector that is gone", a_collector_that_is_gone},
                        {"a name that nobody knows", a_name_that_nobody_knows},
                        {"a collector that lies", a_collector_that_lies},
+                       {"a collector that is slow", a_collector_that_is_slow},
+                       {"several batches leave with the stop", several_batches_leave_with_the_stop},
                        {"a new try", a_new_try},
                        {"wide spans do not fill the memory", wide_spans_do_not_fill_the_memory},
                        {"many threads", many_threads}});

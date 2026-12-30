@@ -28,8 +28,8 @@ public:
         std::string name(is_known ? method : "HTTP");
         if (!route.empty()) name += ' ', name += route;
         state_.begin(context, name, span_kind::server, request.has_callers_trace);
+        if (!context.span) return;
         span_state& span = *context.span;
-        if (!span.is_sampled) return;
         span.put("http.request.method", is_known ? method : "_OTHER");
         span.put("url.path", request.text(request.raw_path));
         span.put("url.scheme", "http");

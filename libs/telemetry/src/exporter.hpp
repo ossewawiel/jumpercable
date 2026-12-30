@@ -41,7 +41,6 @@ private:
     Task<> send(telemetry_state::batch spans);
     Task<outcome> attempt(std::shared_ptr<const std::string> message);
     Task<outcome> attempt_in(std::chrono::nanoseconds limit, std::shared_ptr<const std::string> message);
-    Task<> until_the_stop_is_over(); // Ends when the stop has begun and its time is over.
     Completion<> next_call();
     void call();
 
@@ -54,7 +53,6 @@ private:
     bool is_over_ = false, has_started_ = false;
     Completion<> stopping_;
     std::atomic<bool> stops_{false};
-    clock::time_point stop_ends_; // Written before `stopping_` completes.
     bool was_down_ = false;       // Of the task alone.
     TaskScope work_;              // The last member: its task uses the others.
 };

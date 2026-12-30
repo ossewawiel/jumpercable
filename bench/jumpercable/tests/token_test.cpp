@@ -173,6 +173,7 @@ void keys() {
     refused("no key");
     refused(Key(EVP_RSA_gen(1024u)).pem());
     refused(Key(EVP_EC_gen("P-256")).pem());
+    refused(Key(EVP_PKEY_Q_keygen(nullptr, nullptr, "RSA-PSS", std::size_t{2048})).pem());
     refused(ours().pem().substr(0, 200));
     refused("-----BEGIN PUBLIC KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00112233445566778899AABBCCDDEEFF\n\n" + ours().pem().substr(27)); // It must not ask for a password.
     CHECK_THROWS(std::runtime_error, TokenCheck(ours().pem(), "", "b"));

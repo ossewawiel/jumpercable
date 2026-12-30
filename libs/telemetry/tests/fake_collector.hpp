@@ -157,6 +157,7 @@ public:
     void hang() const { // For an answer that never comes.
         while (!closing_) std::this_thread::sleep_for(std::chrono::milliseconds{5});
     }
+    static constexpr std::string_view endless = "endless"; // For an answer that never ends.
     std::vector<span> spans() const { // Of every message that got a 200.
         const std::lock_guard lock(mutex_);
         return spans_;
@@ -208,7 +209,9 @@ private:
                         for (span& one : spans_of(body, &resource_)) spans_.push_back(std::move(one));
                     }
                 }
-                asio::write(socket, asio::buffer(says));
+                if (says != endless) asio::write(socket, asio::buffer(says));
+                else
+                    for (const std::string more(1000, 'x'); !closing_;) asio::write(socket, asio::buffer(more));
             } catch (const std::exception& wrong) {
                 const std::lock_guard lock(mutex_);
                 fault = wrong.what();

@@ -74,29 +74,33 @@ void span_state::fail(std::string_view type, bool wins) noexcept {
 // ---- Begin and end.
 
 void telemetry_state::begin(context_state& of, std::string_view name, span_kind kind, bool has_callers_trace) {
-    auto span = std::make_shared<span_state>(*this, std::string_view{}, kind);
     const bool goes_on = kind == span_kind::internal ? static_cast<bool>(of.trace) : has_callers_trace && plan.follows_caller;
-    span->trace = goes_on ? of.trace : new_trace();
+    Trace trace = goes_on ? of.trace : new_trace();
     const bool begins_here = kind == span_kind::server || !goes_on; // The spans inside do what their first span does.
     if (begins_here && !(goes_on && plan.sampler.asks_the_caller)) {
         std::uint64_t last = 0;
-        for (std::size_t at = 8; at < 16; ++at) last = last << 8 | span->trace.trace_id[at];
-        span->trace.flags = last >> 1 < plan.sampler.below ? 1 : 0;
+        for (std::size_t at = 8; at < 16; ++at) last = last << 8 | trace.trace_id[at];
+        trace.flags = last >> 1 < plan.sampler.below ? 1 : 0;
     }
-    span->trace.flags &= 1;
+    trace.flags &= 1;
+    std::array<unsigned char, 8> parent{};
     if (goes_on) {
-        span->parent = span->trace.span_id;
-        make_id(span->trace.span_id);
+        parent = trace.span_id;
+        make_id(trace.span_id);
     }
-    of.trace = span->trace;
-    if (span->trace.flags != 0 && plan.sends) {
-        span->is_sampled = true;
-        span->name = cut(name, longest_text);
-        span->attributes.reserve(kind == span_kind::server ? 8 : 2);
-        span->began = std::chrono::system_clock::now();
-        span->began_steady = std::chrono::steady_clock::now();
-    }
-    of.span = std::move(span);
+    of.trace = trace;
+    of.span = nullptr;
+    const bool is_sampled = trace.flags != 0 && plan.sends;
+    if (!is_sampled && kind == span_kind::server) return; // Its context holds all that is left of it.
+    of.span = std::make_shared<span_state>(*this, cut(is_sampled ? name : std::string_view{}, longest_text), kind);
+    span_state& span = *of.span;
+    span.trace = trace;
+    span.parent = parent;
+    if (!is_sampled) return;
+    span.is_sampled = true;
+    span.attributes.reserve(kind == span_kind::server ? 8 : 2);
+    span.began = std::chrono::system_clock::now();
+    span.began_steady = std::chrono::steady_clock::now();
 }
 
 void telemetry_state::end(const std::shared_ptr<span_state>& span) noexcept {
