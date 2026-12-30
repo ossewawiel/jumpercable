@@ -157,7 +157,7 @@ inline constexpr bool reads_a_query<list_of<S, E...>> = ((E::skipped || is_one_t
 template <class A> inline constexpr bool is_flat_query = true;
 template <class T>
     requires described<T>
-inline constexpr bool is_flat_query<Query<T>> = reads_a_query<decltype(describe(type<T>{}))>;
+inline constexpr bool is_flat_query<Query<T>> = reads_a_query<std::remove_cvref_t<decltype(describe(type<T>{}))>>;
 template <class A> consteval bool takes_an_enum() {
     if constexpr (is_query<A>) return has_enum_field<decltype(A::value)>();
     else return has_enum_field<A>();

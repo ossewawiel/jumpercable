@@ -111,7 +111,7 @@ template <class L> inline constexpr bool lists_an_enum = false;
 template <class S, class... E> inline constexpr bool lists_an_enum<list_of<S, E...>> = ((!E::skipped && holds_an_enum<typename E::value>) || ...);
 template <class T> consteval bool has_enum_field() {
     if constexpr (is_list<T>::value || is_optional<T>::value) return has_enum_field<typename T::value_type>();
-    else if constexpr (described<T>) return lists_an_enum<decltype(describe(type<T>{}))>;
+    else if constexpr (described<T>) return lists_an_enum<std::remove_cvref_t<decltype(describe(type<T>{}))>>;
     else return false;
 }
 
