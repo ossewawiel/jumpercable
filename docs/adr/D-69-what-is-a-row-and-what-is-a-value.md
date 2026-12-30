@@ -41,6 +41,13 @@ DATA-02 says: a row maps to a described struct, and a missing or mistyped column
   and `postgres.hpp` says where the database rounds.
 - **Every field needs its column.** Spring leaves a property alone when a class with setters has no column for it, and throws for a
   parameter of a constructor or a record (08, S-3). Here it is a fault in each case, as DATA-02 asks.
+- **A struct that no row can fill does not compile** (issue #17; the owner allowed the preparation on 2026-12-30). No column fills a
+  `std::vector`, a duration or another struct, also inside a `std::optional`. Such a struct compiled in `query<T>()`, and then every call
+  threw `JUMPER-SQL-0002` with `why` as `field`. A newcomer who wrote a service from the headers alone met that trap (D-83, section 10).
+  Now the compiler says it, in the line of the call, and `field` is no longer a `why`.
+  *What stays allowed:* a field that the list skips, a `std::vector<std::byte>`, and the same struct with `param_source`, which reads only the
+  fields that the statement names. A function for the row takes it too. `examples/checks/struct_that_a_row_fills.cpp` holds each of these.
+  *The cost:* no program that works stops compiling, because each such call threw. A program that has the call in code that never runs does.
 - **A fault names the column, the field and the struct.** `JUMPER-SQL-0002` has the details `column`, `field`, `type`, `column_type` and `why`.
   With a row function there is no field, so the fault names the column only.
 - **A time is a moment in UTC.** A time point is `timestamptz`, with microseconds. On its way in, what it holds below a microsecond is cut

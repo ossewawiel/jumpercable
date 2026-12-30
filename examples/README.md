@@ -49,8 +49,8 @@ Each file is one task, written as a user writes it. Start from the file whose na
 - `sketches/` holds the short sketches from which the headers were derived (AG-01), one file for each module.
 - `wrong/` holds one file for each likely mistake. Each must fail to compile, in the line that ends with `// wrong`, with the words of its first
   line (AG-06). `wrong/check.py` tests that.
-- `checks/` holds three build checks: the headers beside everyday global names and the `min` and `max` macros, the domain without the framework,
-  and what a field does with a moment in time that its type cannot hold exactly.
+- `checks/` holds four build checks: the headers beside everyday global names and the `min` and `max` macros, the domain without the framework,
+  what a field does with a moment in time that its type cannot hold exactly, and which structs a row of a database fills.
 
 `scripts/check.sh fast` type-checks every file here against the public headers. Nothing is linked, because no module is built yet. So the examples
 compile, and they do not run yet.

@@ -14,7 +14,7 @@ foreach(example IN LISTS examples)
     jumper_type_check(jumper-example-${name} ${example})
 endforeach()
 file(GLOB sketches CONFIGURE_DEPENDS sketches/*.cpp)
-jumper_type_check(jumper-sketches ${sketches} checks/common_names.cpp checks/moment_in_a_field.cpp)
+jumper_type_check(jumper-sketches ${sketches} checks/common_names.cpp checks/moment_in_a_field.cpp checks/struct_that_a_row_fills.cpp)
 
 # On Windows, every public header of every module builds after <windows.h>, without WIN32_LEAN_AND_MEAN. That header makes
 # macros of everyday words: `small`, `near`, `far`, `min`, `max`, `interface`, `IN`, `OUT`, `ERROR`. A name in a public

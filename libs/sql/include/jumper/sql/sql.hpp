@@ -434,13 +434,26 @@ template <class S> constexpr bool sql_source_checked() {
                             "namespace, in a header that this file includes. One value is .param(\"name\", value)");
     return has_list;
 }
+// A row gives a field one column. No column fills a list, a duration or a struct, so a struct with one of them fits no row.
+template <class V> inline constexpr bool sql_no_column = is_duration<V>::value || described<V> || (is_list<V>::value && !is_bytes<V>);
+template <class V> inline constexpr bool sql_no_column<std::optional<V>> = sql_no_column<V>;
+template <class L> inline constexpr bool sql_fills_each = false;
+template <class S, class... E> inline constexpr bool sql_fills_each<list_of<S, E...>> = ((E::skipped || !sql_no_column<typename E::value>) && ...);
+template <class T> inline constexpr bool sql_fits_a_row = true;
+template <class T>
+    requires described<T>
+inline constexpr bool sql_fits_a_row<T> = sql_fills_each<decltype(describe(type<T>{}))>;
 template <class T> constexpr bool sql_row_checked() {
     constexpr bool fits = (described<T> && std::is_default_constructible_v<T>) || sql_can_be_read<T>;
     static_assert(fits, "jumper: query<T>() reads a struct with a field list, or one value: a bool, a whole number, a double, a std::string, a "
                         "std::chrono::system_clock::time_point, a std::vector<std::byte>, or a std::optional of those. A struct needs constexpr auto "
                         "describe(jumper::type<T>) in its own namespace, in a header that this file includes. A row that no field list can hold is "
                         "read by a function: .query([](const jumper::SqlRow& row) { return Owner{row.get<long long>(\"id\")}; })");
-    return fits;
+    static_assert(!fits || sql_fits_a_row<T>,
+                  "jumper: a field of this struct is a std::vector, a duration or another struct, and no column of a row fills one. Give query<T>() a "
+                  "struct with only the fields that have a column, or make the value in a function: .query([](const jumper::SqlRow& row) { return "
+                  "Owner{row.get<long long>(\"id\")}; }). A std::vector<std::byte> is bytes, and a column fills it");
+    return fits && sql_fits_a_row<T>;
 }
 template <class F, class = void> inline constexpr bool sql_makes_a_value = false;
 template <class F>
@@ -633,7 +646,8 @@ public:
     /// The rows as T. End with `.list()`, `.single()` or `.optional()`.
     ///   - T is a struct with a field list: each field is read from the column with the field's name, as SQL spells
     ///     it: `last_name`. Small and capital letters count as the same. The order of the columns does not matter, a
-    ///     column that no field asks for is dropped, and every field needs its column.
+    ///     column that no field asks for is dropped, and every field needs its column. No column fills a list, a
+    ///     duration or another struct, so a struct with such a field does not compile here. Bytes are no list.
     ///   - T is one value, such as `long long` or `std::string`: the result has exactly one column.
     ///
     /// What fits (DATA-02). A bool reads a boolean. A whole number reads a whole number that fits in it. A double reads
@@ -989,8 +1003,7 @@ namespace codes {
 inline constexpr Code statement_cannot_be_sent{"JUMPER-SQL-0001"};
 /// A row does not fit what reads it (DATA-02). Details: `column`, `field` and `type` (the struct) when a field list
 /// reads it, `column_type` (as the database names it), and `why`. Found once for a result, before its rows: `missing`,
-/// `kind`, `twice`, `columns` (one value was asked from a result of several columns) and `field` (the field is a
-/// duration, a list or a struct). Found at a row: `null`, `range`, and `kind` for a value that its kind cannot hold,
+/// `kind`, `twice` and `columns` (one value was asked from a result of several columns). Found at a row: `null`, `range`, and `kind` for a value that its kind cannot hold,
 /// such as `infinity` in a time, also for a std::optional: it is never read as empty. The statement has run by then.
 inline constexpr Code row_does_not_fit{"JUMPER-SQL-0002"};
 /// `single()` found no row or several, or `optional()` found several. Details: `found` (`0` or `several`). The
