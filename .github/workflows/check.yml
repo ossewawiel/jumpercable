@@ -18,7 +18,7 @@ jobs:
       - run: python3 -B scripts/contracts.py --base ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }} # main before this change
   linux:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40 # Four builds one after the other, so this grows with the modules.
     strategy:
       fail-fast: false
       matrix:
@@ -30,7 +30,7 @@ jobs:
       - run: scripts/lane.sh ${{ matrix.lane }}
   windows:
     runs-on: windows-2025-vs2026
-    timeout-minutes: 20
+    timeout-minutes: 40
     defaults:
       run: { shell: bash }
     steps:
