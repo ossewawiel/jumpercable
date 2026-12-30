@@ -442,7 +442,7 @@ template <class S, class... E> inline constexpr bool sql_fills_each<list_of<S, E
 template <class T> inline constexpr bool sql_fits_a_row = true;
 template <class T>
     requires described<T>
-inline constexpr bool sql_fits_a_row<T> = sql_fills_each<decltype(describe(type<T>{}))>;
+inline constexpr bool sql_fits_a_row<T> = sql_fills_each<std::remove_cvref_t<decltype(describe(type<T>{}))>>;
 template <class T> constexpr bool sql_row_checked() {
     constexpr bool fits = (described<T> && std::is_default_constructible_v<T>) || sql_can_be_read<T>;
     static_assert(fits, "jumper: query<T>() reads a struct with a field list, or one value: a bool, a whole number, a double, a std::string, a "
@@ -1003,8 +1003,9 @@ namespace codes {
 inline constexpr Code statement_cannot_be_sent{"JUMPER-SQL-0001"};
 /// A row does not fit what reads it (DATA-02). Details: `column`, `field` and `type` (the struct) when a field list
 /// reads it, `column_type` (as the database names it), and `why`. Found once for a result, before its rows: `missing`,
-/// `kind`, `twice` and `columns` (one value was asked from a result of several columns). Found at a row: `null`, `range`, and `kind` for a value that its kind cannot hold,
-/// such as `infinity` in a time, also for a std::optional: it is never read as empty. The statement has run by then.
+/// `kind`, `twice` and `columns` (one value was asked from a result of several columns). Found at a row: `null`,
+/// `range`, and `kind` for a value that its kind cannot hold, such as `infinity` in a time, also for a std::optional:
+/// it is never read as empty. The statement has run by then.
 inline constexpr Code row_does_not_fit{"JUMPER-SQL-0002"};
 /// `single()` found no row or several, or `optional()` found several. Details: `found` (`0` or `several`). The
 /// statement has run by then.

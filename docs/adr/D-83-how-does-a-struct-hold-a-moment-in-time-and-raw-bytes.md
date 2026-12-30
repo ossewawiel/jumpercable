@@ -200,7 +200,8 @@ One form for all three, stated once, at the top of `describe.hpp`: the date-time
      of the build. The critic compiled both cases. `cmake/JumperToolchain.cmake` now makes it an error with `/we4062`, for our own code
      only. `driver.hpp` tells the author of a driver to write a `default`, which keeps this warning quiet there: the two rules do not clash.
   2. *A reader does not read a kind on purpose.* It refuses aloud, as its own header says, and never reads the field as another kind.
-     A statement refuses a duration, a list and a struct with `JUMPER-SQL-0001` or `JUMPER-SQL-0002` (D-69). A query refuses a struct and
+     `param_source` refuses a duration, a list and a struct with `JUMPER-SQL-0001`, and `query<T>()` refuses them
+     when the file compiles (D-69). A query refuses a struct and
      bytes when the file compiles. JSON and settings read every kind.
 - **A driver sees no new kind.** A moment travels as `SqlValue::Kind::timestamp` and bytes as `Kind::bytes`, which every driver must know
   from the start (D-69). `driver.hpp` does not change.

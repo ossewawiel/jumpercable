@@ -83,7 +83,7 @@ DATA-02 says: a row maps to a described struct, and a missing or mistyped column
   went as a list of numbers.
 - **Review, not changed: money.** No C++ type sends an exact number with decimals. A text with `::numeric` does, and `postgres.hpp` says
   so: a double is rounded to 15 digits on its way into `numeric` (08, section 5).
-- **A row is flat.** A field that is a list or another struct is a fault. Spring Data JDBC's aggregates are tier 3.
+- **A row is flat.** A struct with a field that is a list or another struct does not compile in `query<T>()`. Spring Data JDBC's aggregates are tier 3.
 - **The whole answer is read.** There is no cursor and no stream of rows. *The cost:* a result of a million rows is a million rows in
   memory. *To add it later:* a fourth ending beside `list`, `single` and `optional`, and one more function of a session.
 - **`jumper::SqlValue` is a plain struct,** with a kind, three places for the value, and the width. A driver's author fills it without a
@@ -97,9 +97,7 @@ DATA-02 says: a row maps to a described struct, and a missing or mistyped column
    stricter answer, which wants `openedAt` in the fault, is not met. Nothing in `sql.hpp` changes when the kind arrives: the reader walks
    the table of the list.
 2. **`describe.hpp`: a field of bytes.** *Asked:* `std::vector<std::byte>`. *Without the change:* a `bytea` column is read by a function.
-3. **A struct that cannot be a row is found when the statement runs,** and not when the file compiles. *Asked:* nothing when this was written. The owner allowed the change to be prepared on 2026-12-30 (issue #17). The table of
-   a field list is public to the readers, and a check while the file compiles needs a walk of it that `json.hpp` has for enums. It can
-   be added to `sql.hpp` without a change elsewhere.
+3. **A struct that cannot be a row was found when the statement ran.** Since issue #17 the compiler refuses it, with a check in `sql.hpp` alone.
 
 - **The cost if we are wrong.** Too strict: users write many casts. Then one kind after the other is added. Too loose cannot be taken back.
 - **What would reopen it.** PetClinic, if its dates as text hurt. The MariaDB driver, whose `datetime` has no zone.
