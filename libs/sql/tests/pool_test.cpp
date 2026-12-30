@@ -118,7 +118,10 @@ struct fake_session final : SqlSession {
         here();
         driver.promise(in_flight);
         ++driver.asked_to_give_up;
-        if (driver.takes_no_request) co_return false;
+        if (driver.takes_no_request) {
+            if (driver.gives_up_slowly) co_await sleep_for(100ms);
+            co_return false;
+        }
         given_up.complete();
         if (driver.gives_up_slowly) co_await sleep_for(100ms); // The statement has ended long before.
         co_return true;
@@ -379,6 +382,18 @@ void a_request_to_give_up_that_may_still_be_on_its_way() {
     CHECK_EQ(one.db().sql("select 1").update(), 1);
     CHECK(std::chrono::steady_clock::now() - began >= 80ms);
 }
+void a_request_to_give_up_whose_end_nobody_knows() {
+    // The statement ends well by itself after 50 ms. The request fails after that, so it may still hit the next statement.
+    program one({{"jumper.datasource.hikari.maximum-pool-size", "1"}});
+    one.driver.gives_up_slowly = one.driver.takes_no_request = true;
+    try {
+        one.db().sql("soon").timeout(20ms).update();
+    } catch (const Error&) {}
+    CHECK_EQ(one.driver.asked_to_give_up.load(), 1);
+    CHECK(soon([&] { return one.numbers().in_use == 0; }));
+    CHECK_EQ(one.numbers().open, 0u); // Closed, and not given to another caller.
+    CHECK_EQ(one.db().sql("select 1").update(), 1);
+}
 void a_caller_that_goes_away() {
     program one;
     const auto began = std::chrono::steady_clock::now();
@@ -540,6 +555,7 @@ int main(int argc, char** argv) {
                        {"a session that cannot be put back", a_session_that_cannot_be_put_back},
                        {"a statement that takes too long", a_statement_that_takes_too_long},
                        {"a request to give up that may still be on its way", a_request_to_give_up_that_may_still_be_on_its_way},
+                       {"a request to give up whose end nobody knows", a_request_to_give_up_whose_end_nobody_knows},
                        {"a caller that goes away", a_caller_that_goes_away},
                        {"a database that is gone", a_database_that_is_gone},
                        {"a start that fails", a_start_that_fails},
