@@ -222,15 +222,13 @@ void faults_of_the_start() {
 void traces() {
     using jumper::detail::trace_of;
     const std::string good = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
-    const Trace read = trace_of(good);
+    const Trace read = trace_of(good).value();
     CHECK(read.trace_id[0] == 0x4B && read.trace_id[15] == 0x36 && read.span_id[1] == 0xF0 && read.flags == 1);
     CHECK(trace_of("cc-" + good.substr(3) + "-more") == read);
     for (std::string wrong : {good + "-x", good.substr(0, 54), "ff" + good.substr(2), "0" + good, "00-" + std::string(32, '0') + good.substr(35), good.substr(0, 36) + std::string(16, '0') + "-01",
-                              good.substr(0, 53) + "0x", std::string("00-4BF92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"), "00_" + good.substr(3), good + ", " + good, std::string()}) {
-        const Trace made = trace_of(wrong);
-        CHECK(made && made.trace_id != read.trace_id);
-    }
-    CHECK(trace_of(std::nullopt).trace_id != trace_of(std::nullopt).trace_id);
+                              good.substr(0, 53) + "0x", std::string("00-4BF92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"), "00_" + good.substr(3), good + ", " + good, std::string()})
+        CHECK(!trace_of(wrong));
+    CHECK(!trace_of(std::nullopt));
 }
 
 // Many requests at once, plain and awaiting, and then a stop with work in flight.

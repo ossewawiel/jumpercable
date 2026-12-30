@@ -48,6 +48,7 @@ Context context_inside(const Context& wanted) {
     auto made = copy_of(Context::current());
     made->identity = wanted.identity();
     made->trace = wanted.trace();
+    made->span = wanted.state() ? wanted.state()->span : nullptr;
     made->name = wanted.name();
     if (made->work && !made->name.empty()) {
         const std::lock_guard lock(made->work->mutex);
@@ -92,6 +93,7 @@ Context Context::with_identity(Identity identity) const {
 }
 Context Context::with_trace(Trace trace) const {
     auto made = detail::copy_of(*this);
+    if (made->trace != trace) made->span = nullptr;
     made->trace = trace;
     return Context(std::move(made));
 }

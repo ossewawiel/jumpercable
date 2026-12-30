@@ -2,8 +2,6 @@
 
 #include "base/src/text.hpp"
 
-#include <cstring>
-#include <random>
 #include <span>
 
 namespace jumper::detail {
@@ -21,22 +19,9 @@ bool read_id(std::string_view text, std::span<unsigned char> out) {
     return any;
 }
 
-// A trace id must be rare, and it is no secret.
-void fill(std::span<unsigned char> out) {
-    thread_local std::mt19937_64 random = [] {
-        std::random_device device;
-        std::seed_seq seed{device(), device(), device(), device(), device(), device(), device(), device()};
-        return std::mt19937_64(seed);
-    }();
-    for (std::size_t at = 0; at < out.size(); at += 8) {
-        const std::uint64_t number = random() | 1; // Never all zero.
-        std::memcpy(out.data() + at, &number, 8);
-    }
-}
-
 } // namespace
 
-Trace trace_of(const std::optional<std::string>& traceparent) {
+std::optional<Trace> trace_of(const std::optional<std::string>& traceparent) {
     // `00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01`. A later version may add parts at the end.
     if (traceparent && traceparent->size() >= 55) {
         const std::string_view text = *traceparent;
@@ -52,10 +37,7 @@ Trace trace_of(const std::optional<std::string>& traceparent) {
             return read;
         }
     }
-    Trace made;
-    fill(made.trace_id);
-    fill(made.span_id);
-    return made;
+    return std::nullopt;
 }
 
 } // namespace jumper::detail

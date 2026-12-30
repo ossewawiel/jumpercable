@@ -27,6 +27,7 @@ struct request_state {
     bool path_can_match = true; // False: a part of the path is `.`, `..` or empty.
     std::string body;
     const void* route = nullptr; // For the router alone.
+    bool has_callers_trace = false; // The trace of its context came with it.
 
     std::string_view text(piece of) const noexcept { return std::string_view(head).substr(of.begin, of.size); }
     std::optional<std::string> header(std::string_view name) const;

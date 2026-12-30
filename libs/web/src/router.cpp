@@ -1,5 +1,6 @@
 #include "router.hpp"
 
+#include "base/src/ids.hpp"
 #include "base/src/text.hpp"
 
 #include <algorithm>
@@ -136,7 +137,9 @@ void router::prepare(request_state& request, context_state& context) {
     const kept_route* const found = request.path_can_match ? find(request.text(request.method), request.path) : nullptr;
     request.route = found;
     if (found != nullptr) context.name = found->call.line;
-    context.trace = trace_of(request.header("traceparent"));
+    const std::optional<Trace> callers = trace_of(request.header("traceparent"));
+    request.has_callers_trace = callers.has_value();
+    context.trace = callers ? *callers : new_trace();
 }
 
 Task<Response> router::answer(Request request) {

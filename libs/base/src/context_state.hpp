@@ -18,9 +18,12 @@ struct work_name {
     std::string name;
 };
 
+struct span_state; // Of jumper-telemetry.
+
 struct context_state {
     Identity identity;
     Trace trace;
+    std::shared_ptr<span_state> span; // The span with the id of `trace`. Null: nobody records.
     std::string name;
     std::stop_token stop; // Asked to stop: the work is cancelled, or its time is over.
     std::optional<std::chrono::steady_clock::time_point> deadline;

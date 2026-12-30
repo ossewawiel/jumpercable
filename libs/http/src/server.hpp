@@ -3,6 +3,7 @@
 #pragma once
 
 #include "message.hpp"
+#include "observer.hpp"
 #include "reader.hpp"
 
 #include "async/src/engine.hpp"
@@ -68,13 +69,14 @@ struct loop_share {
 };
 
 struct server_state {
-    server_state(const server_settings& wanted, EventLoops& loops, request_handler& handler, Logs& logs);
+    server_state(const server_settings& wanted, EventLoops& loops, request_handler& handler, All<request_observer> observers, Logs& logs);
     void start();
     void stop(std::chrono::milliseconds limit);
 
     const server_settings settings;
     loops_state& engine;
     request_handler& handler;
+    const All<request_observer> observers;
     Logger& log;
     std::chrono::milliseconds shortest; // Of the limits.
     std::atomic<int> port{0};

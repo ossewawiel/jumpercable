@@ -69,7 +69,7 @@ struct chain {
     bool used = false;
 };
 
-// W3C Trace Context, level 1. A header that is not well formed gives a new trace, and is never an error.
-Trace trace_of(const std::optional<std::string>& traceparent);
+// W3C Trace Context, level 1. Nothing: a header that is missing or not well formed. That is never an error.
+std::optional<Trace> trace_of(const std::optional<std::string>& traceparent);
 
 } // namespace jumper::detail

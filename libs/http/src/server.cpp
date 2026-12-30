@@ -89,6 +89,7 @@ public:
             ask_to_stop(work_);
         } else if (line_->late()) {
             line_->no_limit();
+            out_of_time_ = true;
             const Context named = context_;
             server_.log.warn("a request took longer than {limit}, and was asked to end {route}", server_.settings.request_timeout, named.name());
             ask_to_stop(work_);
@@ -153,12 +154,14 @@ private:
     Task<> work_on(std::shared_ptr<request_state> request, std::optional<Response>* answer) {
         phase_ = phase::working;
         work_ = std::stop_source{};
+        out_of_time_ = false;
         const auto over = steady_clock::now() + server_.settings.request_timeout;
         line_->limit(server_.settings.request_timeout);
         auto made = copy_of(Context::current());
         made->stop = work_.get_token();
         made->deadline = over;
         server_.handler.prepare(*request, *made);
+        for (request_observer& one : server_.observers) one.begins(*request, *made);
         context_ = Context(std::move(made));
         line_->watch(this);
         // It reads no further than the first byte of a next request. An empty line is none (S1).
@@ -171,6 +174,8 @@ private:
         } catch (const Cancelled&) { answer->reset(); }
         line_->watch(nullptr);
         if (line_->ended()) gone_ = true;
+        const request_end how = answer->has_value() ? request_end::answered : gone_ ? request_end::client_gone : out_of_time_ ? request_end::out_of_time : request_end::stopped;
+        for (request_observer& one : server_.observers) one.ended(context_, how, answer->has_value() ? (*answer)->status() : 0);
         ask_to_stop(work_); // A context that somebody kept is over now.
         context_ = Context{};
     }
@@ -240,15 +245,15 @@ private:
     const std::shared_ptr<loop_share> share_;
     const std::shared_ptr<stream> line_;
     phase phase_ = phase::reading;
-    bool gone_ = false;
+    bool gone_ = false, out_of_time_ = false;
     std::stop_source work_{std::nostopstate};
     Context context_; // Of the request that runs.
     std::string out_;
     std::size_t sent_ = 0;
 };
 
-server_state::server_state(const server_settings& wanted, EventLoops& loops, request_handler& behind, Logs& logs)
-    : settings(wanted), engine(loops.state()), handler(behind), log(logs.logger("jumper.http")),
+server_state::server_state(const server_settings& wanted, EventLoops& loops, request_handler& behind, All<request_observer> all, Logs& logs)
+    : settings(wanted), engine(loops.state()), handler(behind), observers(all), log(logs.logger("jumper.http")),
       shortest(std::min({wanted.header_timeout, wanted.body_timeout, wanted.request_timeout, wanted.idle_timeout, wanted.answer_timeout})), connections_(loops) {
     for (const std::unique_ptr<loop>& one : engine.loops) shares_.push_back(std::make_shared<loop_share>(*one));
 }
@@ -314,7 +319,7 @@ void server_state::stop(std::chrono::milliseconds limit) {
 
 void server_parts(StarterRegistry& starter) {
     starter.settings<server_settings>("server");
-    starter.add<server_state>(deps<server_settings, EventLoops, request_handler, Logs>{}).phase(Phase::serving).on_start(&server_state::start).on_stop(&server_state::stop);
+    starter.add<server_state>(deps<server_settings, EventLoops, request_handler, All<request_observer>, Logs>{}).phase(Phase::serving).on_start(&server_state::start).on_stop(&server_state::stop);
     starter.add<HttpServer>(deps<server_state>{}).phase(Phase::serving);
 }
 
