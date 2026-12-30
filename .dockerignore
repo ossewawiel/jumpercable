@@ -1,0 +1,11 @@
+# Only what Dockerfile copies goes to Docker.
+*
+!CMakeLists.txt
+!LICENSE
+!NOTICE
+!cmake
+!libs
+!bench
+bench/*
+!bench/jumpercable
+**/__pycache__

@@ -46,6 +46,15 @@ std::vector<std::string> arguments_of(int argc, char** argv) {
     set("jumper.datasource.hikari.maximum-pool-size", variable("DATABASE_POOL_SIZE"));
     set("jumper.datasource.hikari.connection-timeout", "5s"); // As the rivals have it.
 
+    set("fruits.token.issuer", variable("TOKEN_ISSUER"));
+    set("fruits.token.audience", variable("TOKEN_AUDIENCE"));
+    set("fruits.token.public-key-file", variable("TOKEN_PUBLIC_KEY_FILE"));
+
+    // Jumpercable reads these three by itself, and has a default for each. This service must not start without them.
+    for (const char* const name : {"OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_SERVICE_NAME", "OTEL_TRACES_SAMPLER_ARG"}) variable(name);
+    set("otel.traces.sampler", "parentbased_traceidratio");
+    set("otel.metrics.exporter", "none");
+
     // `postgresql://user:password@host:port/database`. Jumpercable takes the user and the password as settings of their own,
     // and it has no TLS yet, so the address must say so.
     const std::string url = variable("DATABASE_URL");

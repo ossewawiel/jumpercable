@@ -1,7 +1,10 @@
 #include "fruit_api.hpp"
+#include "token_check.hpp"
 
+#include <jumper/log/log.hpp>
 #include <jumper/web/web.hpp>
 
+#include <chrono>
 #include <utility>
 
 namespace fruits {
@@ -21,10 +24,33 @@ private:
     FruitService& fruits_;
 };
 
+// The one route that writes over what is there asks for a token, before anybody reads the body.
+class Login final : public jumper::Middleware {
+public:
+    Login(TokenCheck& tokens, jumper::Logs& logs) : tokens_(tokens), log_(logs.logger("fruits.login")) {}
+    jumper::Task<jumper::Response> handle(jumper::Request request, jumper::Next next) override {
+        if (jumper::Context::current().name() == "PUT /fruits/{name}/prices") {
+            const std::string given = request.header("authorization").value_or("");
+            if (const char* const why = tokens_.refuse(given, std::chrono::system_clock::now())) {
+                log_.warn("a token was refused {why}", why);
+                co_return jumper::Response(jumper::Problem{401}).with_header("www-authenticate", "Bearer");
+            }
+        }
+        co_return co_await next(std::move(request));
+    }
+
+private:
+    const TokenCheck& tokens_;
+    jumper::Logger& log_;
+};
+
 } // namespace
 
 void fruit_api(jumper::Registry& app) {
-    app.add<FruitService>(jumper::deps<jumper::SqlClient>{});
+    app.settings<TokenSettings>("fruits.token");
+    app.add<TokenCheck>(jumper::deps<TokenSettings>{});
+    app.add<Login>(jumper::deps<TokenCheck, jumper::Logs>{}).as<jumper::Middleware>();
+    app.add<FruitService>(jumper::deps<jumper::SqlClient, jumper::Telemetry>{});
     app.add<FruitApi>(jumper::deps<FruitService>{});
     jumper::routes(app, [](jumper::Routes<FruitApi>& r) {
         r.route<"GET /fruits">(&FruitApi::all);

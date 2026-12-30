@@ -1,6 +1,11 @@
 {
   "axum": {"folder": "axum"},
   "userver": {"folder": "userver", "environment": {"WORKER_THREADS": "{cpus}"}},
+  "jumpercable": {
+    "folder": "..",
+    "tests": ["--live", "/actuator/health/liveness", "--ready", "/actuator/health/readiness"],
+    "environment": {"OTEL_EXPORTER_OTLP_ENDPOINT": "http://collector:4318"}
+  },
   "original": {
     "folder": "original", "judge_only": true,
     "tests": ["--public-only", "--live", "/actuator/health/liveness", "--ready", "/actuator/health/readiness"],
