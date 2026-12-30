@@ -6,11 +6,13 @@
 #   - Its public headers live in include/jumper/<module>/. Each one also compiles alone, as C++20, because that is
 #     what a user's code may be (D-11). The generated target jumper-<module>-headers does that on every build.
 #   - DEPENDS names the jumper modules whose headers its own headers include.
+#   - PRIVATE_DEPENDS names what only its sources use: a library of somebody else, which reaches no user of the module (P-08).
+#   - A source may include a header from the src/ of another module, as "base/src/text.hpp". Such a header is no promise.
 #   - HEADERS_ONLY says that the module is designed and not built yet. Its examples type-check all the same. A module says
 #     one of the two, so that a forgotten SOURCES does not pass as a design.
 #   - A module with SOURCES needs a test: jumper_require_tests() refuses one without.
 function(jumper_add_library module)
-    cmake_parse_arguments(ARG "HEADERS_ONLY" "" "SOURCES;DEPENDS" ${ARGN})
+    cmake_parse_arguments(ARG "HEADERS_ONLY" "" "SOURCES;DEPENDS;PRIVATE_DEPENDS" ${ARGN})
     set(target jumper-${module})
     list(TRANSFORM ARG_DEPENDS PREPEND jumper::)
     if(ARG_SOURCES AND ARG_HEADERS_ONLY)
@@ -23,7 +25,8 @@ function(jumper_add_library module)
         set(scope PUBLIC)
         add_library(${target} STATIC ${ARG_SOURCES})
         set_target_properties(${target} PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
-        target_link_libraries(${target} PRIVATE $<BUILD_INTERFACE:jumper_build_flags>)
+        target_include_directories(${target} PRIVATE ${PROJECT_SOURCE_DIR}/libs)
+        target_link_libraries(${target} PRIVATE $<BUILD_INTERFACE:jumper_build_flags> ${ARG_PRIVATE_DEPENDS})
         set_property(GLOBAL APPEND PROPERTY JUMPER_BUILT_MODULES ${module})
     else()
         set(scope INTERFACE)
@@ -55,6 +58,7 @@ function(jumper_add_test name)
     cmake_parse_arguments(ARG "" "" "SOURCES;LIBRARIES" ${ARGN})
     add_executable(${name} ${ARG_SOURCES})
     set_target_properties(${name} PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+    target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/tests/support)
     target_link_libraries(${name} PRIVATE ${ARG_LIBRARIES} jumper_build_flags)
     add_test(NAME ${name} COMMAND ${name})
     set_property(GLOBAL APPEND PROPERTY JUMPER_TESTED_LIBRARIES ${ARG_LIBRARIES})
