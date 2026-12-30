@@ -138,6 +138,14 @@ void refusals() {
     CHECK_EQ(refused.status, 413);
     CHECK(refused.body.find("\"instance\":\"/x\"") != std::string::npos);
     CHECK(large.closes(5s)); // Two seconds after the refusal, although this side stays open.
+    // For a while the server takes what still arrives. A close at once would reset the connection, and a slow client would lose the answer.
+    raw_client slow(one.port);
+    slow.send("GET /a;b HTTP/1.1\r\nhost: a\r\n\r\n");
+    for (int at = 0; at < 3; ++at) {
+        std::this_thread::sleep_for(100ms);
+        CHECK(slow.send("more"));
+    }
+    CHECK_EQ(slow.answer().status, 400);
     CHECK_EQ(fake_handler::began.load(), before);
 }
 

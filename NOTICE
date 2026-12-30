@@ -9,4 +9,11 @@ This repository holds sample data from another project:
   https://github.com/quarkusio/spring-quarkus-perf-comparison at commit 78d7f2d, licensed under
   the Apache License, Version 2.0. The data was put into the form that the tests here need.
 
+The build downloads these libraries, and a program built with Jumpercable holds code from them:
+
+  Asio 1.38.2, https://think-async.com/Asio
+    Copyright (c) 2003-2026 Christopher M. Kohlhoff (chris at kohlhoff dot com). Boost Software License 1.0.
+  libyaml 0.2.7, https://pyyaml.org/wiki/LibYAML
+    Copyright (c) 2017-2020 Ingy döt Net. Copyright (c) 2006-2016 Kirill Simonov. MIT License.
+
 Jumpercable is not connected to the Spring project or its owners. Spring is a trademark of its owner.

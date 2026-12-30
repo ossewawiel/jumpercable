@@ -178,8 +178,8 @@ void request_reader::target(std::string_view text) {
     target_is_good_ = true;
     for (std::size_t from = 1; made_->path.size() > 1 && from <= made_->path.size();) {
         const std::size_t end = std::min(made_->path.find('/', from), made_->path.size());
-        const std::string_view part = std::string_view(made_->path).substr(from, end - from);
-        if (part.empty() || part == "." || part == "..") made_->path_can_match = false;
+        const std::string_view segment = std::string_view(made_->path).substr(from, end - from);
+        if (segment.empty() || segment == "." || segment == "..") made_->path_can_match = false;
         from = end + 1;
     }
 }
