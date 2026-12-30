@@ -46,7 +46,8 @@ struct scope_state {
     }
 };
 
-bool start_in(scope_state& scope, Task<> task, loop& home) {
+namespace {
+bool start_on(scope_state& scope, Task<> task, loop& home) {
     task_base& child = task.promise();
     auto mine = std::make_unique<scope_state::one>(std::move(task));
     auto made = std::make_shared<context_state>(); // Nobody asks, no trace, no time limit: the work is the scope's own.
@@ -69,14 +70,25 @@ bool start_in(scope_state& scope, Task<> task, loop& home) {
     return true;
 }
 
+// jumper::TaskScope has no way in for the other modules of the library, as jumper::EventLoops has with `state()`.
+// See thin-slice.md, header faults.
+scope_state& through_the_door(const TaskScope& scope);
+template <auto Member> struct scope_door {
+    friend scope_state& through_the_door(const TaskScope& scope) { return *(scope.*Member); }
+};
+} // namespace
+
 } // namespace detail
+
+template struct detail::scope_door<&TaskScope::state_>;
+bool detail::start_in(TaskScope& scope, Task<> task, loop& home) { return start_on(through_the_door(scope), std::move(task), home); }
 
 TaskScope::TaskScope(EventLoops& loops) : state_(nullptr) {
     detail::refuse_to_wait("a new jumper::TaskScope"); // Its destructor waits for the tasks, so it does not live where waiting is refused.
     state_ = new detail::scope_state(loops.state());
 }
 
-bool TaskScope::start(Task<> task) { return detail::start_in(*state_, std::move(task), state_->engine.pick()); }
+bool TaskScope::start(Task<> task) { return detail::start_on(*state_, std::move(task), state_->engine.pick()); }
 
 void TaskScope::stop(std::chrono::milliseconds grace) {
     detail::refuse_to_wait("TaskScope::stop");

@@ -12,7 +12,7 @@ if(JUMPER_BUILD_TESTS)
     enable_testing()
 endif()
 
-foreach(module base config log container app async json http web sql postgres migrate telemetry ops test)
+foreach(module base config log container app async net json http web sql postgres migrate telemetry ops test)
     add_subdirectory(libs/${module})
 endforeach()
 if(JUMPER_BUILD_TESTS)

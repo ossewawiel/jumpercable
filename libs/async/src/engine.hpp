@@ -166,9 +166,8 @@ bool is_cancelled(const std::exception_ptr& failure) noexcept;
 std::string said(const std::exception_ptr& failure);
 void log_failure(Logger& log, const std::exception_ptr& failure, const std::string& work);
 
-// As TaskScope::start, on the loop that the caller names. The state of a scope is what `jumper::TaskScope` holds.
-struct scope_state;
-bool start_in(scope_state& scope, Task<> task, loop& home);
+// As TaskScope::start, on the loop that the caller names: a connection lives on the loop of its socket.
+bool start_in(TaskScope& scope, Task<> task, loop& home);
 
 int processors_for_this_program() noexcept; // By the affinity of the process, and by the limit of its container.
 
