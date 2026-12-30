@@ -99,7 +99,7 @@ struct Outer final : Middleware {
 };
 
 struct program {
-    template <class... M> explicit program(M... modules) : app(Config::of({{"logging.level.root", "off"}, {"server.port", "0"}, {"jumper.async.loops", "2"}}), starters::async, starters::web, modules...) {
+    template <class... M> explicit program(M... modules) : app(Config::of({{"logging.level.root", "off"}, {"server.port", "0"}, {"jumper.async.loops", "2"}, {"jumper.stop.timeout", "1500ms"}}), starters::async, starters::web, modules...) {
         app.start();
         client = std::make_unique<raw_client>(app.component<HttpServer>().port());
     }

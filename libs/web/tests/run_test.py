@@ -82,8 +82,8 @@ finally:
         running.kill()
 
 with socket.socket() as taken:
-    if windows:
-        taken.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+    # The connections of the first program still wait for late bytes. On Linux they keep the port without this option.
+    taken.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE if windows else socket.SO_REUSEADDR, 1)
     taken.bind(("", port))
     taken.listen()
     second = start(port)
