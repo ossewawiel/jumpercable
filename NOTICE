@@ -15,5 +15,8 @@ The build downloads these libraries, and a program built with Jumpercable holds 
     Copyright (c) 2003-2026 Christopher M. Kohlhoff (chris at kohlhoff dot com). Boost Software License 1.0.
   libyaml 0.2.7, https://pyyaml.org/wiki/LibYAML
     Copyright (c) 2017-2020 Ingy döt Net. Copyright (c) 2006-2016 Kirill Simonov. MIT License.
+  The client library of PostgreSQL 17.12, https://www.postgresql.org
+    Portions Copyright (c) 1996-2024, PostgreSQL Global Development Group. Portions Copyright (c) 1994, The Regents of
+    the University of California. PostgreSQL License.
 
 Jumpercable is not connected to the Spring project or its owners. Spring is a trademark of its owner.

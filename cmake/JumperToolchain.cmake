@@ -28,3 +28,9 @@ else()
         $<$<BOOL:${JUMPER_WARNINGS_AS_ERRORS}>:-Werror>)
     target_compile_definitions(jumper_build_flags INTERFACE _GLIBCXX_ASSERTIONS)
 endif()
+
+# On a machine where vcpkg is integrated into Visual Studio, its folder of headers comes before every system folder of ours,
+# and its libraries are linked unasked. A build of Jumpercable uses what JumperDependencies.cmake names, and nothing else.
+if(PROJECT_IS_TOP_LEVEL)
+    list(APPEND CMAKE_VS_GLOBALS VcpkgEnabled=false)
+endif()
