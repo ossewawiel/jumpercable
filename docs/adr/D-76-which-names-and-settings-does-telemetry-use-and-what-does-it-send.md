@@ -8,7 +8,7 @@ Closed 2026-12-30.
 in D-75 to D-83, and to the signature of the headers in pull requests #15 and #16.
 
 - Every trace is recorded by default, as OpenTelemetry does. Spring Boot records a tenth.
-- The program does not start with a setting of telemetry that 0.1 cannot follow, such as `https` or gRPC.
+- The program does not start with a setting of telemetry that 0.1 cannot follow, such as `https` or gRPC. `otel.propagators` is the one exception, as described below.
 
 Where the text below says "proposal" or "recommended", that is what the owner decided. A claim with † is still from memory: check it before
 somebody builds on it.

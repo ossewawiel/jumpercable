@@ -122,7 +122,7 @@ These records are closed in part. The owner decided these points on 2026-12-28, 
 | [D-71](../adr/D-71-what-of-a-transaction-is-in-jumper-sql-now.md) | What of a transaction is in jumper-sql now? | A kept connection with `begin` and `commit` as statements in 0.1. After a failure, only `rollback` |
 | [D-72](../adr/D-72-what-does-the-author-of-a-driver-write.md) | What does the author of a driver write? | A plain-text password goes only to a server that was checked, or to this computer. Only the settings of the program decide a connection: `PGPASSWORD` and its like are ignored, and with `PGSERVICE` set the program does not start |
 | [D-73](../adr/D-73-how-do-migrations-run.md) | How do migrations run? | Flyway's own table and rules |
-| [D-74](../adr/D-74-what-is-not-in-the-data-headers-and-what-do-they-need.md) | What is not in the data headers, and what do they need? | A change to `describe.hpp` may be prepared, for a time and bytes. It needs a signature |
+| [D-74](../adr/D-74-what-is-not-in-the-data-headers-and-what-do-they-need.md) | What is not in the data headers, and what do they need? | A change to `describe.hpp` could be prepared, for a time and bytes. The owner signed it on 2026-12-30 (D-83) |
 
 ## 3. Assumptions to attack
 

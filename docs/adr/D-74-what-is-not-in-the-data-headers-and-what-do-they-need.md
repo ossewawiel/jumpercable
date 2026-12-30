@@ -8,6 +8,7 @@ Closed in part on 2026-12-29: only the points directly under the owner's answer.
 **The owner's answer, 2026-12-29:** "Yes to all the questions", to eight questions with a recommendation each, and to the signature of the headers of jumper-sql.
 
 - A change to `describe.hpp` may be prepared: a time and bytes as kinds of field. The header is signed, so the change comes back to the owner for a signature.
+  It came back, and the owner signed it on 2026-12-30 (D-83).
 
 The rest of this record is the proposal. Only the points above are decided.
 
@@ -22,7 +23,7 @@ what it costs to add the thing later. Every row is an addition, unless the row s
 | The transaction handle, propagation, a retry, actions after a commit (TX-01 to TX-08) | One connection, with `begin` and `commit` as statements (D-71) | jumper-tx, in 0.3. One function on the statement classes for TX-08 |
 | SQL text that is made while the program runs | A `switch` over texts in quotes. A table whose name is a setting cannot be written (D-68) | One static function of `jumper::Sql` |
 | SQL in files, and the check of every statement against a test database (D-08) | A named constant in a header. The check is planned for 0.2 | A function that reads a file at the start. The check finds every statement by a search, because each is a literal |
-| A field of a struct that is a time, a date, bytes or an enum | A row function, or text with a cast in the statement (D-69) | Need 1 below. Then nothing in `sql.hpp` |
+| A field of a struct that is a date or an enum. A time and bytes were in this row too, until D-83 made them kinds of field | A row function, or text with a cast in the statement (D-69) | One more kind of field in `describe.hpp`. A date also needs a new `SqlValue::Kind` (D-83, section 2) |
 | A date, a time of day, an interval, a UUID, an array and JSON as values of their own | Text, with a cast in the statement. A text that does not fit is `value_refused` | One more `SqlValue::Kind` for each. **Not free:** a driver must learn the new kind. One that has not refuses it aloud (D-69) |
 | An exact number with decimals as a C++ value | A text with `::numeric` | A type of our own, and `decimal` as a kind on the way in. **Not free**, as the row above |
 | A struct inside a row, and a list of rows inside a row | Two statements, and a loop that puts the parts together: `examples/query-a-database.cpp` | Spring Data JDBC's aggregates, tier 3 |
