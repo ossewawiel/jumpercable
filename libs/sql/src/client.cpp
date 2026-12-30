@@ -75,6 +75,23 @@ private:
     SqlClient& db_;
 };
 
+// A connection that this call holds, until the pool has its statement. A cancellation can come in between: awaiting a task
+// is a wait too.
+struct not_begun {
+    sql_pool& pool;
+    sql_connection& on;
+    sql_held* held; // Null: the connection is borrowed for one statement.
+    bool begun = false;
+    not_begun(sql_pool& of, sql_connection& mine, sql_held* kept) : pool(of), on(mine), held(kept) {}
+    not_begun(const not_begun&) = delete;
+    not_begun& operator=(const not_begun&) = delete;
+    ~not_begun() {
+        if (begun) return;
+        if (held != nullptr) held->busy = false;
+        else pool.release(on);
+    }
+};
+
 } // namespace
 
 Task<std::shared_ptr<const sql_result>> sql_run_later(sql_call call) {
@@ -99,27 +116,24 @@ Task<std::shared_ptr<const sql_result>> sql_run_later(sql_call call) {
     std::shared_ptr<sql_job> job;
     if (held) {
         if (held->busy.exchange(true)) misused("busy", "a second statement on a kept connection, while the first has not ended.", "await the first, or keep two connections");
-        try {
-            check_held(*held, word);
-            Context::current().check();
-            job = std::make_shared<sql_job>();
-            job->held = held;
-            job->text = std::move(sent.text);
-            job->values = std::move(sent.values);
-        } catch (...) {
-            held->busy = false;
-            throw;
-        }
-        co_await pool.run(job, held->connection, until);
+        not_begun mine(pool, held->connection, held.get());
+        check_held(*held, word);
+        Context::current().check();
+        job = std::make_shared<sql_job>();
+        job->held = held;
+        job->text = std::move(sent.text);
+        job->values = std::move(sent.values);
+        co_await pool.run(job, held->connection, until, mine.begun);
         if (job->gone) failed(sql_failure(Kind::lost_connection, false, "the other side had closed it"), {});
     } else {
         // A connection that was closed while nobody used it costs the caller nothing: nothing was sent, and there are others.
         do {
             sql_connection& on = *co_await pool.take(until);
+            not_begun mine(pool, on, nullptr);
             job = std::make_shared<sql_job>();
             job->text = sent.text;
             job->values = sent.values;
-            co_await pool.run(job, on, until);
+            co_await pool.run(job, on, until, mine.begun);
         } while (job->gone);
     }
     if (job->not_sent) throw pool.found_none(began);

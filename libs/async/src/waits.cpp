@@ -193,7 +193,10 @@ struct time_limit::state {
     std::optional<std::stop_callback<stop_all>> link;
     std::optional<asio::steady_timer> timer;
     std::chrono::nanoseconds limit{};
+    std::optional<std::chrono::steady_clock::time_point> own_end; // Empty: a nearer limit is around this one.
     std::string work;
+    // Context::check can see that the time is over before the timer has run.
+    bool is_over() const { return both->over || (own_end && std::chrono::steady_clock::now() >= *own_end); }
 };
 
 time_limit::time_limit(std::chrono::nanoseconds limit) : state_(new state) {
@@ -206,7 +209,7 @@ time_limit::time_limit(std::chrono::nanoseconds limit) : state_(new state) {
         auto inner = copy_of(outer);
         inner->stop = mine.both->stop.get_token();
         const auto due = later(limit);
-        if (due) inner->deadline = inner->deadline ? std::min(*inner->deadline, *due) : *due; // A limit only comes nearer.
+        if (due && (!inner->deadline || *due < *inner->deadline)) inner->deadline = mine.own_end = *due; // A limit only comes nearer.
         context_ = Context(std::move(inner));
         mine.link.emplace(mine.outer, stop_all{mine.both->stop});
         const auto over = [both = mine.both] {
@@ -232,7 +235,7 @@ time_limit::~time_limit() {
     delete state_;
 }
 void time_limit::throw_if_over() const {
-    if (!state_->both->over || state_->outer.stop_requested()) return;
+    if (!state_->is_over() || state_->outer.stop_requested()) return;
     const std::string limit = duration_text(state_->limit), reason = "the work ran out of time. Its limit was " + limit + ".";
     throw DeadlineExceeded(codes::deadline_exceeded, reason, {{codes::deadline_exceeded, reason, {}, {}, {{"limit", limit, {}}, {"work", state_->work, {}}}}});
 }

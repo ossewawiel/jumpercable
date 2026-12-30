@@ -444,6 +444,44 @@ void unused_connections_are_closed() {
     CHECK(soon([&] { return one.numbers().open == 0; }));
     CHECK_EQ(one.db().sql("select 1").update(), 1);
 }
+// The connection comes and the time is over, both at the same moment. Whoever wins, the connection is not lost.
+void a_waiter_that_leaves_at_that_moment() {
+    program one({{"jumper.datasource.hikari.maximum-pool-size", "1"}, {"jumper.datasource.hikari.connection-timeout", "2s"}});
+    std::atomic<int> left = 0;
+    {
+        std::vector<std::jthread> callers;
+        for (int caller = 0; caller < 4; ++caller)
+            callers.emplace_back([&one, &left, caller] {
+                for (int turn = 0; turn < 300; ++turn) {
+                    try {
+                        one.loops().wait(with_timeout(std::chrono::microseconds{20 * ((turn * 7 + caller) % 40)}, one.waiting_db().sql("select 1").update()));
+                    } catch (const DeadlineExceeded&) { ++left; }
+                }
+            });
+    }
+    CHECK(left > 0);
+    CHECK(soon([&] { return one.numbers().in_use == 0; }));
+    CHECK_EQ(one.db().sql("select 1").update(), 1);
+    // The same for a connection that is kept: it does not stay busy.
+    for (int turn = 0; turn < 300; ++turn) {
+        const bool stays = one.loops().wait([](AwaitingSqlClient& db, std::chrono::microseconds limit) -> Task<bool> {
+            const AwaitingSqlConnection kept = co_await db.connection();
+            try {
+                co_await with_timeout(limit, kept.sql("select 1").update());
+            } catch (const DeadlineExceeded&) {}
+            for (int more = 0; more < 200; ++more) {
+                try {
+                    co_await kept.sql("select 1").update();
+                    co_return false;
+                } catch (const Error&) {} // Busy, while the database still works on the one before.
+                co_await sleep_for(1ms);
+            }
+            co_return true;
+        }(one.waiting_db(), std::chrono::microseconds{turn % 60}));
+        CHECK(!stays);
+        if (stays) break;
+    }
+}
 // The stop of the pool alone: a caller that is no component does not hold up the stop of the application.
 void the_stop_lets_statements_end() {
     program one;
@@ -506,6 +544,7 @@ int main(int argc, char** argv) {
                        {"a database that is gone", a_database_that_is_gone},
                        {"a start that fails", a_start_that_fails},
                        {"unused connections are closed", unused_connections_are_closed},
+                       {"a waiter that leaves at that moment", a_waiter_that_leaves_at_that_moment},
                        {"the stop lets statements end", the_stop_lets_statements_end},
                        {"the stop ends what does not end", the_stop_ends_what_does_not_end},
                        {"on the wrong thread", on_the_wrong_thread}});

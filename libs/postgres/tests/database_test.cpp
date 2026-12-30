@@ -223,6 +223,41 @@ void a_statement_that_ends_early() {
     CHECK(soon([&] { return one.numbers().in_use == 0; }));
     CHECK_EQ(one.db().sql("select count(*) from pg_stat_activity where query like '%pg_sleep(30)%' and state = 'active' and pid <> pg_backend_pid()").query<long long>().single(), 0);
 }
+void an_empty_pool() {
+    program one({{"jumper.datasource.hikari.maximum-pool-size", "1"}, {"jumper.datasource.hikari.connection-timeout", "250ms"}});
+    {
+        const SqlConnection kept = one.db().connection();
+        CHECK_EQ(why([&] { one.db().sql("select 1").update(); }, "in_use"), "JUMPER-SQL-0012 1");
+        kept.sql("select 1").update(); // It has lost nothing.
+    }
+    CHECK_EQ(one.count(), 2);
+}
+// The process of one session stops in the middle of the rows, as with a machine that is frozen. It needs a superuser, and a
+// server on a system with `kill`.
+void a_server_that_hangs_between_the_rows() {
+    program one;
+    one.db().sql("create function jumper_test.send(what text, process int) returns void language plpgsql as "
+                 "$$ begin execute format('copy (select 1) to program %L', 'kill -' || what || ' ' || process); end $$").update();
+    const auto signal = [&](const char* what, int to) { one.db().sql("select jumper_test.send(:what, :process)").param("what", what).param("process", to).update(); };
+    int process = 0;
+    {
+        const SqlConnection kept = one.db().connection();
+        process = kept.sql("select pg_backend_pid()").query<int>().single();
+        std::string ended;
+        const auto began = std::chrono::steady_clock::now();
+        std::jthread caller([&] { ended = why([&] { kept.sql("select repeat('x', 1000), pg_sleep(0.001) from generate_series(1, 100000)").timeout(500ms).update(); }, "answered"); });
+        std::this_thread::sleep_for(200ms);
+        signal("STOP", process);
+        CHECK_EQ(one.count(), 2); // The others go on.
+        caller.join();
+        CHECK_EQ(ended, "JUMPER-SQL-0010 no");
+        CHECK(std::chrono::steady_clock::now() - began < 7s); // Its own time, and 5 s for a server that does not answer.
+        CHECK_EQ(why([&] { kept.sql("select 1").update(); }, "why"), "JUMPER-SQL-0004 lost");
+    }
+    signal("CONT", process);
+    CHECK(soon([&] { return one.numbers().in_use == 0; }));
+    CHECK_EQ(one.count(), 2);
+}
 void writers_that_want_the_same_row() {
     program one;
     std::atomic<int> done = 0;
@@ -292,6 +327,8 @@ int main(int argc, char** argv) {
                        {"prepared once for each connection", prepared_once_for_each_connection},
                        {"a connection that the server ends", a_connection_that_the_server_ends},
                        {"a statement that ends early", a_statement_that_ends_early},
+                       {"an empty pool", an_empty_pool},
+                       {"a server that hangs between the rows", a_server_that_hangs_between_the_rows},
                        {"writers that want the same row", writers_that_want_the_same_row},
                        {"two that wait for each other", two_that_wait_for_each_other},
                        {"a login that is wrong", a_login_that_is_wrong}});

@@ -60,6 +60,7 @@ void quotes() {
     CHECK_EQ(pieces("'\\' :b '"), "'\\' [b] '"); // A backslash is a backslash.
     CHECK_EQ(pieces("e'\\' :a' :b"), "e'\\' :a' [b]");
     CHECK_EQ(pieces("E'\\\\' :b"), "E'\\\\' [b]");
+    CHECK_EQ(pieces("e'a''\\' :b' :c"), "e'a''\\' :b' [c]"); // After a quote twice, it is still such a text.
     CHECK_EQ(pieces("name'\\' :b '"), "name'\\' [b] '"); // The `e` of a longer word begins no such text.
     CHECK_EQ(pieces("\":a\"\"$1\" :b"), "\":a\"\"$1\" [b]");
     CHECK_EQ(pieces("$$ :a $1 $$ :b"), "$$ :a $1 $$ [b]");

@@ -125,8 +125,10 @@ struct sql_pool {
     Task<sql_connection*> take(moment until);
     // The same, for a caller that keeps it: the connection was looked at.
     Task<sql_connection*> take_to_keep();
-    // Runs the job on the connection, in work of the pool, and waits until it has ended.
-    Task<> run(std::shared_ptr<sql_job> job, sql_connection& on, moment until);
+    // Runs the job on the connection, in work of the pool, and waits until it has ended. From `begun` on, that work gives
+    // the connection back. A call that was cancelled before it began never sets it.
+    Task<> run(std::shared_ptr<sql_job> job, sql_connection& on, moment until, bool& begun);
+    void release(sql_connection& one);            // Clean: for the next caller.
     void give_back(sql_connection& one) noexcept; // Of a kept connection. It does not wait.
     void check_that_it_runs() const;
     Error found_none(clock::time_point began);
@@ -147,7 +149,6 @@ private:
     Task<> close(sql_connection& one);
     Task<> close_unused();
     Task<SqlAnswer> within(Task<SqlAnswer> call); // Of `times.answer`. `lost` when it took longer.
-    void release(sql_connection& one);            // Clean: for the next caller.
     void drop(sql_connection& one);               // On its own loop. The object is gone after it.
     void close_all();
     numbers count() const; // Under the lock.

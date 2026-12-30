@@ -174,6 +174,25 @@ void a_time_limit() {
         co_return time && *time <= 1h && *time > 59min;
     };
     CHECK(m.loops.wait(jumper::with_timeout(1h, jumper::with_timeout(5h, left(0))))); // A limit only comes nearer.
+    // A task that looks at the time itself can see the end before the event loop does. The caller gets the same all the same.
+    const auto looks = [](int) -> Task<> {
+        const auto began = std::chrono::steady_clock::now();
+        while (std::chrono::steady_clock::now() - began < 5ms) {}
+        Context::current().check();
+        co_return;
+    };
+    CHECK_THROWS(jumper::DeadlineExceeded, m.loops.wait(jumper::with_timeout(1ms, looks(0))));
+    const auto inside = [](Task<> work, std::string* what) -> Task<> {
+        try {
+            co_await jumper::with_timeout(1h, std::move(work));
+        } catch (const Cancelled&) {
+            *what = "cancelled";
+            throw;
+        }
+    };
+    std::string what;
+    CHECK_THROWS(jumper::DeadlineExceeded, m.loops.wait(jumper::with_timeout(1ms, inside(looks(0), &what))));
+    CHECK_EQ(what, "cancelled"); // The nearer limit was the outer one.
     // A stop from outside is no DeadlineExceeded.
     std::atomic<int> cancelled = 0, exceeded = 0;
     jumper::TaskScope scope(m.loops);

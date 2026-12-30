@@ -313,7 +313,8 @@ Task<SqlAnswer> sql_pool::within(Task<SqlAnswer> call) {
 
 // ---- One statement.
 
-Task<> sql_pool::run(std::shared_ptr<sql_job> job, sql_connection& on, moment until) {
+Task<> sql_pool::run(std::shared_ptr<sql_job> job, sql_connection& on, moment until, bool& begun) {
+    begun = true;
     loop& home = on.home; // `on` may be gone as soon as the job has ended.
     const auto end_now = [&] {
         job->unwanted = true;
