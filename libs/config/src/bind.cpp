@@ -149,15 +149,15 @@ void bind_fields(const config_state& config, const shape& fields, void* object, 
     binder(config, faults).object(fields, object, prefix, false);
 }
 
-void known_keys::add(const shape& type, const std::string& key) {
+void known_keys::walk(const shape& type, const std::string& key) {
     switch (type.kind) {
     case field_kind::object:
-        for (const member& one : type.members) add(*one.type, below(key, one.name));
+        for (const member& one : type.members) walk(*one.type, below(key, one.name));
         return;
-    case field_kind::optional: add(*type.inner, key); return;
+    case field_kind::optional: walk(*type.inner, key); return;
     case field_kind::list:
         if (type.inner->kind != field_kind::object) keys_.try_emplace(plain_key(key), key);
-        add(*type.inner, key + "[]");
+        walk(*type.inner, key + "[]");
         return;
     case field_kind::boolean:
     case field_kind::integer:
@@ -170,7 +170,7 @@ void known_keys::add(const shape& type, const std::string& key) {
 }
 void known_keys::add(const shape& fields, std::string_view prefix) {
     prefixes_.insert(plain_key(prefix));
-    add(fields, std::string(prefix));
+    walk(fields, std::string(prefix));
 }
 void known_keys::add(std::string_view key) { keys_.try_emplace(plain_key(key), key); }
 

@@ -57,7 +57,7 @@ public:
     void find_unknown(const config_state& config, std::vector<Fault>& faults) const;
 
 private:
-    void add(const shape& type, const std::string& key);
+    void walk(const shape& type, const std::string& key);
     std::set<std::string> prefixes_;
     std::map<std::string, std::string> keys_; // The plain key, and how a fix writes it. Each index is `[]`.
 };
