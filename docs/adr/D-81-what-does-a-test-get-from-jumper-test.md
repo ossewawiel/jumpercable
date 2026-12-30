@@ -2,7 +2,15 @@
 
 Proposed 2026-12-29 by the designer of issue #1, stage 2.
 The facts behind it are in `docs/research/09-operations-and-test-facts.md`, cited here as 09 with the number of a row.
-Not closed: only the owner closes a decision.
+Closed 2026-12-30.
+
+**The owner's answer, 2026-12-30:** "Ja vir alles, ek teken" (yes to everything, I sign), to sixteen questions with a recommendation each, to the smaller choices
+in D-75 to D-83, and to the signature of the headers in pull requests #15 and #16.
+
+- The record as it stands. No question was put about it on its own.
+
+Where the text below says "proposal" or "recommended", that is what the owner decided. A claim with † is still from memory: check it before
+somebody builds on it.
 
 Contracts: TST-01, TST-02, TST-03, TST-04, and the reading half of OPS-02 and OPS-04.
 

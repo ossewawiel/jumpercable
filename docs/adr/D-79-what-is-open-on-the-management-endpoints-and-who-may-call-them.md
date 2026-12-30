@@ -2,7 +2,18 @@
 
 Proposed 2026-12-29 by the designer of issue #1, stage 2.
 The facts behind it are in `docs/research/09-operations-and-test-facts.md`, cited here as 09 with the number of a row.
-Not closed: only the owner closes a decision. This record is about security, and each of its points is a question for the owner.
+Closed 2026-12-30.
+
+**The owner's answer, 2026-12-30:** "Ja vir alles, ek teken" (yes to everything, I sign), to sixteen questions with a recommendation each, to the smaller choices
+in D-75 to D-83, and to the signature of the headers in pull requests #15 and #16.
+
+- Only `health` is open by default, every other endpoint is named one by one, and `*` is refused.
+- The level of a logger is read-only until a setting allows the change.
+- One port is enough for 0.1, so the probes have no port of their own (CN-03).
+- The owner signs `ops.hpp` and `telemetry.hpp`, and signed them the same day.
+
+Where the text below says "proposal" or "recommended", that is what the owner decided. A claim with † is still from memory: check it before
+somebody builds on it.
 
 Contracts: OPS-01, OPS-05, SEC-07 (0.3). Principle P-10. Cloud rules: CN-02, CN-03.
 
@@ -15,7 +26,7 @@ middleware as every route does, and a program can ask for a token there. The hea
 
 What a stranger could want from these endpoints:
 
-| Wanted | Through | What stops it in this proposal |
+| Wanted | Through | What stops it |
 |---|---|---|
 | Learn how the service is built | `loggers`, `conditions`, `metrics` | None is served unless the settings name it |
 | Read a secret or a setting | An endpoint for the environment or the settings | 0.1 has none |
@@ -28,7 +39,7 @@ What a stranger could want from these endpoints:
 | Restart the pod, or take it out of traffic, by load | Fill the pool that the probes need | Liveness and plain readiness wait for no pool. A check keeps its last answer for 30 s (D-78) |
 | Take the service out of traffic | Nothing: no endpoint changes readiness | |
 
-## The proposal
+## The decision
 
 1. **Only `health` is served by default.** `management.endpoints.web.exposure.include` names the others. That is Spring Boot's default
    (09, AC-1). An endpoint that is not named has no route: 404 (09, AC-5; JU-3). That holds for `health` too: a list that leaves
@@ -77,13 +88,13 @@ What a stranger could want from these endpoints:
   own can pass while the main port takes nothing (09, AC-11).
 - **Point 2.** *The price:* a file from Spring Boot with `*` stops the start, and the fault says to name the endpoints.
 
-## Does the owner sign these headers?
+## The owner signs two of the three headers
 
 D-09 says that a module "that handles secrets or untrusted input in a new way joins this list".
 
 - **`ops.hpp`: yes.** It serves requests from outside on paths that the user did not write, it has the one action, and its text is
   where the defaults of this record stand. A change of one default there opens a service.
-- **`telemetry.hpp`: yes, recommended.** It sends data out of the process, it holds a secret (`otel.exporter.otlp.headers`), it reads
+- **`telemetry.hpp`: yes.** It sends data out of the process, it holds a secret (`otel.exporter.otlp.headers`), it reads
   `traceparent` and `tracestate` from strangers and passes them on, and it lists what is never sent (D-76, D-77).
 - **`test.hpp`: no.** It runs in a test, and takes no input from outside. A fresh agent reviews it.
 
@@ -98,7 +109,7 @@ known. The settings of this record stay, and get stricter companions.
   in the other direction: easy.
 - If a port of its own is needed for G1 (CN-03), 0.1 has none, and it is a design of its own.
 
-## CN-03, in one sentence for the owner
+## CN-03, which 0.1 does not meet in full
 
 In 0.1 the probes answer on the port of the application and on no other. So 0.1 does not meet the half of the cloud rule CN-03
 that asks for probes on a port of their own. The other half, an answer within 50 ms under full load, is helped by this: liveness

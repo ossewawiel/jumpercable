@@ -4,7 +4,7 @@ Status: every design question from before the headers is closed. Of the records 
 closed in part, and D-37, D-42, D-46 and D-47 are still proposals. Of those of jumper-async, D-48 to D-52, D-54, D-56 and D-57 are closed in part,
 and D-53 and D-55 are still proposals. Of those of the web modules, D-58 to D-64 and D-66 are closed in part, and D-65 is still a proposal. Those
 of the data modules, D-67, D-68 and D-70 to D-74 are closed in part, and D-69 is still a proposal. Those of the operations and test
-modules, D-75 to D-82, are proposals: see section 2. This file is the index.
+modules, D-75 to D-82, and D-83 on a time and bytes are closed: see section 1. This file is the index.
 Each decision has one record in `docs/adr/`, with the owner's words, the reason, what it rules out and what would reopen it. Only the owner closes or
 reopens a decision.
 
@@ -47,6 +47,15 @@ reopens a decision.
 | [D-34](../adr/D-34-when-the-old-code-has-a-bug-what-does-an-accurat.md) | When the old code has a bug, what does an accurate port do? | Copy it first and fix it after. Security holes at once |
 | [D-35](../adr/D-35-when-is-jumpercable-functionally-complete.md) | When is Jumpercable functionally complete? | When a real application exercises every kept Spring feature |
 | [D-36](../adr/D-36-which-error-format-must-a-port-match.md) | Which error format must a port match? | The standard format, `application/problem+json` |
+| [D-75](../adr/D-75-how-does-code-make-a-span-and-a-metric-of-its-own.md) | How does code make a span and a metric of its own? | A span is the scope of its code, with one form for plain code and one for a task, and no span in a variable. A counter and a histogram, and no timer. Names are texts in quotes that the compiler checks |
+| [D-76](../adr/D-76-which-names-and-settings-does-telemetry-use-and-what-does-it-send.md) | Which names and settings does telemetry use, and what does it send? | OpenTelemetry's stable names, and its environment variables as the settings. Its defaults too: every trace is sampled. No query, no caller's address, no text of a fault, and no endpoint shown whole. A wrong value stops the start. A list of propagators with `tracecontext` is followed with one warning |
+| [D-77](../adr/D-77-what-does-telemetry-do-when-nobody-takes-its-data-and-whose-trace-does-it-trust.md) | What does telemetry do when nobody takes its data, and whose trace does it trust? | Drop at once and count. Send the metrics and the spans once at the stop, with a tenth of a second in reserve. Follow the caller's trace by default, as Spring Boot does: `jumper.telemetry.follow-caller: false` starts a new trace for every request |
+| [D-78](../adr/D-78-what-is-a-health-check-and-what-do-liveness-and-readiness-answer.md) | What is a health check, and what do liveness and readiness answer? | The two states of the application. Liveness never runs a check. Readiness follows the checks that Spring Boot's setting names. A check runs on the plain pool, one run at a time, with a time limit, and shows a code and never a text. While no thread of the pool is free, the check keeps its last answer for 30 s. jumper-sql gives the check `db` |
+| [D-79](../adr/D-79-what-is-open-on-the-management-endpoints-and-who-may-call-them.md) | What is open on the management endpoints, and who may call them? | Only `health`. One port: `management.server.port` and `management.server.address` stop the start. The log level is read-only until a setting allows the change. `*` is refused. The owner signs `ops.hpp` and `telemetry.hpp` |
+| [D-80](../adr/D-80-which-management-endpoints-does-0-1-have-and-what-do-they-answer.md) | Which management endpoints does 0.1 have, and what do they answer? | `health`, `info`, `loggers`, `metrics` and `conditions`, at Spring Boot's paths with its JSON, which the header shows whole. OpenTelemetry's metric names |
+| [D-81](../adr/D-81-what-does-a-test-get-from-jumper-test.md) | What does a test get from jumper-test? | `jumper::TestApplication`: an application with a free port, a client, and a record of log lines, spans and sums. `app.request` makes a request with the application's address. A failed start names its faults in `what()`. A slice is a shorter list. No test framework |
+| [D-82](../adr/D-82-what-is-not-in-the-operations-and-test-headers-and-what-do-they-need.md) | What is not in the operations and test headers, and what do they need? | Seven sentences in signed headers, which the owner signed: `sql.hpp`, `config.hpp`, `web.hpp`, `log.hpp`, and two sentences of the compiler in `container.hpp` and `app.hpp`. Nothing else there changes. 26 things are left out, each with what a user does today |
+| [D-83](../adr/D-83-how-does-a-struct-hold-a-moment-in-time-and-raw-bytes.md) | How does a struct hold a moment in time and raw bytes? | `std::chrono::system_clock::time_point` as RFC 3339 text, and `std::vector<std::byte>` as Base64. No date yet. Digits below a microsecond are cut off, and nothing is rounded |
 
 ## 2. Waiting for the owner
 
@@ -79,29 +88,8 @@ the two headers of jumper-sql the same day. `docs/research/08-data-access-facts.
 |---|---|---|
 | [D-69](../adr/D-69-what-is-a-row-and-what-is-a-value.md) | What is a row, and what is a value? | A struct by the names of its fields, one value, or a row function. Nothing is converted, and a result is checked once. The C++ type of a whole number decides its width. Every session counts in UTC. A field list holds a time and bytes with D-83 |
 
-Issue #14 of this repository proposed this record on 2026-12-29. It changes signed headers, so the owner signs it:
-
-| ID | Question | Recommended |
-|---|---|---|
-| [D-83](../adr/D-83-how-does-a-struct-hold-a-moment-in-time-and-raw-bytes.md) | How does a struct hold a moment in time and raw bytes? | `std::chrono::system_clock::time_point` as RFC 3339 text, and `std::vector<std::byte>` as Base64. No date yet. Digits below a microsecond are cut off, and nothing is rounded |
-
-Stage 2 of issue #1 proposed D-75 to D-82 on 2026-12-29, with the headers of jumper-telemetry, jumper-ops and jumper-test. D-79 is about
-security, and recommends that the owner signs `ops.hpp` and `telemetry.hpp` (D-09). `docs/research/09-operations-and-test-facts.md` has the
-facts. All eight are proposals:
-
-| ID | Question | Recommended |
-|---|---|---|
-| [D-75](../adr/D-75-how-does-code-make-a-span-and-a-metric-of-its-own.md) | How does code make a span and a metric of its own? | A span is the scope of its code, with one form for plain code and one for a task, and no span in a variable. A counter and a histogram, and no timer. Names are texts in quotes that the compiler checks |
-| [D-76](../adr/D-76-which-names-and-settings-does-telemetry-use-and-what-does-it-send.md) | Which names and settings does telemetry use, and what does it send? | OpenTelemetry's stable names, and its environment variables as the settings. Its defaults too: every trace is sampled. No query, no caller's address, no text of a fault, and no endpoint shown whole. A wrong value stops the start. A list of propagators with `tracecontext` is followed with one warning |
-| [D-77](../adr/D-77-what-does-telemetry-do-when-nobody-takes-its-data-and-whose-trace-does-it-trust.md) | What does telemetry do when nobody takes its data, and whose trace does it trust? | Drop at once and count. Send the metrics and the spans once at the stop, with a tenth of a second in reserve. Follow the caller's trace by default, as Spring Boot does: `jumper.telemetry.follow-caller: false` starts a new trace for every request |
-| [D-78](../adr/D-78-what-is-a-health-check-and-what-do-liveness-and-readiness-answer.md) | What is a health check, and what do liveness and readiness answer? | The two states of the application. Liveness never runs a check. Readiness follows the checks that Spring Boot's setting names. A check runs on the plain pool, one run at a time, with a time limit, and shows a code and never a text. While no thread of the pool is free, the check keeps its last answer for 30 s. jumper-sql gives the check `db` |
-| [D-79](../adr/D-79-what-is-open-on-the-management-endpoints-and-who-may-call-them.md) | What is open on the management endpoints, and who may call them? | Only `health`. One port: `management.server.port` and `management.server.address` stop the start. The log level is read-only until a setting allows the change. `*` is refused. The owner signs `ops.hpp` and `telemetry.hpp` |
-| [D-80](../adr/D-80-which-management-endpoints-does-0-1-have-and-what-do-they-answer.md) | Which management endpoints does 0.1 have, and what do they answer? | `health`, `info`, `loggers`, `metrics` and `conditions`, at Spring Boot's paths with its JSON, which the header shows whole. OpenTelemetry's metric names |
-| [D-81](../adr/D-81-what-does-a-test-get-from-jumper-test.md) | What does a test get from jumper-test? | `jumper::TestApplication`: an application with a free port, a client, and a record of log lines, spans and sums. `app.request` makes a request with the application's address. A failed start names its faults in `what()`. A slice is a shorter list. No test framework |
-| [D-82](../adr/D-82-what-is-not-in-the-operations-and-test-headers-and-what-do-they-need.md) | What is not in the operations and test headers, and what do they need? | Seven sentences in signed headers, written there for the owner to sign: `sql.hpp`, `config.hpp`, `web.hpp`, `log.hpp`, and two sentences of the compiler in `container.hpp` and `app.hpp`. Nothing else there changes. 26 things are left out, each with what a user does today |
-
 These records are closed in part. The owner decided these points on 2026-12-28, and those of D-58 to D-74 on
-2026-12-29. The record says what is still a proposal:
+2026-12-29 and 2026-12-30. The record says what is still a proposal:
 
 | ID | Question | Decided |
 |---|---|---|
@@ -132,7 +120,7 @@ These records are closed in part. The owner decided these points on 2026-12-28, 
 | [D-68](../adr/D-68-how-do-the-text-and-the-values-of-a-statement-stay-apart.md) | How do the text and the values of a statement stay apart? | A `param` that the text does not name is a fault |
 | [D-70](../adr/D-70-what-does-a-failure-of-the-database-look-like-and-what-is-the-pool.md) | What does a failure of the database look like, and what is the pool? | The settings of the pool keep the word `hikari`. `set` through the client is refused |
 | [D-71](../adr/D-71-what-of-a-transaction-is-in-jumper-sql-now.md) | What of a transaction is in jumper-sql now? | A kept connection with `begin` and `commit` as statements in 0.1. After a failure, only `rollback` |
-| [D-72](../adr/D-72-what-does-the-author-of-a-driver-write.md) | What does the author of a driver write? | A plain-text password goes only to a server that was checked, or to this computer |
+| [D-72](../adr/D-72-what-does-the-author-of-a-driver-write.md) | What does the author of a driver write? | A plain-text password goes only to a server that was checked, or to this computer. Only the settings of the program decide a connection: `PGPASSWORD` and its like are ignored, and with `PGSERVICE` set the program does not start |
 | [D-73](../adr/D-73-how-do-migrations-run.md) | How do migrations run? | Flyway's own table and rules |
 | [D-74](../adr/D-74-what-is-not-in-the-data-headers-and-what-do-they-need.md) | What is not in the data headers, and what do they need? | A change to `describe.hpp` may be prepared, for a time and bytes. It needs a signature |
 

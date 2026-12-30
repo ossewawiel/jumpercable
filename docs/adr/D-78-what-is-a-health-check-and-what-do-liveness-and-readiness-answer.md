@@ -2,7 +2,16 @@
 
 Proposed 2026-12-29 by the designer of issue #1, stage 2.
 The facts behind it are in `docs/research/09-operations-and-test-facts.md`, cited here as 09 with the number of a row.
-Not closed: only the owner closes a decision.
+Closed 2026-12-30.
+
+**The owner's answer, 2026-12-30:** "Ja vir alles, ek teken" (yes to everything, I sign), to sixteen questions with a recommendation each, to the smaller choices
+in D-75 to D-83, and to the signature of the headers in pull requests #15 and #16.
+
+- A health answer may be up to 30 seconds old while no thread of the plain pool is free.
+- 0.1 has no startup endpoint (CN-02).
+
+Where the text below says "proposal" or "recommended", that is what the owner decided. A claim with † is still from memory: check it before
+somebody builds on it.
 
 Contracts: OPS-01, the first step of APP-02. Cloud rules: CN-02, CN-03, CN-23.
 
@@ -117,7 +126,7 @@ Contracts: OPS-01, the first step of APP-02. Cloud rules: CN-02, CN-03, CN-23.
 - **A check of the program's own with the name `db`.** Beside the library's it stops the start with `JUMPER-OPS-0002`, `twice`, and
   the fault names both classes. The user switches the library's off, or gives the own check another name. The options were: the
   user's check wins in silence, or the library's does. Both hide a check that somebody wrote.
-- **What it needs.** The header of the starter is the signed `sql.hpp`. The sentence stands there now, for the owner to sign (D-82, row 1).
+- **What it needs.** The header of the starter is the signed `sql.hpp`. The sentence stands there now, and the owner signed it (D-82, row 1).
   Without that sentence the check still works, because `ops.hpp` describes it, and a reader of `sql.hpp` alone does not learn of it.
 
 ## The cost if we are wrong

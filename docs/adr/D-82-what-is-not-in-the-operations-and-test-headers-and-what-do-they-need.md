@@ -2,14 +2,23 @@
 
 Proposed 2026-12-29 by the designer of issue #1, stage 2.
 The facts behind it are in `docs/research/09-operations-and-test-facts.md`, cited here as 09 with the number of a row.
-Not closed: only the owner closes a decision.
+Closed 2026-12-30.
+
+**The owner's answer, 2026-12-30:** "Ja vir alles, ek teken" (yes to everything, I sign), to sixteen questions with a recommendation each, to the smaller choices
+in D-75 to D-83, and to the signature of the headers in pull requests #15 and #16.
+
+- A span for each SQL statement, and a test that makes a database of its own, wait until after 0.1.
+- The seven sentences of section 1 are signed.
+
+Where the text below says "proposal" or "recommended", that is what the owner decided. A claim with † is still from memory: check it before
+somebody builds on it.
 
 Stage 2 gives three headers: `<jumper/telemetry/telemetry.hpp>`, `<jumper/ops/ops.hpp>` and `<jumper/test/test.hpp>`. Each name in them has an
 example, a sketch or a contract behind it. Section 1 is what a signed header needs. Section 2 is what is left out on purpose.
 
 ## 1. Sentences that a signed header needs
 
-Each sentence below stands in its signed header, word for word, in a commit of its own, so that the owner signs the exact text.
+Each sentence below stands in its signed header, word for word, in a commit of its own, so that the owner could sign the exact text. The owner signed it on 2026-12-30.
 Nothing else in those headers is changed. The table says why each is there: seven sentences.
 
 | # | Header | The exact words | The reason | Without them |

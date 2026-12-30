@@ -3,11 +3,15 @@
 Proposed 2026-12-29 by the designer of issue #1, stage 1. Changed the same day, after a newcomer wrote a program from the headers alone.
 Changed again the same day, after a critic, two newcomers and a fact checker tried the headers: the changes carry the word *Review*.
 The facts behind them are in `docs/research/08-data-access-facts.md`, cited here as 08 with the number of a row.
-Closed in part on 2026-12-29: only the points directly under the owner's answer. The rest is still a proposal, and only the owner closes it.
+Closed in part on 2026-12-29 and 2026-12-30: only the points directly under the owner's answers. The rest is still a proposal, and only the owner closes it.
 
 **The owner's answer, 2026-12-29:** "Yes to all the questions", to eight questions with a recommendation each, and to the signature of the headers of jumper-sql.
 
 - The PostgreSQL driver sends a plain-text password only to a server whose identity was checked, or to this computer.
+
+**The owner's answer, 2026-12-30:** "Ja vir alles, ek teken" (yes to everything, I sign), to sixteen questions with a recommendation each.
+
+- The PostgreSQL driver uses only the settings of the program. It ignores `PGPASSWORD` and its like, and a program that finds `PGSERVICE` set does not start.
 
 The rest of this record is the proposal. Only the points above are decided.
 
@@ -174,8 +178,8 @@ P-13 to P-19. Nothing of it was run.
   up, or one that streams rows. Its driver then leaves the default bodies, and the pool closes a connection where it would have used it
   again.
 - **What would reopen it.** The MariaDB driver in 0.2. A driver for a database that streams rows.
-- **The question for the owner, answered in part.** *May the PostgreSQL driver refuse to send the password as plain text unless the server was
-  checked with `verify-full` or is this computer?* Yes, on 2026-12-29. *May it ignore `PGPASSWORD` and its like?* Still open. *Recommended:* yes. *The cost if wrong:* a
+- **The two questions for the owner, both answered as recommended.** *May the PostgreSQL driver refuse to send the password as plain text unless the server was
+  checked with `verify-full` or is this computer?* Yes, on 2026-12-29. *May it ignore `PGPASSWORD` and its like, and stop when `PGSERVICE` is set?* Yes, on 2026-12-30. *The cost if wrong:* a
   setup that worked with PostgreSQL's own tools needs one setting more here, and the fault says which.
 - **Rows for the map:** the JDBC driver interface, which the map has already; what decides a connection.
 - **Where it shows:** `<jumper/sql/driver.hpp>`, `<jumper/postgres/postgres.hpp>`, sketches 10 and 12.

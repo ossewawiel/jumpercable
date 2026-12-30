@@ -4,7 +4,8 @@ Proposed 2026-12-29 by the designer of issue #1, stage 1.
 Changed again the same day, after a critic, two newcomers and a fact checker tried the headers: the changes carry the word *Review*.
 The facts behind them are in `docs/research/08-data-access-facts.md`, cited here as 08 with the number of a row.
 Not closed: only the owner closes a decision. The owner signed the headers of jumper-sql on 2026-12-29, and allowed a change to `describe.hpp`
-to be prepared: D-74 has it.
+to be prepared: D-74 has it, and D-83 decided it on 2026-12-30. The same day the owner allowed one more change to be prepared: a struct that no row can
+fill is refused while the program compiles (issue #17).
 
 DATA-02 says: a row maps to a described struct, and a missing or mistyped column names the column and the field.
 
@@ -12,7 +13,7 @@ DATA-02 says: a row maps to a described struct, and a missing or mistyped column
   1. `query<Owner>()`: a struct with a field list. Each field is read from the column with its name, as SQL spells it (D-38).
   2. `query<long long>()`: one value, from a result of exactly one column. Spring does the same.
   3. `query(function)`: the function reads each column by name with `jumper::SqlRow::get<T>`. It is Spring's `RowMapper`, without the row number.
-- **Why the third way is there.** A field list held no time point, no enum and no bytes when this was written (D-66, need 2). D-83 proposes the first and the last. Four of the five classes of
+- **Why the third way is there.** A field list held no time point, no enum and no bytes when this was written (D-66, need 2). D-83 adds the first and the last. Four of the five classes of
   timewarp read a `timestamptz` or a word for an enum, and they use a row function in the original too: sketch 3. Without this way
   timewarp cannot be written.
 - **By name, never by position.** The order of the columns does not matter. A column that no field asks for is dropped: the probe has

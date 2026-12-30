@@ -1,6 +1,14 @@
 # D-83. How does a struct hold a moment in time and raw bytes?
 
-Proposed 2026-12-29 by the designer of issue #14 of this repository. Not closed: only the owner closes a decision.
+Proposed 2026-12-29 by the designer of issue #14 of this repository. Closed 2026-12-30.
+
+**The owner's answer, 2026-12-30:** "Ja vir alles, ek teken" (yes to everything, I sign), to sixteen questions with a recommendation each, to the smaller choices
+in D-75 to D-83, and to the signature of the headers in pull requests #15 and #16.
+
+- Each of the six questions in section 11 is answered as recommended.
+
+Where the text below says "proposal" or "recommended", that is what the owner decided. A claim with † is still from memory: check it before
+somebody builds on it.
 
 A critic read the first version the same day, ran its conversion against exact arithmetic, and tried it with eight units. What changed
 after that stands under the word *Review*. The largest change is in section 1: digits below a microsecond are cut off, and no longer refused.
@@ -21,7 +29,7 @@ struct Receipt {
 };
 ```
 
-Each section below is a proposal: the options, what is recommended, and its price.
+Each section below gives the options, what was recommended and is now decided, and its price.
 
 ## 1. Which C++ types are a moment in time, and with which precision?
 
@@ -70,7 +78,7 @@ Each section below is a proposal: the options, what is recommended, and its pric
     into `10:15:30` without a word.
   - *Option C:* a type of our own with one fixed unit. Every platform agrees. It is a new public name, and `jumper::Clock::now()` gives a
     `std::chrono::system_clock::time_point` today.
-  - *Option D, recommended after the review:* cut off only below the microsecond. The main session chose it on 2026-12-29, as a proposal.
+  - *Option D, recommended after the review:* cut off only below the microsecond. The main session chose it on 2026-12-29, as a proposal, and the owner decided it on 2026-12-30.
 - **A field is narrower than a value of a statement.** `SqlStatement::param` takes every `std::chrono::sys_time` that counts in whole
   numbers, also `std::chrono::sys_days` and one in minutes. This record does not change `sql.hpp` there. A field takes seconds and finer
   only, for the reason of section 2.
@@ -259,12 +267,13 @@ not every standard library of the build has that type without a switch †.
   Spring writes an `Instant`" (S), and "A time without an offset and Base64 that is not canonical are faults that name the field" (J).
 
 - **A newcomer wrote a service from the headers alone,** with a time, an empty time for "never", a date and bytes. It worked for JSON,
-  settings and a statement, without help. Three sentences changed after that: the errors name `std::chrono::sys_time<std::chrono::microseconds>`, the
+  settings and a statement, without help. Three sentences changed after that: the errors of `describe.hpp` name `std::chrono::sys_time<std::chrono::microseconds>`, the
   header says that the database is the first to check a date, and `SqlRow::get` names every time that it reads.
 - **Open, and older than this record:** a struct with a list field compiles in `query<T>()` and throws there on every call (D-69). A
-  sentence from the compiler looks possible. It changes `sql.hpp` in more than a comment, so it is not in this change.
+  sentence from the compiler looks possible. It changes `sql.hpp` in more than a comment, so it is not in this change. The owner allowed it on
+  2026-12-30: issue #17 prepares it, and it comes back for a signature.
 
-## 11. Questions for the owner
+## 11. The questions that the owner answered on 2026-12-30, each as recommended
 
 1. **May a `std::vector<unsigned char>` stop being a field?** *Recommended:* yes. *The price:* a list of small numbers is a
    `std::vector<int>`, and a signed header takes something away.

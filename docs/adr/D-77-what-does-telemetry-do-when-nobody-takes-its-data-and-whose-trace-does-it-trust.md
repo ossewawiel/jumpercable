@@ -2,7 +2,15 @@
 
 Proposed 2026-12-29 by the designer of issue #1, stage 2.
 The facts behind it are in `docs/research/09-operations-and-test-facts.md`, cited here as 09 with the number of a row.
-Not closed: only the owner closes a decision.
+Closed 2026-12-30.
+
+**The owner's answer, 2026-12-30:** "Ja vir alles, ek teken" (yes to everything, I sign), to sixteen questions with a recommendation each, to the smaller choices
+in D-75 to D-83, and to the signature of the headers in pull requests #15 and #16.
+
+- A service follows the trace of its caller by default. `jumper.telemetry.follow-caller: false` switches that off.
+
+Where the text below says "proposal" or "recommended", that is what the owner decided. A claim with † is still from memory: check it before
+somebody builds on it.
 
 Contracts: OPS-03, CTX-01, the last step of APP-02. Cloud rules: CN-04, CN-20, CN-21.
 
@@ -77,7 +85,7 @@ network in the clear. The header says both, and says where to send instead: to a
   - *The price of option 1.* A service of 0.1 that stands open on a network and keeps the default pays for every span that a
     stranger asks for, and a stranger can also make it record nothing of what he does. The header says so at the setting, and says
     what to set. The programme already says that 0.1 is not fit for an open network.
-  - **A question for the owner:** which default.
+  - **The owner decided on 2026-12-30:** option 1.
 - **What would reopen it.** The security review of 0.3.
 
 ## Rows for the map

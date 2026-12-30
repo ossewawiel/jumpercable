@@ -2,7 +2,16 @@
 
 Proposed 2026-12-29 by the designer of issue #1, stage 2.
 The facts behind it are in `docs/research/09-operations-and-test-facts.md`, cited here as 09 with the number of a row.
-Not closed: only the owner closes a decision.
+Closed 2026-12-30.
+
+**The owner's answer, 2026-12-30:** "Ja vir alles, ek teken" (yes to everything, I sign), to sixteen questions with a recommendation each, to the smaller choices
+in D-75 to D-83, and to the signature of the headers in pull requests #15 and #16.
+
+- Every trace is recorded by default, as OpenTelemetry does. Spring Boot records a tenth.
+- The program does not start with a setting of telemetry that 0.1 cannot follow, such as `https` or gRPC.
+
+Where the text below says "proposal" or "recommended", that is what the owner decided. A claim with † is still from memory: check it before
+somebody builds on it.
 
 Contracts: OPS-02, OPS-04. Cloud rules: CN-16, CN-17, CN-18, CN-20.
 

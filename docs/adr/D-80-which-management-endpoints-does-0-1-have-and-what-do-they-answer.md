@@ -2,7 +2,15 @@
 
 Proposed 2026-12-29 by the designer of issue #1, stage 2.
 The facts behind it are in `docs/research/09-operations-and-test-facts.md`, cited here as 09 with the number of a row.
-Not closed: only the owner closes a decision.
+Closed 2026-12-30.
+
+**The owner's answer, 2026-12-30:** "Ja vir alles, ek teken" (yes to everything, I sign), to sixteen questions with a recommendation each, to the smaller choices
+in D-75 to D-83, and to the signature of the headers in pull requests #15 and #16.
+
+- The comparison with Spring leaves `Content-Disposition` out on the management endpoints.
+
+Where the text below says "proposal" or "recommended", that is what the owner decided. A claim with † is still from memory: check it before
+somebody builds on it.
 
 Contracts: OPS-01, OPS-05, the endpoint half of OPS-02. Cloud rule: CN-23.
 
@@ -78,8 +86,8 @@ Contracts: OPS-01, OPS-05, the endpoint half of OPS-02. Cloud rule: CN-23.
 
 - **`Content-Disposition`.** Spring MVC adds `inline;filename=f.txt` to an answer whose path ends in a part with a dot, such as the
   name of a logger (09, JU-6). The judge compares headers, so it will blame OPS-05 for a missing one. This library does not send it:
-  it is a side effect of Spring MVC, and no client needs it. *A question for the owner of the judge:* leave that header out of the
-  comparison. `tests/acceptance/` is not touched here (BD-02).
+  it is a side effect of Spring MVC, and no client needs it. *Decided on 2026-12-30:* the comparison leaves that header out on
+  these endpoints. The author of the judge changes `tests/acceptance/`, and nobody else does (BD-02).
 - **The logger must exist.** The judge reads a logger before anything was logged with it. The port of timewarp asks `jumper::Logs` for
   its loggers at the start.
 

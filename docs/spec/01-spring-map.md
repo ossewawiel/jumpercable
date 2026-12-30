@@ -265,9 +265,9 @@ A row with † is still from the designer's memory. Check such a row before the 
 | The address, the user and the password of a connection come from the settings † | 3.9 | Keep | The same, and nothing beside them: no variable of the environment that PostgreSQL's client library reads decides a connection (08, P-3). `PGSERVICE` set is a fault | D-72 |
 
 Issue #1, stage 2, proposed these rows with the records D-75 to D-82, on 2026-12-29, with the headers of jumper-telemetry, jumper-ops
-and jumper-test. Every row is a proposal. Four fact checkers read the pages of OpenTelemetry, W3C and Spring Boot 4 the same day:
+and jumper-test. The owner closed those records on 2026-12-30, so every row is decided. Four fact checkers read the pages of OpenTelemetry, W3C and Spring Boot 4 the same day:
 `docs/research/09-operations-and-test-facts.md` has what was read, with its links. A row cites it as 09 with the number of a fact.
-A row with † is still from the designer's memory. Check such a row before the owner closes it.
+A row with † is still from the designer's memory. Check such a claim before somebody builds on it.
 
 | Spring | Section | Verdict | Jumpercable | Record |
 |---|---|---|---|---|
@@ -340,7 +340,7 @@ A row with † is still from the designer's memory. Check such a row before the 
 | A transactional test that rolls back (09, TE-10, TE-13) | 3.14 | Drop | Not in 0.1 (D-82) | D-81 |
 
 Issue #14 of this repository proposed these rows with the record D-83, on 2026-12-29, with a moment in time and bytes as kinds of field in
-`describe.hpp`. Every row is a proposal. Spring Boot 4.2.1 pins Jackson 3.1.9: the designer read Jackson, Spring Framework 7.1.1, Spring Boot
+`describe.hpp`. The owner closed the record on 2026-12-30, so every row is decided. Spring Boot 4.2.1 pins Jackson 3.1.9: the designer read Jackson, Spring Framework 7.1.1, Spring Boot
 4.2.1, Jakarta Validation 3.1.1 and JDK 25 at those release tags, and D-83 has the links. A row cites a fact as D-83 with its number.
 Nobody ran them: a behaviour that is read from code can differ when it runs. A claim with † is from memory, as above.
 
