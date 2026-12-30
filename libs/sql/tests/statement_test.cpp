@@ -2,7 +2,7 @@
 #include "sql/src/result.hpp"
 #include "sql/src/statement.hpp"
 
-#include "../../../tests/support/check.hpp"
+#include "check.hpp"
 
 #include <jumper/sql/driver.hpp>
 #include <jumper/sql/sql.hpp>

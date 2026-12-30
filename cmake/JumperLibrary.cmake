@@ -54,13 +54,13 @@ function(jumper_add_library module)
     endif()
 endfunction()
 
-# jumper_add_test(<name> SOURCES <files...> LIBRARIES <targets...>)
-# A test is a user of the library, so it builds as C++20.
+# jumper_add_test(<name> SOURCES <files...> LIBRARIES <targets...> [INSIDE])
+# A test is a user of the library, so it builds as C++20. INSIDE: it looks inside, and may include "base/src/text.hpp".
 function(jumper_add_test name)
-    cmake_parse_arguments(ARG "" "" "SOURCES;LIBRARIES" ${ARGN})
+    cmake_parse_arguments(ARG "INSIDE" "" "SOURCES;LIBRARIES" ${ARGN})
     add_executable(${name} ${ARG_SOURCES})
     set_target_properties(${name} PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
-    target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/tests/support)
+    target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/tests/support $<$<BOOL:${ARG_INSIDE}>:${PROJECT_SOURCE_DIR}/libs>)
     target_link_libraries(${name} PRIVATE ${ARG_LIBRARIES} jumper_build_flags)
     add_test(NAME ${name} COMMAND ${name})
     set_property(GLOBAL APPEND PROPERTY JUMPER_TESTED_LIBRARIES ${ARG_LIBRARIES})

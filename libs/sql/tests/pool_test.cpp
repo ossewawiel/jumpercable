@@ -2,7 +2,7 @@
 // on every call: one loop for one session, one call at a time, `give_up` only while a call is in flight.
 #include "sql/src/pool.hpp"
 
-#include "../../../tests/support/check.hpp"
+#include "check.hpp"
 
 #include <jumper/app/app.hpp>
 #include <jumper/async/async.hpp>

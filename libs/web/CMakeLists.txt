@@ -2,8 +2,7 @@ jumper_add_library(web SOURCES src/problem.cpp src/router.cpp src/take.cpp src/t
                    PRIVATE_DEPENDS jumper-net jumper-log jumper_asio_headers)
 
 if(JUMPER_BUILD_TESTS)
-    jumper_add_test(web-test SOURCES tests/web_test.cpp LIBRARIES jumper::web jumper::app jumper_asio_headers)
-    target_include_directories(web-test PRIVATE ${PROJECT_SOURCE_DIR}/libs)
+    jumper_add_test(web-test SOURCES tests/web_test.cpp LIBRARIES jumper::web jumper::app jumper_asio_headers INSIDE)
     # The first stage of the thin slice as a program, which a test asks from outside.
     add_executable(web-run-program tests/run_program.cpp)
     set_target_properties(web-run-program PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
