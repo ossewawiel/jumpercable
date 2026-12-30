@@ -108,6 +108,10 @@ A stop rule names a measurement and the action that follows it. The owner decide
 | STOP-3 | Fresh agents complete tier 1 and tier 2 tasks less often with Jumpercable than with plain C++ libraries | Freeze new modules. Redesign the public headers |
 | STOP-4 | The owner's signature on risky headers (D-09) falls behind by more than two modules | Stop core agents until the queue is empty |
 
+**The memory of STOP-1 is two figures** (the owner, 2026-12-30): the peak, and the proportional share after the load. `bench/README.md` calls them
+`memory_peak` and `memory_pss`. One of the two above 1.5 times that of Axum is enough. The peak is what the limit of a container looks at, and
+it leaves out the program's own code. The share holds the code in use, and it misses a short peak.
+
 ## 9. Name and legal position
 
 - "Spring" does not appear in a product name, package, namespace, macro or domain. Comparison in prose is allowed

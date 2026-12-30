@@ -15,4 +15,6 @@ Closed 2026-12-24.
   `sql.hpp` and `driver.hpp` of `jumper-sql`, and three corrected comments in `container.hpp` and `json.hpp`, on 2026-12-29, as they stood in pull request #12 at commit `b987515`.
   The changes in `describe.hpp`, `json.hpp`, `config.hpp`, `web.hpp`, `detail/route.hpp` and `sql.hpp` for a time and bytes, on 2026-12-30, as they stood in pull
   request #15 at commit `b6c3511`. `telemetry.hpp` with its `detail/parts.hpp`, `ops.hpp`, and seven sentences in `sql.hpp`, `config.hpp`, `container.hpp`,
-  `app.hpp`, `web.hpp` and `log.hpp`, on 2026-12-30, as they stood in pull request #16 at commit `7ee9a37`. A later change to one of them goes back to the owner.
+  `app.hpp`, `web.hpp` and `log.hpp`, on 2026-12-30, as they stood in pull request #16 at commit `7ee9a37`.
+  The check in `sql.hpp` for a struct that no row can fill, and one line each in `json.hpp` and `detail/route.hpp`, on 2026-12-30, as they stood in pull
+  request #19 at commit `f5e241f`. A later change to one of them goes back to the owner.

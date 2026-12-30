@@ -270,9 +270,9 @@ not every standard library of the build has that type without a switch †.
 - **A newcomer wrote a service from the headers alone,** with a time, an empty time for "never", a date and bytes. It worked for JSON,
   settings and a statement, without help. Three sentences changed after that: the errors of `describe.hpp` name `std::chrono::sys_time<std::chrono::microseconds>`, the
   header says that the database is the first to check a date, and `SqlRow::get` names every time that it reads.
-- **Open, and older than this record:** a struct with a list field compiles in `query<T>()` and throws there on every call (D-69). A
-  sentence from the compiler looks possible. It changes `sql.hpp` in more than a comment, so it is not in this change. The owner allowed it on
-  2026-12-30: issue #17 prepares it, and it comes back for a signature.
+- **Closed since, and older than this record:** a struct with a list field compiled in `query<T>()` and threw there on every call (D-69). A
+  sentence from the compiler looked possible. It changes `sql.hpp` in more than a comment, so it is not in this change. The owner allowed it on
+  2026-12-30, issue #17 made it, and the owner signed it the same day.
 
 ## 11. The questions that the owner answered on 2026-12-30, each as recommended
 

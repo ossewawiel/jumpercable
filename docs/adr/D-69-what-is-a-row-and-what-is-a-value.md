@@ -5,7 +5,7 @@ Changed again the same day, after a critic, two newcomers and a fact checker tri
 The facts behind them are in `docs/research/08-data-access-facts.md`, cited here as 08 with the number of a row.
 Not closed: only the owner closes a decision. The owner signed the headers of jumper-sql on 2026-12-29, and allowed a change to `describe.hpp`
 to be prepared: D-74 has it, and D-83 decided it on 2026-12-30. The same day the owner allowed one more change to be prepared: a struct that no row can
-fill is refused while the program compiles (issue #17).
+fill is refused while the program compiles (issue #17). The owner signed that change on 2026-12-30.
 
 DATA-02 says: a row maps to a described struct, and a missing or mistyped column names the column and the field.
 
