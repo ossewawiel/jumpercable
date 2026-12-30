@@ -97,7 +97,7 @@ Completion<> span_exporter::next_call() {
 
 Task<> span_exporter::run() {
     const std::size_t batch = state_.plan.batch;
-    for (bool stops = false; !stops || state_.waiting() != 0;) {
+    for (bool stops = false; !stops;) {
         const Completion<> called = next_call();
         if (state_.waiting() < batch) {
             const std::size_t who = co_await first(stopping_.wait(), called.wait(), sleep_for(state_.plan.delay));
