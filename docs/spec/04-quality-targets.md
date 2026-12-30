@@ -19,7 +19,7 @@ bind, and when. It does not repeat them, so the two files cannot disagree.
 | FP-01, FP-02 | G1 | The reference service and its measurements exist before other modules start |
 | FP-05 | G1, reported only | 64 MiB loaded memory, 100 ms to first response, 25 MB image. **These are proposals. Nobody has measured them.** The thin slice supplies real numbers, and the owner then fixes the targets |
 | FP-07 | G1 | An unlinked module costs nothing |
-| FP-10 | G1 | Stop rule, also STOP-1 |
+| FP-10 | G1 | Stop rule, also STOP-1. The memory is the two figures that STOP-1 names in `00-vision.md`, and not the peak alone |
 | FP-03, FP-04, FP-06 | G2 | Regression gate at 5 percent |
 | FP-08, FP-09 | G3 | Every public number links to raw data. Losses are published too |
 
