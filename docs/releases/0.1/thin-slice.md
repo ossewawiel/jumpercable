@@ -7,7 +7,7 @@ fact in each sentence. A sentence with **not measured** says that nobody took th
 |---|---|---|
 | 1. The skeleton | Base, settings, container, application, log, async, the server, routes with JSON, `/health/live`, a clean stop | Done on 2026-12-30 |
 | 2. The database | The pool, the driver, a read, an insert, a transaction, the readiness probe | Done on 2026-12-30 |
-| 3. The token, the traces, the image | The acceptance tests of `bench/` | Not started |
+| 3. The token, the traces, the image | The acceptance tests of `bench/`, and the planted faults | Done on 2026-12-30 |
 | 4. The numbers | A quick run against `axum` and `userver` | Not started |
 
 ## 1. What held in stage 1
@@ -40,6 +40,16 @@ fact in each sentence. A sentence with **not measured** says that nobody took th
 - On Linux, `bench/tests/acceptance.py --public-only` passes with 34 checks, and `--database-down` with 2. The 15 checks for `PUT` pass with
   the token left out. A script that is not in the repository ran them. The checks of the token and the traces wait for stage 3.
 
+### What held in stage 3
+
+- `telemetry.hpp` kept its signed text. The spans, the sampler, the batches and the last send fit under it.
+- A span is a context (D-75). So `Span::current()` finds it on whichever thread the work goes on, also in `jumper::blocking`.
+- The stop order of D-43 gives the last send its place by itself. The exporter belongs to the phase `infrastructure`, so it stops after the server and
+  the pool, and the spans of requests that the stop cancelled still leave.
+- `jumper::Middleware` carries a login. It sees the name of the route before anybody reads the body, so 401 comes before 400.
+- `jumper-web` and `jumper-http` know nothing of `jumper-telemetry`. The server has a small inner list of observers, and telemetry is one.
+- `jumper::from_json` reads the claims of a token. A struct that lacks a member skips it, and a number in a text is no number.
+
 ## 2. Where a header was wrong or too narrow
 
 The most serious first. No header was changed. Each row says what the slice does in its place.
@@ -71,6 +81,41 @@ Found in stage 2, the most serious first:
 | 18 | `ops.hpp`, `HealthCheck` and `Health::down` | One says that the log gets a line "with its name and the code". The sentence of the other says that the log gets the exception | One of the two | The line has the name, the code and the text of the exception |
 | 19 | `web.hpp`, `routes(starter, ...)` | `ops.hpp` says that an endpoint which the settings do not name has no route. `routes` takes no condition, and its function gets no settings | `routes(...)` gives the row back, so that `.when(...)` fits | Only `health` is built, and a list without it stops the start |
 | 20 | `async.hpp`, `plain_handler` | A health check runs at once or not at all, and never waits in the queue | None. It is work for the library alone | A flag in the inner context, which the pool reads |
+
+Found in stage 3, the most serious first:
+
+| # | Header | What was needed | Smallest change | What the slice does |
+|---|---|---|---|---|
+| 21 | `async.hpp`, `jumper.async.plain.threads`, 200, and D-30 | STOP-1 allows 1.5 times the memory of Axum. A burst of requests makes up to 200 plain threads, and they stay. The service is then at 1.9 to 3 times. See "Where the memory goes" | A default that follows the CPU limit, with a longer queue. For example 20 threads for each CPU, 200 at most, and a queue of 1000. The owner decides | The default of the header |
+| 22 | `telemetry.hpp`, spans of our own, and D-82 | A statement of the database is a span of the kind CLIENT. `Telemetry::span` makes only INTERNAL, and no call gives another kind | None in the header. `jumper-sql` makes the span itself, as D-82 plans for later | The service wraps each statement. Its span has `db.system.name` and `db.query.text`, and the kind INTERNAL |
+| 23 | `telemetry.hpp`, `otel.bsp.max.queue.size` | The queue counts spans. A span may hold 128 texts of 1024 bytes, so 2,048 spans can take 256 MB, in a container of 128 MB | A sentence: "and no more than 8 MB of texts. What is over that is dropped as `queue_full`" | Exactly that |
+| 24 | `telemetry.hpp`, `Telemetry::dropped_spans` | After the last send nobody can ask any more, because components are destroyed inside `stop()` | None. The log line of the stop has the counts | A test reads the number in the destructor of a component |
+| 25 | `telemetry.hpp`, `otel.metrics.exporter` | The default is `otlp`. The slice sends no metrics | None. It is work that waits | The setting must say `none`. Every other value, and silence, stop the start |
+| 26 | `bench/measure.py`, line 65, and `bench/README.md` | `measure.py` gives Docker one folder and expects the `Dockerfile` in it. This service is built from `libs/` and `cmake/`, which stand outside of `bench/jumpercable/` | A key `dockerfile` in `services.json`, so that the folder and the file can differ | `Dockerfile` and `.dockerignore` stand at the top of the repository, and the row says `"folder": ".."` |
+
+**Where the memory goes** (row 21). One look, and not the measurement of stage 4. Limits: 1 CPU and 128 MiB. Load: 1,000 requests per second
+for 3 seconds of warming up and 8 seconds of load. Each service ran twice, in turn. Other programs ran on the PC.
+
+| | Axum | The slice, 200 plain threads | The slice, 20 plain threads and a queue of 1000 |
+|---|---|---|---|
+| `memory.peak` | 9.0 and 8.8 MiB | 17.0 and 26.2 MiB | 9.6 and 9.9 MiB |
+| PSS under load | 12.8 and 12.9 MiB | 21.5 and 27.2 MiB | 16.5 and 16.8 MiB |
+| CPU for each request | 382 and 362 µs | 478 and 594 µs | 452 and 515 µs |
+| 99th percentile | 21.7 and 27.5 ms | 29.8 and 29.7 ms | 25.3 and 27.2 ms |
+
+- At the start of the load the pool opens its ten connections and prepares its statements. Requests pile up behind it, and each takes a plain
+  thread. The process had 154 to 213 threads after that, and 33 with the other setting.
+- With 200 threads the PSS is 5 to 10 MiB higher than with 20, and the peak 7 to 16 MiB. A part is their stacks: 21 kB each. The rest is in `malloc`: rows and texts of 200 requests at
+  the same moment, spread over many threads.
+- Fewer arenas of `malloc` do not repair it. With `MALLOC_ARENA_MAX=2` and 210 threads the PSS was the same.
+- `libcrypto.so.3` takes 5 MiB of the PSS. Most of it is the file, which every container of this base shares. The image without the token check, in
+  stage 2, had 11.8 to 14.7 MiB.
+- The event loops follow the CPU limit: one for one CPU. The plain pool does not, because D-30 and the header fix 200.
+
+**Where the CPU goes.** `perf` shows most of the time in the kernel, and there in waking threads. A plain handler goes from the event loop to a thread,
+and each statement goes from that thread to a loop and back. `strace -c` counted more calls of `futex` than of any other system call. A sampler that
+takes no trace did not change the CPU visibly, so the traces cost little. The slice stands at 1.2 to 1.6 times Axum, and the limit is 1.5. **Not
+measured:** what `discard all` adds (row 12), and a plain thread that talks to PostgreSQL itself without a loop.
 
 **What the missing mark costs** (row 1). Three more structs beside `Fruit`, their lists, the choice between the four and the function for
 the list are 37 lines of the service. The library writes each fruit, and the service writes the brackets and the commas of the list, because
@@ -110,6 +155,7 @@ What the headers of the later stages will not carry, found by reading:
 - The driver watches a second handle of the socket of libpq, because libpq may close its own in any call. On Windows it waits for an event
   of the system.
 - `JUMPER-OPS` and the pool read the inner state of a context: a flag, and the cancellation of one statement.
+- Stage 3 added no new kind. The context carries one pointer more, to the span that runs.
 
 ## 3. Libraries
 
@@ -120,16 +166,29 @@ What the headers of the later stages will not carry, found by reading:
 | Own reader of HTTP/1.1, 351 lines | ours | S1 to S7 are exact refusals. With a library, a second pass over the same bytes would still have to check most of them | llhttp, picohttpparser |
 | Own reader and writer of JSON, 520 lines | ours | It walks the field list at run time, and it names each field that failed. A parser would give a tree, and a second walk would do that work | Glaze, yyjson, simdjson |
 | libpq 17.12, built from its source | PostgreSQL | The task names libpq. The source gives the same version on Linux and Windows, and nothing is installed. 17 has a cancel request that does not block and rows in chunks | The libpq of the system: another version on each machine, and none on Windows. libpqxx: it blocks, and it has a pool idea of its own. An own reader of the protocol: smaller, and all of its care would be ours |
+| Own writer of OTLP, 118 lines | ours | One message of Protobuf with 20 fields, and nothing is read back. A test reads it with a reader of its own, and the collector of `bench/` takes it | opentelemetry-cpp: it brings Protobuf, Abseil and curl with it. protobuf, nanopb: a code generator for one message |
+| Own sender of a batch, on Asio | ours | One `POST` for a batch, and of the answer only its first line. `HttpClient` is not in the slice | libcurl |
+| OpenSSL 3.5.10, the package `3.5.10-1~deb13u1` of Debian | Apache 2.0 | For the token check in `bench/jumpercable/` alone. No library of ours links it. The image takes the one of its base, which is there already, with its licence | A build from the source, as for libpq: it needs Perl, and it would be the largest part of the build |
 
 libpq has a build of its own for each system. The slice does not run it. CMake compiles the C files that the client needs, with four small
 headers of ours, 103 lines, in place of what `configure` writes. It has no TLS, no Kerberos and no LDAP. Before a version change, the list
 of the files and the values must be checked again.
 
 Each archive is pinned to its version and its SHA-256 in `cmake/JumperDependencies.cmake`. `NOTICE` names all three. An image must carry the text of
-the MIT licence: that is work for stage 3.
+the MIT licence: the image of stage 3 has it, with the others, in `/usr/share/doc/fruits`.
 
 `FetchContent` downloads the archives when CMake configures. A machine without a network cannot build. The lane containers of the cloud have
 none, so a cloud job cannot build this branch today.
+
+**The image.** `Dockerfile` at the top of the repository builds it.
+
+- The compiler is GCC 14.4 of the official image. Its libstdc++ is not newer than the one of the base.
+- The flags are `-O3 -DNDEBUG -flto=auto -fno-fat-lto-objects -fPIE -ffunction-sections -fdata-sections -fstack-protector-strong`, and
+  `_GLIBCXX_ASSERTIONS` is set. The linker gets `-pie -Wl,-z,relro,-z,now -Wl,--gc-sections`, and `strip` follows. The last two of the compiler
+  are the flags of every build of ours, and they cost some time.
+- Axum gets `opt-level = 3`, one unit of code with LTO, and `strip`. That is the same kind of optimisation.
+- The base is the distroless image that Axum has, at the same digest. The program is 1.7 MB.
+- It runs with a read-only file system, without rights and as no root user. `measure.py` starts it that way.
 
 ## 4. Lines of code
 
@@ -152,8 +211,11 @@ Counted with `wc -l`, comments and empty lines included.
 | postgres | 847 | 1,004 | 159 |
 | ops | 434 | 269 | 355 |
 | What stage 2 added to base and async | 5 | 19 | 0 |
+| telemetry | 1,144 | 884 | 638 |
+| What stage 3 added to base, http and web | 82 | 6 | 0 |
 
-The reference service has 372 lines in C++, without the token and the traces. The rivals have 439 in Rust and 503 in C++, with both.
+The reference service has 637 lines in C++, with the token and the traces. 211 of them are the token check. The rivals have 439 in Rust and 503 in
+C++, and each takes its token check from a library.
 
 ## 5. Proof of stage 1
 
@@ -223,6 +285,31 @@ The limit for the processor holds in part. On Windows `start /affinity 3F` reach
 earlier build, and those helped with all threads. `MSBUILDDISABLENODEREUSE=1` should prevent that, and it was not tried. On Linux `docker
 update --cpus 6` came at the end of the check, after the build.
 
+### Stage 3
+
+| Where | What ran | Result |
+|---|---|---|
+| Linux, GCC 15 | `scripts/lane.sh gcc-15 bash scripts/check.sh fast` | Passed at 7f79f21. 22 of 23 tests passed, and the database test was skipped. It took 352 s |
+| Windows, Visual Studio 2026 | `bash scripts/check.sh fast` | Passed at 7f79f21. 21 of 22 tests passed, and the database test was skipped. It took 492 s with other work beside it |
+| The image, under 1 CPU and 128 MiB, read-only | `python bench/measure.py --services jumpercable --tests-only` | It refuses to start without any one of the 9 settings. `acceptance.py` passes with 71 checks, and `--database-down` with 2 |
+| The same service | `bench/tests/faults.py` | 85 of 85 faults caught, and 4 of 4 with `--database-down`. A script that is not in the repository started it as `measure.py` does |
+| Linux, GCC 15, address and undefined behaviour sanitizers | The tests of telemetry, web and the token, the run of the service, and the database test | Clean |
+| Linux, GCC 15, thread sanitizer | The tests of telemetry, web and http at ee5a209 | Clean |
+| GitHub | The workflows `check` and `check the check` | `check` did not end in its time. At 7f79f21 GCC 15 and Visual Studio 2026 passed. GCC 14 and Clang 21 passed the debug build, the release build and the address sanitizer. With the thread sanitizer every test up to `wrong-uses` passed, and there the limit of 20 minutes cut both off. See section 6 |
+
+On Windows the build finds no OpenSSL, and nothing was installed. The service builds there without its token check and refuses to start. The test
+of the run expects that. The token check itself was not tested on Windows by hand. The lane of Clang has no headers of OpenSSL either.
+
+60 faults were planted in the telemetry, the parts of base, http and web that it touches, and the token check, one at a time, on GCC 15. The
+tests caught 44 when each ran first. For 11 of the others new tests were written or old ones made sharper, and now they are caught. Among them: a batch
+without a time limit, a refused batch that is sent again, an answer that never ends, and a key that is no plain RSA key. One fault
+did not compile and one could change nothing, and both were written again. The last three were in code that did nothing, and that code is gone. Two more faults
+for the stop came after that, and the tests caught both.
+
+What a collector does in the tests: it takes everything, it answers 503 and then closes and then takes the batch, it never answers, it answers late,
+it is gone, its name is unknown, it sends nonsense in 12 forms, among them an answer without an end. In each case the requests are answered
+with 200, and no span and no request of the tests waits for the collector.
+
 ## 6. Faults and retries
 
 - `distance(...)` found `std::distance` by its argument. It is now `letters_apart`.
@@ -259,7 +346,7 @@ Stage 2:
 - Three more runs of it were cut off, because the job on Windows did not end in its 20 minutes. It plants its faults into a tree that grows
   with each module. The limit in `.github/workflows` needs to go up, or the job needs to be split. That file is not ours to change.
 - One commit, b52bb29, does not compile: the test of the log lacked a header. The commit after it, 61e5667, repairs that. A search by halves
-  must skip it.
+  must skip it. So 84a266b and b52bb29 are the two commits that do not compile.
 - **A cancelled call lost its connection for good.** Awaiting a task is a wait too, so a cancellation can come after the pool gave the
   connection and before the statement began. The connection then counted as in use for ever, and a kept one stayed busy. A pool of one was
   dead after that. The first tests passed. A planted fault that they missed led to a test with 1,200 calls and short limits, and that test
@@ -270,7 +357,22 @@ Stage 2:
 - The tests of the scanner of statements were written together with the code. They were not seen failing before the planted faults. For the
   other tests of stage 2 no record says which failed first, except the one for `with_timeout`, which did.
 
-**What stage 1 took:** about 93 minutes, 184 tool calls, and 224 thousand tokens in the agent's count at its end.
+Stage 3:
+
+- The first planted faults showed that five promises had no test that could fail. See section 5.
+- A run of the planted faults gave false results, because the file of the fault before was still there. The run was repeated from nothing.
+- `perf` gave no samples of a use at first. With a fixed period of the clock it did.
+- **GitHub cut off `check` three times**: GCC 15 at 633c92f, GCC 14 at 3348645, and GCC 14 and Clang 21 at 7f79f21. No test failed. A Linux lane
+  builds and tests the project four times, and that takes 12 to more than 20 minutes, by the machine that it gets. The limit is 20. The test
+  `wrong-uses` takes 90 to 110 seconds in each of the four builds, and it only compiles. Once for each lane would be enough, and would save about
+  five minutes. Those files are not ours to change.
+
+**What the stages took.** The tokens are the size of the agent's working memory at the end of the stage. They are not a sum.
+
+| Stage | Time | Tool calls | Working memory at its end |
+|---|---|---|---|
+| 1 | about 93 minutes | 184 | 224 thousand tokens |
+| 2 | about 123 minutes | 188 | 166 thousand tokens |
 
 ## 7. What is not there
 
@@ -300,6 +402,15 @@ These answer with an error that says "not in the thin slice":
 - `--jumper-graph`, `--jumper-conditions`, `--jumper-schema`, `--jumper-config` and `--jumper-check` end the program with 2.
 
 `server.trusted-proxies` is no setting yet, so a program that sets it does not start.
+
+- telemetry: `Telemetry::counter`, `Telemetry::histogram`, `Counter` and `Histogram`. The slice sends no metrics.
+
+What `jumper-telemetry` leaves out, and says so here alone:
+
+- `tracestate` of a caller is not kept, because nothing in the slice calls another service.
+- A collector that takes a part of a batch says how many spans it refused. The slice reads only the status line, so those are not counted.
+- `retry-after` is not read.
+- Only the server and the program make spans. `jumper-sql` makes none.
 
 **Not measured in stage 1:** memory, CPU for each request, and requests per second. Stage 4 does that. The build with GCC 14 was not
 run. The tests with a real slow network were not run: every test uses the loopback address.
