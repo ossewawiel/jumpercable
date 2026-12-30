@@ -12,7 +12,7 @@ permissions:
 jobs:
   linux:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30 # Several planted faults build the whole project, so this grows with the modules.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -21,7 +21,7 @@ jobs:
       - run: scripts/lane.sh gcc-15 bash scripts/check_the_check.sh
   windows:
     runs-on: windows-2025-vs2026
-    timeout-minutes: 20
+    timeout-minutes: 45
     defaults:
       run: { shell: bash }
     steps:
