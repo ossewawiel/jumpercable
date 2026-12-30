@@ -17,5 +17,6 @@ foreach(module base config log container app async net json http web sql postgre
 endforeach()
 if(JUMPER_BUILD_TESTS)
     add_subdirectory(examples)
+    add_subdirectory(bench/jumpercable)
     jumper_require_tests()
 endif()
