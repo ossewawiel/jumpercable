@@ -95,9 +95,11 @@ Counted with `wc -l`, comments and empty lines included.
 |---|---|---|
 | Linux, GCC 15, from nothing | `scripts/lane.sh gcc-15 bash scripts/check.sh fast` | Passed, 15 of 15 tests |
 | Windows, Visual Studio 2026, from nothing | `bash scripts/check.sh fast` | Passed, 15 of 15 tests |
-| Linux, GCC 15, thread sanitizer | The 14 test programs of the ten modules | Clean |
-| Linux, GCC 15, address and undefined behaviour sanitizers | The same | Clean |
-| Linux, Clang 21, no sanitizer, and the same two sanitizers | The same | Clean |
+| Linux, Clang 21, thread sanitizer | The 13 test programs of the ten modules | Clean |
+| Linux, Clang 21, address and undefined behaviour sanitizers | The same | Clean |
+| Linux, Clang 21, debug | The same | 12 of 13 passed. The fault was in the test of the program, and section 6 names it. Not run again without a sanitizer |
+| Linux, GCC 15, the same sanitizers | The same, one check of the server test before the last state | Clean |
+| Linux, GCC 15, release | The same | Passed. The program of this stage is 1.4 MB, not stripped |
 
 `libs/web/tests/run_test.py` starts the program of this stage and asks it with the HTTP client of Python. It reads and writes JSON, asks
 `/health/live`, and stops the program with a signal while a request is on its way. The request gets its answer, the program ends with 0, and
