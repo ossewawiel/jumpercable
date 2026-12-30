@@ -90,7 +90,7 @@ DATA-02 says: a row maps to a described struct, and a missing or mistyped column
    stricter answer, which wants `openedAt` in the fault, is not met. Nothing in `sql.hpp` changes when the kind arrives: the reader walks
    the table of the list.
 2. **`describe.hpp`: a field of bytes.** *Asked:* `std::vector<std::byte>`. *Without the change:* a `bytea` column is read by a function.
-3. **A struct that cannot be a row is found when the statement runs,** and not when the file compiles. *Asked:* nothing now. The table of
+3. **A struct that cannot be a row is found when the statement runs,** and not when the file compiles. *Asked:* nothing when this was written. The owner allowed the change to be prepared on 2026-12-30 (issue #17). The table of
    a field list is public to the readers, and a check while the file compiles needs a walk of it that `json.hpp` has for enums. It can
    be added to `sql.hpp` without a change elsewhere.
 
