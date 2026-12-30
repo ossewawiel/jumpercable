@@ -25,6 +25,7 @@ struct context_state {
     std::stop_token stop; // Asked to stop: the work is cancelled, or its time is over.
     std::optional<std::chrono::steady_clock::time_point> deadline;
     bool plain_waits = false;     // A thread of the plain pool waits for this work.
+    bool never_queues = false;    // Its plain calls run at once or not at all: a health check (D-82).
     const void* scope = nullptr;  // The scope whose task this work is, or is awaited by.
     std::shared_ptr<work_name> work;
 };

@@ -12,10 +12,10 @@ Error pool::full(const std::string& work) const {
                       {{"pool", name_, {}}, {"threads", std::to_string(most_threads_), {}}, {"queue", std::to_string(places_), {}}, {"work", work, {}}});
 }
 
-bool pool::push(const std::shared_ptr<job>& one) {
+bool pool::push(const std::shared_ptr<job>& one, bool at_once) {
     {
         const std::lock_guard lock(mutex_);
-        if (queue_.size() + active_ >= most_threads_ + places_) return false;
+        if (queue_.size() + active_ >= most_threads_ + (at_once ? 0 : places_)) return false;
         queue_.push_back(one);
         if (queue_.size() + active_ > threads_.size() && threads_.size() < most_threads_) {
             try {

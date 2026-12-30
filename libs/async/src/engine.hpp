@@ -101,7 +101,8 @@ public:
     pool(const pool&) = delete;
     pool& operator=(const pool&) = delete;
 
-    bool push(const std::shared_ptr<job>& one); // False: no thread and no place left.
+    // False: no thread and no place left. With `at_once`, a place in the queue does not count.
+    bool push(const std::shared_ptr<job>& one, bool at_once = false);
     void take_back(const std::shared_ptr<job>& one);
     void close(); // After the last task has ended.
     Error full(const std::string& work) const;

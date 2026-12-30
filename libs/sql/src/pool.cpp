@@ -250,7 +250,7 @@ Task<sql_connection*> sql_pool::take(moment until) {
         throw;
     }
     if (sql_connection* const got = leave()) co_return got;
-    if (waiter->failed) std::rethrow_exception(waiter->failed); // Nobody writes it once the waiter has left the list.
+    if (waiter->failed) std::rethrow_exception(std::move(waiter->failed)); // Nobody writes it once the waiter has left the list.
     throw found_none(began);
 }
 

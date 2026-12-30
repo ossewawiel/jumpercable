@@ -88,7 +88,7 @@ struct pool_wait : own_wait {
             // and only `await_resume`, on this loop, looks at `on_stop` again.
             on_stop.emplace(task.context.stop_token(), cancel{one, on});
             if (one->state.load() == 2) return true; // The request came in between, and the callback has posted the task.
-            full = !on->push(one);
+            full = !on->push(one, state != nullptr && state->never_queues);
             int in_queue = 0;
             if (full && !one->state.compare_exchange_strong(in_queue, 1)) return true; // Cancelled at the same moment, and posted.
         }

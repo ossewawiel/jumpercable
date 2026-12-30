@@ -123,7 +123,7 @@ Task<std::shared_ptr<const sql_result>> sql_run_later(sql_call call) {
         } while (job->gone);
     }
     if (job->not_sent) throw pool.found_none(began);
-    if (job->thrown) std::rethrow_exception(job->thrown);
+    if (job->thrown) std::rethrow_exception(std::move(job->thrown));
     if (job->result->answer.failure) failed(*job->result->answer.failure, limit);
     if (job->left_open)
         misused("transaction_left_open", "a statement of the client opened a transaction, and the pool undid it.", "keep a connection: jumper::SqlConnection one = db.connection();");
