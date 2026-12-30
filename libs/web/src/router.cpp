@@ -12,7 +12,7 @@ namespace {
 
 constexpr const char* json_types = "application/json, application/*+json";
 
-kept_route kept(const route& from) {
+kept_route read_line(const route& from) {
     kept_route out;
     out.call = from;
     const std::size_t space = from.line.find(' ');
@@ -102,7 +102,7 @@ bool admits_json(const std::optional<std::string>& accept) {
 router::router(All<route_set> sets, All<Middleware> middlewares, const collected_objects& objects, const server_settings& settings, Logs& logs)
     : objects_(objects), limits_{static_cast<std::size_t>(settings.max_json_nesting)}, log_(logs.logger("jumper.web")) {
     for (const route_set& set : sets)
-        for (const route& one : set.routes()) routes_.push_back(kept(one));
+        for (const route& one : set.routes()) routes_.push_back(read_line(one));
     refuse_rivals(routes_);
     std::stable_sort(routes_.begin(), routes_.end(), [](const kept_route& one, const kept_route& other) {
         return one.parameters != other.parameters ? one.parameters < other.parameters : one.length > other.length;

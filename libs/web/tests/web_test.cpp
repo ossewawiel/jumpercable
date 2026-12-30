@@ -202,7 +202,7 @@ void faults_of_the_start() {
     const Config silent = Config::of({{"logging.level.root", "off"}, {"server.port", "0"}});
     Application forgotten(silent, starters::async, starters::web, api, [](Registry& app) { app.add<Login>(); });
     const auto open = CHECK_THROWS(StartupFailed, forgotten.start());
-    CHECK_EQ(codes_of(*open), "JUMPER-APP-0001 JUMPER-WEB-0003 ");
+    CHECK_EQ(codes_of(*open), "JUMPER-APP-0002 JUMPER-WEB-0003 ");
     CHECK(open->faults().back().detail("middleware")->value.ends_with("Login"));
     Application same(silent, starters::async, starters::web, api, [](Registry& app) {
         routes(app, [](Routes<Api>& r) {
