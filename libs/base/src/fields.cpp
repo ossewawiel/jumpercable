@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <limits>
 
@@ -233,7 +234,18 @@ bool same_list(const shape& fields, std::uint64_t seen) noexcept {
     return mark_below(fields, path) == seen;
 }
 void check_mark(const shape& fields, list_mark seen, std::string_view type_name) {
-    if (same_list(fields, seen.value)) return;
+    // The walk over a list costs more than the check is worth for each request. So each thread remembers what agreed.
+    struct agreed {
+        const shape* fields = nullptr;
+        std::uint64_t mark = 0;
+    };
+    thread_local agreed known[64];
+    agreed& last = known[reinterpret_cast<std::uintptr_t>(&fields) / alignof(shape) % 64];
+    if (last.fields == &fields && last.mark == seen.value) return;
+    if (same_list(fields, seen.value)) {
+        last = {&fields, seen.value};
+        return;
+    }
     const std::string name(type_name);
     Fault fault{codes::two_field_lists, "two files of the program do not agree about the field list of " + name + ".",
                 "include the header with the field list of " + name + " in every file that uses the struct.", {}, {}};

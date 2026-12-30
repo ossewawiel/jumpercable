@@ -21,6 +21,7 @@ void append_number(std::string& out, std::uint64_t number);
 // The shortest form that reads back as the same value, always with a fraction or an exponent.
 // Nothing for not-a-number and infinity.
 bool append_number(std::string& out, double number);
+bool append_number(std::string& out, float number);
 
 constexpr char lowered(char letter) noexcept {
     return letter >= 'A' && letter <= 'Z' ? static_cast<char>(letter - 'A' + 'a') : letter;

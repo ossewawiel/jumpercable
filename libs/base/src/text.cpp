@@ -84,7 +84,8 @@ void append_number(std::string& out, std::uint64_t number) {
     char digits[24];
     out.append(digits, std::to_chars(digits, digits + sizeof digits, number).ptr);
 }
-bool append_number(std::string& out, double number) {
+namespace {
+template <class R> bool append_real(std::string& out, R number) {
     if (!std::isfinite(number)) return false;
     char digits[40];
     const char* const end = std::to_chars(digits, digits + sizeof digits, number).ptr;
@@ -93,6 +94,9 @@ bool append_number(std::string& out, double number) {
     if (written.find_first_of(".e") == std::string_view::npos) out += ".0";
     return true;
 }
+} // namespace
+bool append_number(std::string& out, double number) { return append_real(out, number); }
+bool append_number(std::string& out, float number) { return append_real(out, number); }
 
 std::string lowered(std::string_view text) {
     std::string out(text);
