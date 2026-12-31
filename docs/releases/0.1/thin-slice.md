@@ -442,3 +442,78 @@ the highest of one round.
 | Memory before the load, MiB | 3.0 (2.7 to 3.2) | 3.0 (2.7 to 3.6) | 1.01 (0.89 to 1.20) | 23.9 (23.4 to 24.2) | 8.06 (7.38 to 8.69) |
 | Image, packed, MB | 13.8 | 11.5 | 0.83 | 41.7 | 3.02 |
 | Image, unpacked, MB | 36.6 | 30.9 | 0.84 | 108.7 | 2.97 |
+
+### The same on 2026-12-30
+
+Two series ran the day before with other programs beside them. No table mixes the days.
+
+| 2026-12-30, 11 rounds, other programs used about 2 cores and more | Axum | The slice, as signed | Ratio to Axum |
+|---|---|---|---|
+| `memory_peak`, MiB | 10.6 (9.7 to 25.2) | 23.0 (19.4 to 35.7) | 2.16 (1.42 to 2.75) |
+| `memory_pss`, MiB | 13.7 (13.0 to 21.8) | 25.6 (23.4 to 33.1) | 1.88 (1.41 to 2.15) |
+| CPU for each request, µs | 425 (369 to 737) | 592 (515 to 918) | 1.39 (0.91 to 2.06) |
+| Latency, 99th percentile, ms | 23.7 (21.2 to 279) | 34.1 (26.3 to 1,244) | 1.44 (0.18 to 52) |
+| Requests with 503 in the measured part | 0 of 44,000 | 673 of 44,000, all in one round | |
+| Requests with 503 in the warm-up | 0 | 346, all in one round | |
+
+- userver had a peak of 47.7 MiB (36.1 to 128.1), a share of 67.2 MiB (60.7 to 113.0) and 578 µs (485 to 767) in these rounds.
+- In the round with 503 a request cost 912 µs, because the processor was slowed by the other work. The service then needs more than its one CPU
+  has. 200 threads and 100 places in the queue were full, and the rest got 503. Axum has no such limit. Its requests waited longer.
+- The memory of all three services grows when requests wait. So a memory figure without the latency beside it says little.
+
+### The setting with 20 plain threads and a queue of 1000
+
+This is a variant, and not the default. It shows what a repair of row 21 could bring. The default stays the measure for STOP-1.
+
+An image with two lines makes it: `FROM jumper-bench/jumpercable`, and `ENV JUMPER_ASYNC_PLAIN_THREADS=20 JUMPER_ASYNC_PLAIN_QUEUE=1000`. A copy of
+`bench/` outside the repository has a row for it. It passes the tests of `bench/` there. This table comes from another session of 2026-12-31. The
+five programs took turns in 8 rounds: the default, the variant, the two experiments below, and Axum. A script outside the repository used the classes
+of `measure.py`. It waited before each service until the PC was less than 40 percent busy, and it never looked at a result for that.
+
+| | Axum | The slice, as signed | Ratio to Axum | The variant | Ratio to Axum |
+|---|---|---|---|---|---|
+| `memory_peak`, MiB | 8.9 (7.7 to 12.8) | 20.0 (17.5 to 23.5) | **2.24** (1.54 to 2.91) | 9.8 (8.9 to 11.2) | 1.10 (0.87 to 1.33) |
+| `memory_pss`, MiB | 13.0 (12.1 to 15.2) | 23.4 (21.7 to 25.9) | **1.80** (1.51 to 2.07) | 16.4 (15.6 to 17.3) | 1.26 (1.14 to 1.37) |
+| CPU for each request, µs | 355 (294 to 380) | 526 (483 to 582) | **1.49** (1.37 to 1.78) | 502 (470 to 559) | 1.41 (1.34 to 1.60) |
+| Latency, median, ms | 0.90 (0.74 to 0.95) | 1.22 (1.12 to 1.45) | 1.36 (1.26 to 1.71) | 1.17 (1.10 to 1.37) | 1.31 (1.25 to 1.48) |
+| Latency, 99th percentile, ms | 21.2 (19.8 to 22.0) | 27.6 (25.6 to 45.7) | 1.30 (1.20 to 2.31) | 26.8 (23.7 to 32.4) | 1.26 (1.09 to 1.60) |
+| 99th percentile of the warm-up, ms | 95 (69 to 184) | 160 (134 to 219) | 1.69 (0.84 to 2.57) | 136 (121 to 192) | 1.43 (1.00 to 2.44) |
+| Refused or failed requests | 0 of 32,000 | 0 of 32,000 | | 0 of 32,000 | |
+| First answer, ms | 182 (152 to 205) | 207 (181 to 307) | 1.13 (0.91 to 1.74) | 182 (171 to 209) | 1.00 (0.89 to 1.17) |
+
+The image of the variant has the size of the default. A series of the variant beside Axum on 2026-12-30 is no use for a ratio: the PC was so busy that
+Axum itself had a median latency of 19.9 ms. The variant refused none of its 31,996 requests there.
+
+### Two experiments on the CPU
+
+Each is a copy of the sources outside the repository, and each passes the tests of `bench/`. They ran in the same 8 rounds as the table above, so
+the CPU of the default is 526 µs and that of Axum 355 µs.
+
+| | CPU for each request, µs | Ratio to Axum | Against the default, in the same round | Median latency, ms |
+|---|---|---|---|---|
+| A. The plain thread talks to PostgreSQL itself | 441 (400 to 459) | 1.24 (1.14 to 1.46) | 17 percent less (8 to 31) | 1.11 (1.02 to 1.17) |
+| B. The return to the pool keeps the prepared statements | 440 (420 to 457) | 1.24 (1.11 to 1.54) | 16 percent less (10 to 26) | 0.99 (0.92 to 1.27) |
+
+- Both used less CPU than the default in each of the 8 rounds, and in each of 5 rounds on 2026-12-30.
+- Neither changes the memory. Their peaks are 18.0 and 20.7 MiB, against 20.0 MiB.
+- Both together were **not measured**.
+- B refused 206 requests in the warm-up of one round. It has the 200 threads of the default. A refused 109 in one round on 2026-12-30.
+
+**A. The plain thread talks to PostgreSQL itself.** The copy runs the coroutine of the driver on the plain thread. Where the driver waits for its
+socket, the thread waits in `poll`. That saves two changes of thread for each statement. An awaiting handler still uses the loop.
+
+- What has to change: `driver.hpp`, "It calls every function of one session on one event loop, the destructor too". It would say that the functions of one
+  session never run at the same moment, and that they may run on the thread of the caller. The sentence "No function of a driver holds the
+  event loop" and the one about `jumper::Completion` need a form for a wait without a loop. D-72 has the same rule.
+- What the copy leaves out: a statement with a time limit still goes by the loop, and nothing ends a statement of a plain thread early when
+  its request is cancelled. `give_up` would have to come from another thread. So a complete form gives up a part of the gain. How much is **not
+  measured**.
+
+**B. The return to the pool keeps the prepared statements** (row 12). The copy sends the parts of `discard all` as one text, without `deallocate all` and
+`discard plans`: `close all`, `set session authorization default`, `reset all`, `unlisten *`, `pg_advisory_unlock_all()`, `discard temp` and
+`discard sequences`.
+
+- What has to change: `postgres.hpp`, "A session is put back with `discard all`", and in `driver.hpp` at `reset` the words "PostgreSQL forgets the
+  plans of the session".
+- What it costs: a statement that a user prepared with SQL of his own stays in the session. The names of the driver begin with `jumper_`.
+- It is the smaller change of the two. Every service gains from it that keeps a connection for a transaction.
