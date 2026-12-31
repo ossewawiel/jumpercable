@@ -10,6 +10,27 @@ fact in each sentence. A sentence with **not measured** says that nobody took th
 | 3. The token, the traces, the image | The acceptance tests of `bench/`, and the planted faults | Done on 2026-12-30 |
 | 4. The numbers | A quick run against `axum` and `userver`, one other setting, two experiments | Done on 2026-12-31 |
 
+## For the decision in step 6
+
+These figures are a first look. The full run on a quiet PC comes later, and the owner decides.
+
+| Rule | What was measured, as a ratio to Axum | Under the rule |
+|---|---|---|
+| STOP-1, `memory_peak`, limit 1.5 | 2.21 in the quick run. 1.68 to 2.24 in five sessions | Over the limit |
+| STOP-1, `memory_pss`, limit 1.5 | 1.82 in the quick run. 1.56 to 1.88 in five sessions | Over the limit |
+| STOP-1, CPU for each request, limit 1.5 | 1.35 in the quick run. 1.35 to 1.49 in four sessions | Under the limit, and in one session with almost nothing to spare. Single rounds are over it |
+| STOP-2, footprint | userver has 4.5 times the peak of Axum, 4.9 times the share and 1.43 times the CPU | userver does not match the slice in memory. It is within 6 percent in CPU |
+| STOP-2, agents build on it equally well | **Not measured** | Open |
+
+- One memory figure over 1.5 is enough for STOP-1, and both are. So the rule makes the decision due: take "footprint" out of the headline, or
+  repair it before more modules start.
+- What is over the limit is the signed default of 200 plain threads (row 21). Each thread that a burst makes costs about 100 kB of the peak
+  and 72 kB of the share, and stays. Section 8 shows where that goes.
+- A variant with 20 plain threads and a queue of 1000 had 1.10 times the peak and 1.26 times the share of Axum. It is not the default, and no
+  figure of it stands for the default.
+- Two changes would each save about 16 percent of the CPU: rows 12 and 27. Together they were not measured.
+- The design held. No public header was changed in four stages. The slice went around a header in three places (rows 2, 3 and 4).
+
 ## 1. What held in stage 1
 
 - Every public header of the ten modules kept its signed text. No file below `libs/*/include` was changed.
@@ -50,13 +71,22 @@ fact in each sentence. A sentence with **not measured** says that nobody took th
 - `jumper-web` and `jumper-http` know nothing of `jumper-telemetry`. The server has a small inner list of observers, and telemetry is one.
 - `jumper::from_json` reads the claims of a token. A struct that lacks a member skips it, and a number in a text is no number.
 
+### What held in stage 4
+
+- The three services pass the tests of `bench/` in the run that was measured, and none refused a request at 1,000 per second on a PC with little
+  other work.
+- The image is 0.83 times that of Axum, and the memory before the load is the same.
+- The start is as fast as that of Axum: 199 ms against 188 ms, and about 173 ms of both are Docker.
+- The contract between the pool and a driver holds when the driver runs on another thread. The copy of experiment A needed no change in the
+  driver, except in its wait for the socket.
+
 ## 2. Where a header was wrong or too narrow
 
 All findings of the four stages in one list, the most serious first. No header was changed. Each row says what the slice does in its place. The
-number of a row is the one that it got when it was found, because the text and the messages of the commits use it. Stage 4 changed the rows 12 and 21,
-and found no new one.
+number of a row is the one that it got when it was found, because the text and the messages of the commits use it. Stage 4 measured
+the rows 12 and 21, and added row 27.
 
-- Rows 21 and 12 cost memory and CPU, and STOP-1 is about both.
+- Rows 21, 12 and 27 cost memory and CPU, and STOP-1 is about both.
 - Row 1 makes a user write three structs more.
 - Rows 14, 15 and 23 leave a promise of a header open, or a limit.
 - Rows 2, 3 and 4 are the only places where the slice went around a header.
@@ -65,8 +95,9 @@ and found no new one.
 
 | Row | Stage | Header | What was needed | Smallest change | What the slice does |
 |---|---|---|---|---|---|
-| 21 | 3 | `async.hpp`, `jumper.async.plain.threads`, 200, and D-30 | STOP-1 allows 1.5 times the memory of Axum. A burst of requests makes up to 200 plain threads, and they stay. The service is then at 1.9 to 3 times. See "Where the memory goes" | A default that follows the CPU limit, with a longer queue. For example 20 threads for each CPU, 200 at most, and a queue of 1000. The owner decides | The default of the header |
-| 12 | 2 | `postgres.hpp`, "What the driver does for the pool", and `driver.hpp`, `reset` | The reference service prepares each statement once for each connection. A session goes back with `discard all`, and PostgreSQL then forgets every prepared statement. So after each kept connection the next requests prepare again | In `postgres.hpp`: the parts of `discard all` without `deallocate all` and `discard plans`, sent as one text. In `driver.hpp`: "a driver may keep what it has prepared" | `discard all`, as the header says. It costs a `PUT` about 1.5 ms and the read after it about 0.5 ms. See "What preparing again costs" |
+| 21 | 3 | `async.hpp`, `jumper.async.plain.threads`, 200, and D-30 | STOP-1 allows 1.5 times the memory of Axum. A burst of requests makes up to 200 plain threads, and they stay. The service is then at 2.2 times the peak and 1.8 times the share. See section 8 | A default that follows the CPU limit, with a longer queue. For example 20 threads for each CPU, 200 at most, and a queue of 1000. The header calls its numbers a proposal until the first measurements. The owner decides | The default of the header |
+| 12 | 2 | `postgres.hpp`, "What the driver does for the pool", and `driver.hpp`, `reset` | The reference service prepares each statement once for each connection. A session goes back with `discard all`, and PostgreSQL then forgets every prepared statement. So after each kept connection the next requests prepare again | In `postgres.hpp`: the parts of `discard all` without `deallocate all` and `discard plans`, sent as one text. In `driver.hpp`: "a driver may keep what it has prepared" | `discard all`, as the header says. It costs a `PUT` about 1.5 ms and the read after it about 0.5 ms. It also costs 16 percent of the CPU of the whole load. See "What preparing again costs" and experiment B in section 8 |
+| 27 | 4 | `driver.hpp`, "It calls every function of one session on one event loop", and D-72 | A plain thread that sends a statement wakes a loop, and the loop wakes the thread. That costs 17 percent of the CPU | "The functions of one session never run at the same moment. They may run on the thread of the caller", and a form of the wait that needs no loop | The loop does it, as the header says. See experiment A in section 8 |
 | 1 | 1 | `json.hpp`, "What is written" | A field that is null, or a text or a list that is empty, is left out of the answer. The reference service asks for that (`bench/README.md`, section 1). The writer always writes `null`, `""` and `[]` | A mark `omit_empty` for a field in `describe.hpp`, and a line about it in `json.hpp` | The service has a struct for each of the four forms of a fruit. See "What the missing mark costs" |
 | 14 | 2 | `container.hpp`, `StarterRegistry` | `sql.hpp`, `ops.hpp` and `postgres.hpp` promise that `--jumper-check` finds JUMPER-SQL-0016 and JUMPER-OPS-0001 without building a component. A starter can list components and settings, and no check | A line `starter.check(function)` that gets the settings and gives faults | The faults come at the start, from a start function, below a fault JUMPER-APP-0002 |
 | 15 | 2 | `sql.hpp` and `driver.hpp` | No limit for the size of an answer. A driver reads an answer whole, so one statement can take the memory of the process | A setting, and a line in `driver.hpp` that the driver keeps to it | A fixed limit of 64 MB in the driver, as `statement_refused`. The connection is then closed |
@@ -92,29 +123,14 @@ and found no new one.
 | 5 | 1 | `web.hpp`, an empty `std::optional` | The reference service gives 404 without a body. The header always gives a problem document | None. It is Spring's own difference, and the header is clear | The handler returns `jumper::Response{404}` |
 | 6 | 1 | `ops.hpp`, the paths of the probes | The reference service has `/health/live` and `/health/ready`. The header has fixed paths below `/actuator` | None. `bench/services.json` can hand other paths to the tests | In stage 1 a route of the program asks `jumper::Availability` |
 
-**Where the memory goes** (row 21). One look, and not the measurement of stage 4. Limits: 1 CPU and 128 MiB. Load: 1,000 requests per second
-for 3 seconds of warming up and 8 seconds of load. Each service ran twice, in turn. Other programs ran on the PC.
+**Where the memory and the CPU go** (rows 21, 12 and 27). Section 8 has the figures. A first look in stage 3 stood here. It said that the
+number of arenas of `malloc` does not matter, and that the rows of 200 requests at the same moment fill the memory. The first half was wrong,
+and stage 4 shows what does. The first look also found:
 
-| | Axum | The slice, 200 plain threads | The slice, 20 plain threads and a queue of 1000 |
-|---|---|---|---|
-| `memory.peak` | 9.0 and 8.8 MiB | 17.0 and 26.2 MiB | 9.6 and 9.9 MiB |
-| PSS under load | 12.8 and 12.9 MiB | 21.5 and 27.2 MiB | 16.5 and 16.8 MiB |
-| CPU for each request | 382 and 362 µs | 478 and 594 µs | 452 and 515 µs |
-| 99th percentile | 21.7 and 27.5 ms | 29.8 and 29.7 ms | 25.3 and 27.2 ms |
-
-- At the start of the load the pool opens its ten connections and prepares its statements. Requests pile up behind it, and each takes a plain
-  thread. The process had 154 to 213 threads after that, and 33 with the other setting.
-- With 200 threads the PSS is 5 to 10 MiB higher than with 20, and the peak 7 to 16 MiB. A part is their stacks: 21 kB each. The rest is in `malloc`: rows and texts of 200 requests at
-  the same moment, spread over many threads.
-- Fewer arenas of `malloc` do not repair it. With `MALLOC_ARENA_MAX=2` and 210 threads the PSS was the same.
-- `libcrypto.so.3` takes 5 MiB of the PSS. Most of it is the file, which every container of this base shares. The image without the token check, in
-  stage 2, had 11.8 to 14.7 MiB.
+- `perf` shows most of the CPU time in the kernel, and there in waking threads. `strace -c` counted more calls of `futex` than of any other
+  system call.
+- A sampler that takes no trace did not change the CPU visibly, so the traces cost little.
 - The event loops follow the CPU limit: one for one CPU. The plain pool does not, because D-30 and the header fix 200.
-
-**Where the CPU goes.** `perf` shows most of the time in the kernel, and there in waking threads. A plain handler goes from the event loop to a thread,
-and each statement goes from that thread to a loop and back. `strace -c` counted more calls of `futex` than of any other system call. A sampler that
-takes no trace did not change the CPU visibly, so the traces cost little. The slice stands at 1.2 to 1.6 times Axum, and the limit is 1.5. **Not
-measured:** what `discard all` adds (row 12), and a plain thread that talks to PostgreSQL itself without a loop.
 
 **What the missing mark costs** (row 1). Three more structs beside `Fruit`, their lists, the choice between the four and the function for
 the list are 37 lines of the service. The library writes each fruit, and the service writes the brackets and the commas of the list, because
@@ -133,7 +149,7 @@ otherwise. Other programs ran at the same time.
 | `PUT` | 4.05 and 4.22 ms | 2.62 and 2.77 ms |
 | `GET` after a `PUT` | 1.28 and 1.29 ms | 0.75 and 0.79 ms |
 
-With `synchronous_commit` on, the `PUT` of the slice took 20.8 ms. The copy was not measured that way. The cost in CPU is **not measured**.
+With `synchronous_commit` on, the `PUT` of the slice took 20.8 ms. The copy was not measured that way. Section 8 has the cost in CPU.
 
 D-54 sketches the wait for a client that is gone as `first(closed(), answer())` for each request. The slice has a callback on the
 connection and one stop source for each request, because `first` makes two tasks more for each request. No text of a header depends on it.
@@ -300,10 +316,10 @@ On Windows the build finds no OpenSSL, and nothing was installed. The service bu
 of the run expects that. The token check itself was not tested on Windows by hand. The lane of Clang has no headers of OpenSSL either.
 
 60 faults were planted in the telemetry, the parts of base, http and web that it touches, and the token check, one at a time, on GCC 15. The
-tests caught 44 when each ran first. For 11 of the others new tests were written or old ones made sharper, and now they are caught. Among them: a batch
-without a time limit, a refused batch that is sent again, an answer that never ends, and a key that is no plain RSA key. One fault
-did not compile and one could change nothing, and both were written again. The last three were in code that did nothing, and that code is gone. Two more faults
-for the stop came after that, and the tests caught both.
+tests caught 44 when each ran first. For 11 of the others new tests were written or old ones made sharper, and now they are caught. Among
+them: a batch without a time limit, a refused batch that is sent again, an answer that never ends, and a key that is no plain RSA key. One
+fault did not compile and one could change nothing, and both were written again. The last three were in code that did nothing, and that code
+is gone. Two more faults for the stop came after that, and the tests caught both.
 
 What a collector does in the tests: it takes everything, it answers 503 and then closes and then takes the batch, it never answers, it answers late,
 it is gone, its name is unknown, it sends nonsense in 12 forms, among them an answer without an end. In each case the requests are answered
@@ -372,6 +388,21 @@ Stage 3:
 |---|---|---|---|
 | 1 | about 93 minutes | 184 | 224 thousand tokens |
 | 2 | about 123 minutes | 188 | 166 thousand tokens |
+| 3 | about 264 minutes | 324 | 316 thousand tokens |
+| 4 | about 135 minutes, without the break between the two days | about 125 | about 265 thousand tokens |
+
+Stage 4:
+
+- **A script of the agent ran wild.** A line that was left over in a command started a second Python, which wrote errors without an end and
+  used a processor core. The first series of 2026-12-31 ran beside it. That series counts for nothing, and it was run again. In it the PC was
+  more than 75 percent busy. The default refused requests in the measured part of 3 of its 8 rounds, and in the warm-up of 2.
+- One series of 2026-12-30 broke off in its third service, because the container of userver was gone in the middle of the load. The cause is
+  **not known**. It counts for nothing.
+- A series with a busy PC says little. One round of the same image, at the same rate, cost from 316 to 1,085 µs for each request within two days.
+- The first look of stage 3 named the wrong cause for the memory. A count of the threads and a look at each mapping would have shown it at once.
+- The first build of each experiment passed the tests of `bench/`.
+
+GitHub ran `check` and `check the check` green at 27cdd73, ba490ee, 76f6fa8 and 4593774. The pull request shows the commits after that.
 
 ## 7. What is not there
 
@@ -461,6 +492,22 @@ Two series ran the day before with other programs beside them. No table mixes th
   has. 200 threads and 100 places in the queue were full, and the rest got 503. Axum has no such limit. Its requests waited longer.
 - The memory of all three services grows when requests wait. So a memory figure without the latency beside it says little.
 
+### All sessions beside each other
+
+Each line is the ratio of the medians of the signed default to those of Axum, in one session.
+
+| Session | Rounds | Other work on the PC | `memory_peak` | `memory_pss` | CPU for each request |
+|---|---|---|---|---|---|
+| 2026-12-30, `measure.py` | 11 | 2 cores and more | 2.16 | 1.88 | 1.39 |
+| 2026-12-30, five programs in turn | 5 | under 1 core, and two busy moments | 1.96 | 1.67 | 1.36 |
+| 2026-12-31, `measure.py`, the quick run | 8 | about 1 core | 2.21 | 1.82 | 1.35 |
+| 2026-12-31, five programs in turn | 8 | about 1 core | 2.24 | 1.80 | 1.49 |
+| 2026-12-31, the look at the mappings | 4 | under 1 core | 1.68 | 1.56 | not taken |
+
+The memory of the default depends on the burst at the start of the load. On a quiet PC the burst is shorter, fewer threads are made, and the
+ratio is lower. So the full run can give a lower memory figure than the quick run. The lowest single round had 1.38 times the peak and 1.46 times
+the share, both on 2026-12-30.
+
 ### The setting with 20 plain threads and a queue of 1000
 
 This is a variant, and not the default. It shows what a repair of row 21 could bring. The default stays the measure for STOP-1.
@@ -502,18 +549,109 @@ the CPU of the default is 526 µs and that of Axum 355 µs.
 **A. The plain thread talks to PostgreSQL itself.** The copy runs the coroutine of the driver on the plain thread. Where the driver waits for its
 socket, the thread waits in `poll`. That saves two changes of thread for each statement. An awaiting handler still uses the loop.
 
-- What has to change: `driver.hpp`, "It calls every function of one session on one event loop, the destructor too". It would say that the functions of one
-  session never run at the same moment, and that they may run on the thread of the caller. The sentence "No function of a driver holds the
-  event loop" and the one about `jumper::Completion` need a form for a wait without a loop. D-72 has the same rule.
+- What has to change: `driver.hpp`, "It calls every function of one session on one event loop, the destructor too". It would say that the
+  functions of one session never run at the same moment, and that they may run on the thread of the caller. The sentence "No function of a
+  driver holds the event loop" and the one about `jumper::Completion` need a form for a wait without a loop. D-72 has the same rule.
 - What the copy leaves out: a statement with a time limit still goes by the loop, and nothing ends a statement of a plain thread early when
   its request is cancelled. `give_up` would have to come from another thread. So a complete form gives up a part of the gain. How much is **not
   measured**.
 
-**B. The return to the pool keeps the prepared statements** (row 12). The copy sends the parts of `discard all` as one text, without `deallocate all` and
-`discard plans`: `close all`, `set session authorization default`, `reset all`, `unlisten *`, `pg_advisory_unlock_all()`, `discard temp` and
-`discard sequences`.
+**B. The return to the pool keeps the prepared statements** (row 12). The copy sends the parts of `discard all` as one text, without
+`deallocate all` and `discard plans`: `close all`, `set session authorization default`, `reset all`, `unlisten *`, `pg_advisory_unlock_all()`,
+`discard temp` and `discard sequences`.
 
 - What has to change: `postgres.hpp`, "A session is put back with `discard all`", and in `driver.hpp` at `reset` the words "PostgreSQL forgets the
   plans of the session".
 - What it costs: a statement that a user prepared with SQL of his own stays in the session. The names of the driver begin with `jumper_`.
 - It is the smaller change of the two. Every service gains from it that keeps a connection for a transaction.
+
+### Above the rate of the test
+
+The default, the variant and Axum took turns at three higher rates, in 3 rounds, on 2026-12-31. The cells have the three rounds in their order. In the
+first round everything cost more CPU than in the others. "Refused" is the part of the measured requests with 503.
+
+| Requests per second | | Axum | The slice, as signed | The variant with 20 threads |
+|---|---|---|---|---|
+| 1,500 | Refused, percent | 0, 0, 0 | 0, 0.7, 0 | 0, 0, 0 |
+| | Refused in the warm-up, percent | 0, 0, 0 | 10.2, 0, 0 | 0, 0, 0 |
+| | 99th percentile, ms | 45, 39, 20 | 83, 227, 24 | 480, 59, 21 |
+| | `memory_peak`, MiB | 13.0, 15.1, 8.9 | 36.2, 31.5, 16.6 | 23.0, 11.7, 10.4 |
+| 2,000 | Refused, percent | 0, 0, 0 | 24.7, 0, 0 | 13.7, 0, 0 |
+| | Refused in the warm-up, percent | 0, 0, 0 | 35.2, 4.3, 0.03 | 0, 0, 0 |
+| | 99th percentile, ms | 73, 30, 44 | 296, 59, 43 | 1,093, 164, 37 |
+| | `memory_peak`, MiB | 24.9, 12.2, 9.7 | 42.4, 30.5, 28.2 | 27.3, 16.0, 11.7 |
+| 3,000 | Refused, percent | 0, 0, 0 | 68.0, 16.2, 19.3 | 24.3, 13.0, 18.0 |
+| | Refused in the warm-up, percent | 0, 0, 0 | 68.0, 43.4, 38.3 | 0, 19.5, 17.2 |
+| | 99th percentile, ms | 1,028, 76, 76 | 778, 212, 204 | 1,907, 581, 553 |
+| | `memory_peak`, MiB | 41.4, 52.3, 17.6 | 43.9, 38.2, 36.9 | 31.9, 36.5, 46.0 |
+
+- At the rate of the test the variant refused nothing, in 21 rounds on two days. The default refused in 3 of 32 rounds, not counting the two
+  series that count for nothing.
+- Above that rate the variant refuses less than the default, and later. Its queue is longer, so its requests wait longer: at 3,000 per second
+  the median was 330 to 808 ms, against 7 to 102 ms for the default.
+- At 3,000 per second the variant is no smaller than the default. The waiting requests take the memory.
+- At 3,000 per second both need more than one CPU. Axum refused nothing in any round. In the first one it was so far behind that only 2,633
+  requests per second were sent.
+- The CPU for each good request holds the work for the refused ones too. So it is no fair figure where requests were refused, and the table
+  leaves it out.
+
+### Where the memory goes
+
+One look at every mapping of the process and at the counters of the container, at the end of the load of the quick run, on 2026-12-31 with
+little other work. Each cell is a median of 4 rounds, in kB. The tools container of `measure.py` read them, with the one capability that
+`measure.py` gives it.
+
+| | Axum | The default | The variant |
+|---|---|---|---|
+| Threads | 7 | 79 (73 to 85) | 33 (32 to 33) |
+| Memory of `malloc` in the arenas of threads | 3,014 | 6,108 | 3,142 |
+| Memory of `malloc` in the main heap | 498 | 340 | 340 |
+| Stacks of threads | in the next row | 1,050 | 486 |
+| Other anonymous memory | 1,114 | 24 | 24 |
+| OpenSSL, its file and what it writes | 0 | 4,870 | 4,964 |
+| The program, its file and what it writes | 4,764 | 1,660 | 1,660 |
+| The libraries of C and C++ | 2,652 | 4,832 | 4,872 |
+| Together, the share (`memory_pss`) | 12,098 | 18,900 | 15,578 |
+| Kernel stacks | 112 | 1,264 | 528 |
+| Page tables and other kernel memory | 356 | 1,379 | 730 |
+| The peak of the container (`memory_peak`) | 7,900 | 13,272 | 8,120 |
+
+- **The threads are the cause.** Between 33 and 79 threads the share grows by 72 kB for each thread, and the peak by 112 kB. In a second look
+  with 117 threads it was 72 kB and 96 kB.
+- Of the 112 kB, about 64 kB are `malloc`, 12 kB the stack of the program, 16 kB the stack in the kernel, and 14 kB page tables and other
+  kernel memory.
+- The share does not count what the kernel holds for a thread, and the peak does. So the peak grows faster.
+- **What `malloc` holds is a cache and an arena for each thread**, more than the rows of the requests. Three settings of the C library showed
+  it, in 3 rounds:
+
+| Setting | Threads | Memory of `malloc`, kB | For each thread, kB, with the stack | Share, kB | Peak, kB |
+|---|---|---|---|---|---|
+| The default | 117 (80 to 124) | 8,260 | 84 | 21,612 | 16,148 |
+| No cache for a thread | 93 (69 to 127) | 5,448 | 72 | 18,280 | 12,648 |
+| One arena for all | 92 (71 to 97) | 4,640 | 64 | 17,256 | 12,072 |
+| Both | 77 (69 to 86) | 2,072 | 39 | 14,480 | 8,892 |
+
+- The number of threads differs by the round, so the column for each thread is the one to compare. What these settings cost in CPU is **not
+  measured**.
+- The burst comes at the start. The database pool has ten connections, and each statement is prepared for the first time. The requests behind
+  it each take a thread. The pool of threads then wakes any of its threads, and not the one that worked last. So each one can touch its memory
+  again. No thread ends before the stop.
+- OpenSSL takes 4.9 MB of the share, and 0.5 MB of the peak. The rest is the file, which the peak leaves out. Axum has its token check inside
+  the program.
+- The stack of a thread is small: 13 kB of 8 MB are touched.
+- A calculation, and no measurement: with the figures above, about 50 plain threads for one CPU would keep both memory figures below 1.5 times
+  Axum at this load.
+
+### What a proper library would do differently
+
+- The plain pool follows the CPU limit, wakes the thread that worked last, and ends a thread that has nothing to do for a while.
+- A request waits for a place with a limit in time, and not only behind a number of others. Otherwise a long queue answers late in place of refusing.
+- The pool of connections keeps the prepared statements, and a plain thread talks to the database itself. Both need a sentence of a header
+  first (rows 12 and 27).
+- `jumper-sql` makes the span of a statement, with the kind CLIENT (row 22).
+- The library has a door of its own to the inside of `Config`, `Application` and `TaskScope`, in place of the three tricks (rows 2, 3 and 4).
+- Generated input runs for hours against the readers of HTTP, JSON, the token and the answers of a collector. The slice has 4,727 damaged
+  requests and a list of hand-made cases.
+- libpq gets TLS. Without it the database must stand in a network that is trusted (row 17).
+- The answer is written straight into the buffer of the connection. The slice builds a text for each fruit, and copies it (row 1).
+- The measurement runs from the first module on. Row 21 would have shown in stage 1.
