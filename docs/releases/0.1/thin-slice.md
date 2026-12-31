@@ -8,7 +8,7 @@ fact in each sentence. A sentence with **not measured** says that nobody took th
 | 1. The skeleton | Base, settings, container, application, log, async, the server, routes with JSON, `/health/live`, a clean stop | Done on 2026-12-30 |
 | 2. The database | The pool, the driver, a read, an insert, a transaction, the readiness probe | Done on 2026-12-30 |
 | 3. The token, the traces, the image | The acceptance tests of `bench/`, and the planted faults | Done on 2026-12-30 |
-| 4. The numbers | A quick run against `axum` and `userver` | Not started |
+| 4. The numbers | A quick run against `axum` and `userver`, one other setting, two experiments | Done on 2026-12-31 |
 
 ## 1. What held in stage 1
 
@@ -413,3 +413,32 @@ What `jumper-telemetry` leaves out, and says so here alone:
 
 **Not measured in stage 1:** memory, CPU for each request, and requests per second. Stage 4 does that. The build with GCC 14 was not
 run. The tests with a real slow network were not run: every test uses the loopback address.
+
+## 8. The numbers of stage 4
+
+These figures are a first look. The full run on a quiet PC comes later.
+
+### The quick run
+
+`python bench/measure.py --services jumpercable axum userver --repeats 8 --no-build`, on 2026-12-31, with the images of 7f79f21. The libraries and the
+service did not change after that commit. The limits are 1 CPU, 128 MiB and a pool of 10 connections. The load is 1,000 requests per second for 2 s of
+warming up and 4 s of measuring. The three services took turns, and each had 8 rounds. The tests of `bench/` ran first, and all three services
+passed them. The processor has 6 cores with 12 threads. The service, the database and the load had cores of their own. Other programs and
+containers used about 1 core.
+
+Each cell has the median and, in brackets, the lowest and the highest round. The ratio is that of the medians, and in brackets the lowest and
+the highest of one round.
+
+| | Axum | The slice, as signed | Ratio to Axum | userver | Ratio to Axum |
+|---|---|---|---|---|---|
+| `memory_peak`, MiB | 9.1 (8.3 to 10.5) | 20.1 (17.5 to 20.9) | **2.21** (1.86 to 2.42) | 41.3 (36.2 to 48.7) | 4.54 (3.97 to 5.24) |
+| `memory_pss`, MiB | 13.0 (12.6 to 13.5) | 23.7 (22.1 to 23.9) | **1.82** (1.70 to 1.89) | 63.7 (60.6 to 65.9) | 4.89 (4.66 to 5.05) |
+| CPU for each request, µs | 373 (362 to 424) | 503 (428 to 576) | **1.35** (1.15 to 1.56) | 531 (460 to 553) | 1.43 (1.25 to 1.53) |
+| Latency, median, ms | 0.93 (0.91 to 1.04) | 1.18 (0.99 to 1.42) | 1.27 (1.06 to 1.53) | 1.09 (0.95 to 1.11) | 1.17 (1.02 to 1.22) |
+| Latency, 99th percentile, ms | 21.3 (19.2 to 51.2) | 24.1 (21.5 to 28.4) | 1.13 (0.44 to 1.22) | 21.8 (19.7 to 30.4) | 1.02 (0.59 to 1.20) |
+| 99th percentile of the warm-up, ms | 94 (82 to 119) | 169 (139 to 208) | 1.81 (1.32 to 2.32) | 304 (203 to 373) | 3.25 (2.26 to 4.11) |
+| Refused or failed requests | 0 of 31,999 | 0 of 32,000 | | 0 of 31,998 | |
+| First answer, ms, with about 173 ms of Docker | 188 (157 to 229) | 199 (170 to 225) | 1.06 (0.88 to 1.37) | 402 (307 to 489) | 2.14 (1.68 to 2.88) |
+| Memory before the load, MiB | 3.0 (2.7 to 3.2) | 3.0 (2.7 to 3.6) | 1.01 (0.89 to 1.20) | 23.9 (23.4 to 24.2) | 8.06 (7.38 to 8.69) |
+| Image, packed, MB | 13.8 | 11.5 | 0.83 | 41.7 | 3.02 |
+| Image, unpacked, MB | 36.6 | 30.9 | 0.84 | 108.7 | 2.97 |
