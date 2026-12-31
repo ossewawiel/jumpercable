@@ -505,7 +505,7 @@ Each line is the ratio of the medians of the signed default to those of Axum, in
 | 2026-12-31, the look at the mappings | 4 | under 1 core | 1.68 | 1.56 | not taken |
 
 The memory of the default depends on the burst at the start of the load. On a quiet PC the burst is shorter, fewer threads are made, and the
-ratio is lower. So the full run can give a lower memory figure than the quick run. The lowest single round had 1.38 times the peak and 1.46 times
+ratio is lower. So the full run can give a lower memory figure than the quick run. The lowest single round had 1.38 times the peak and 1.41 times
 the share, both on 2026-12-30.
 
 ### The setting with 20 plain threads and a queue of 1000
