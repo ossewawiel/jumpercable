@@ -265,7 +265,7 @@ private:
         if (answer.columns.size() != static_cast<std::size_t>(columns)) return false;
         for (int row = 0; row < rows; ++row) {
             std::vector<SqlValue>& to = answer.rows.emplace_back(answer.columns.size());
-            size += answer.columns.size() * sizeof(SqlValue);
+            size += sizeof(to) + answer.columns.size() * sizeof(SqlValue); // A row without a column costs memory too.
             for (int at = 0; at < columns; ++at) {
                 const SqlColumn& column = answer.columns[static_cast<std::size_t>(at)];
                 SqlValue& value = to[static_cast<std::size_t>(at)];

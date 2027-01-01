@@ -303,6 +303,21 @@ void large_rows_stop_at_the_limit() {
     CHECK(answer.failure && answer.failure->kind == Kind::statement_refused && answer.after == After::lost);
     CHECK(sent < 75); // 32 rows are 64 MB. The rest is in one piece of the client library, and in the system.
 }
+// A row costs memory of its own, also when it has no column.
+void rows_without_a_column_stop_at_the_limit() {
+    std::atomic<int> sent = 0;
+    fake::server server([&](fake::peer& to, const std::string&, const std::vector<std::string>&) {
+        to.send(message('2', "") + fake::columns({}));
+        std::string many;
+        for (int at = 0; at < 100'000; ++at) many += fake::row({});
+        for (int at = 0; at < 60; ++at, ++sent) to.send(many);
+        to.send(message('C', fake::text("SELECT 6000000")) + fake::ready());
+    });
+    const SqlAnswer answer = one_statement(server, "select");
+    CHECK(answer.failure && answer.failure->kind == Kind::statement_refused && answer.after == After::lost);
+    CHECK(answer.rows.empty());
+    CHECK(sent < 60); // 2.8 million rows are 64 MB.
+}
 void a_refusal_leaves_the_transaction_as_it_is() {
     fake::server server([](fake::peer& one, const std::string&, const std::vector<std::string>&) { one.send(message('2', "") + message('C', fake::text("BEGIN")) + fake::ready('T')); });
     const SqlAnswer answer = with_session(server, [](SqlSession& on) -> Task<SqlAnswer> {
@@ -475,6 +490,7 @@ int main(int argc, char** argv) {
                        {"a server that lies", a_server_that_lies},
                        {"an answer without end", an_answer_without_end},
                        {"large rows stop at the limit", large_rows_stop_at_the_limit},
+                       {"rows without a column stop at the limit", rows_without_a_column_stop_at_the_limit},
                        {"a refusal leaves the transaction as it is", a_refusal_leaves_the_transaction_as_it_is},
                        {"a stream is refused", a_stream_is_refused},
                        {"a server that hangs in a row", a_server_that_hangs_in_a_row},
