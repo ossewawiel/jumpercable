@@ -24,7 +24,8 @@ SqlFailure failure_from(const std::exception_ptr& thrown, std::string otherwise)
     } catch (...) { made.said = "the attempt was given up"; }
     return made;
 }
-// The password never leaves the process, whatever a driver or a server says (DATA-03).
+// Masks the password in what a driver or a server said about a connection that could not be opened (DATA-03). It finds the
+// exact letters alone: no part of them, no other spelling, and nothing in the failure of a statement.
 void take_out(std::string& text, const std::string& hidden) {
     if (hidden.empty()) return;
     for (std::size_t at = 0; (at = text.find(hidden, at)) != std::string::npos; at += 6) text.replace(at, hidden.size(), "******");
@@ -74,10 +75,10 @@ void sql_pool::stop(milliseconds limit) {
         const std::lock_guard lock(mutex_);
         running_ = false;
         waiting.swap(waiting_);
-        try {
-            check_that_it_runs();
-        } catch (...) {
-            for (const auto& one : waiting) one->failed = std::current_exception();
+        for (const auto& one : waiting) {
+            try {
+                check_that_it_runs();
+            } catch (...) { one->failed = std::current_exception(); } // One for each, because a caller may change what it catches.
         }
     }
     for (const auto& one : waiting) one->served.complete();

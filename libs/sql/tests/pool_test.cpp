@@ -3,6 +3,7 @@
 #include "sql/src/pool.hpp"
 
 #include "check.hpp"
+#include "log/src/logs_state.hpp"
 
 #include <jumper/app/app.hpp>
 #include <jumper/async/async.hpp>
@@ -183,7 +184,8 @@ constexpr Starter fake{"fake", [](StarterRegistry& starter) { starter.add<borrow
 // The real pool, which does not wait as long as the real one.
 struct quick_pool final : inner::sql_pool {
     static inline std::chrono::milliseconds unused = 1min;
-    quick_pool(const inner::datasource_settings& wanted, EventLoops& all, SqlDriver& behind, Logs& logs) : sql_pool(wanted, all, behind, logs, {200ms, unused, 400ms}) {}
+    static inline Logs* own = nullptr; // Of a test that reads the lines.
+    quick_pool(const inner::datasource_settings& wanted, EventLoops& all, SqlDriver& behind, Logs& logs) : sql_pool(wanted, all, behind, own ? *own : logs, {200ms, unused, 400ms}) {}
 };
 constexpr Starter quick_sql{"sql", [](StarterRegistry& starter) {
                                 starter.settings<inner::datasource_settings>("jumper.datasource");
@@ -568,6 +570,49 @@ void each_who_waits_has_its_own_failure() {
     scope.stop(10s);
     CHECK(caught[0] && caught[1] && caught[0] != caught[1]);
 }
+// The stop is the same for all who wait. Each gets an exception of its own here too.
+void the_stop_gives_each_who_waits_its_own_failure() {
+    program one({{"jumper.datasource.hikari.maximum-pool-size", "1"}, {"jumper.datasource.hikari.connection-timeout", "10s"}});
+    const SqlConnection kept = one.db().connection();
+    std::exception_ptr caught[2];
+    TaskScope scope(one.loops());
+    for (std::exception_ptr& mine : caught)
+        scope.start([](AwaitingSqlClient& db, std::exception_ptr& into) -> Task<> {
+            try {
+                co_await db.sql("select 1").update();
+            } catch (...) { into = std::current_exception(); }
+        }(one.waiting_db(), mine));
+    CHECK(soon([&] { return one.numbers().waiting == 2; }));
+    one.app.component<inner::sql_pool>().stop(800ms);
+    scope.stop(10s);
+    CHECK(caught[0] && caught[1] && caught[0] != caught[1]);
+    for (const std::exception_ptr& mine : caught)
+        if (mine) CHECK_EQ(why([&] { std::rethrow_exception(mine); }), "JUMPER-SQL-0004 not_running");
+}
+// The driver says the password, and the line of the log does not.
+void the_password_is_in_no_line_of_the_log() {
+    std::mutex mutex;
+    std::string lines;
+    inner::logs_state state{[&](std::string_view more) {
+                                const std::lock_guard lock(mutex);
+                                lines += more;
+                            },
+                            [](std::string_view) { return std::optional<Level>{Level::trace}; }};
+    Logs logs(state);
+    quick_pool::own = &logs;
+    {
+        program one;
+        one.driver.refuses = true;
+        CHECK_EQ(why([&] { one.db().sql("break").update(); }, "answered"), "JUMPER-SQL-0011 no");
+        CHECK_EQ(why([&] { one.db().sql("select 1").update(); }, "stage"), "JUMPER-SQL-0015 login");
+    }
+    quick_pool::own = nullptr;
+    CHECK(state.writer.flush(10s));
+    const std::lock_guard lock(mutex);
+    CHECK(lines.find("no connection to the database could be opened") != std::string::npos);
+    CHECK(lines.find("no login with ******") != std::string::npos);
+    CHECK(lines.find(password) == std::string::npos);
+}
 // A connection never opens on a loop of somebody else: that loop may end before.
 void a_caller_on_the_loop_of_another_application() {
     program one({{"jumper.datasource.hikari.maximum-pool-size", "1"}, {"jumper.datasource.hikari.connection-timeout", "2s"}});
@@ -663,6 +708,8 @@ int main(int argc, char** argv) {
                        {"a waiter that leaves at that moment", a_waiter_that_leaves_at_that_moment},
                        {"a wait that ends when the attempt fails", a_wait_that_ends_when_the_attempt_fails},
                        {"each who waits has its own failure", each_who_waits_has_its_own_failure},
+                       {"the stop gives each who waits its own failure", the_stop_gives_each_who_waits_its_own_failure},
+                       {"the password is in no line of the log", the_password_is_in_no_line_of_the_log},
                        {"a caller on the loop of another application", a_caller_on_the_loop_of_another_application},
                        {"nothing begins after the stop", nothing_begins_after_the_stop},
                        {"the stop lets statements end", the_stop_lets_statements_end},
