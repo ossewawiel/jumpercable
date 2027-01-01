@@ -22,6 +22,15 @@ RUN cmake -S bench/jumpercable -B /build -G Ninja -DJUMPERCABLE_SOURCE=/src -DCM
     && cp /build/_deps/jumper_yaml-src/License /licences/libyaml.txt \
     && cp /build/_deps/jumper_libpq-src/postgresql-17.12/COPYRIGHT /licences/postgresql.txt
 
+# Some files of PostgreSQL have terms of their own, which its COPYRIGHT leaves out (NOTICE names them). Each comment that holds
+# such terms goes into the image as it stands.
+RUN cd /build/_deps/jumper_libpq-src/postgresql-17.12/src \
+    && awk 'FNR == 1 { inside = 0 } /^\/\*/ { inside = 1; block = "" } inside { block = block $0 "\n" } \
+            inside && /\*\// { inside = 0; if (block ~ /Redistributions|Permission to use|permission notice/) print "== " FILENAME "\n" block }' \
+        common/*.[ch] port/*.[ch] interfaces/libpq/*.[ch] > /licences/postgresql-parts.txt \
+    && for file in common/md5.c common/sha1.c common/sha2.c port/inet_aton.c port/inet_net_ntop.c port/snprintf.c port/strlcat.c port/strlcpy.c \
+           port/timingsafe_bcmp.c port/win32gettimeofday.c; do grep -qx "== $file" /licences/postgresql-parts.txt || exit 1; done
+
 # The same base as every other service. It holds glibc, libstdc++ and Debian's OpenSSL 3.5.10-1~deb13u1, each with its licence.
 FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
 COPY --from=build /licences /usr/share/doc/fruits
