@@ -8,8 +8,6 @@ namespace jumper {
 namespace detail {
 namespace {
 
-constexpr std::size_t most_faults = 100;
-
 // Where a value sits. It lives on the stack of the walk, and becomes a text only for a fault.
 struct place {
     const place* outer = nullptr;
@@ -35,13 +33,6 @@ void append_path(std::string& out, const place* at) {
     }
     if (!out.empty()) out += '.';
     append_name(out, *at->of);
-}
-bool same_name(const member& of, std::string_view name) {
-    if (!of.json.empty()) return of.json == name;
-    json_speller ours{of.name};
-    for (const char letter : name)
-        if (ours.next() != static_cast<int>(static_cast<unsigned char>(letter))) return false;
-    return ours.next() < 0;
 }
 
 class walker {
@@ -139,16 +130,8 @@ private:
     void find_members(const shape& type, std::uint32_t token) {
         const std::size_t base = found_.size();
         found_.resize(base + type.members.size(), absent);
-        for (std::uint32_t name = token + 1; name < from_.tokens[token].next; name = from_.tokens[name + 1].next) {
-            const json_token& one = from_.tokens[name];
-            const std::string plain = one.escaped ? from_.words(one) : std::string{};
-            const std::string_view letters = one.escaped ? std::string_view(plain) : from_.letters(one);
-            for (std::size_t at = 0; at < type.members.size(); ++at) {
-                if (!same_name(type.members[at], letters)) continue;
-                found_[base + at] = from_.tokens[name + 1].kind == token_kind::null ? absent : name + 1;
-                break;
-            }
-        }
+        for (std::uint32_t name = token + 1; name < from_.tokens[token].next; name = from_.tokens[name + 1].next)
+            found_[base + from_.tokens[name].next] = from_.tokens[name + 1].kind == token_kind::null ? absent : name + 1;
     }
     void finish(const member& field, bool empty, void* into, const place& here) {
         if (empty && field.required) return add(codes::missing_member, "a value is required.", &here, "required");
@@ -169,7 +152,7 @@ std::unique_ptr<Error> read_json(std::string_view text, const JsonLimits& limits
     check_mark(fields, mark, fields.name);
     parsed_json parsed;
     std::vector<Fault> faults;
-    if (auto fault = parse_json(text, limits, parsed)) faults.push_back(std::move(*fault));
+    if (auto fault = parse_json(text, limits, fields, parsed)) faults.push_back(std::move(*fault));
     else walker(parsed, faults).value(fields, 0, object, nullptr);
     if (faults.empty()) return nullptr;
     return std::make_unique<Error>(codes::json_refused, "the JSON text was refused.", std::move(faults));

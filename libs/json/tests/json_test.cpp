@@ -4,12 +4,27 @@
 
 #include <chrono>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
 #include <memory>
+#include <new>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic ignored "-Wmismatched-new-delete" // It takes the two operators below for a fault, once they are inlined.
+#endif
+// How many bytes the program has asked for.
+static std::size_t allocated = 0;
+void* operator new(std::size_t size) {
+    allocated += size;
+    if (void* const made = std::malloc(size)) return made;
+    throw std::bad_alloc();
+}
+void operator delete(void* of) noexcept { std::free(of); }
+void operator delete(void* of, std::size_t) noexcept { std::free(of); }
 
 namespace shop {
 struct Line {
@@ -141,6 +156,42 @@ void the_nesting() {
     CHECK_EQ(from_json<shop::Node>(to_json(root.value())).value().children.size(), 1u);
 }
 
+// A client decides what is in the text. Nothing is kept of a member that no field has, and little of items that no field takes.
+void what_a_text_costs() {
+    const auto many = [](const std::string& item) {
+        std::string out = item;
+        while (out.size() < 1'000'000) out += "," + item;
+        return out;
+    };
+    const std::string texts[] = {"{\"x\":[" + many("0") + "]}",
+                                 "{\"x\":{" + many("\"id\":{\"lines\":[{}]}") + "}}",
+                                 "{" + many("\"x\":\"id\"") + "}",
+                                 "{\"lines\":[" + many("0") + "]}",
+                                 "{\"lines\":[" + many("[0]") + "]}",
+                                 "{\"id\":[" + many("{\"id\":0}") + "]}"};
+    for (const std::string& text : texts) {
+        const std::size_t before = allocated;
+        static_cast<void>(from_json<shop::Order>(text));
+        const std::size_t cost = allocated - before;
+        check::that(cost < 300'000, (text.substr(0, 20) + " costs " + std::to_string(cost) + " bytes").c_str(), __FILE__, __LINE__);
+    }
+}
+// What no field has is still read: it must be JSON, and no deeper than the limit.
+void members_that_no_field_has() {
+    CHECK_EQ(refused<shop::Line>(R"({"x":[{"sku":1,"quantity":[2]},"\u0061",null,{}],"sku":"a","\u0071uantity":5,"y":{"quantity":0}})"), "accepted");
+    CHECK_EQ(from_json<shop::Line>(R"({"x":{"quantity":7},"\u0071uantity":5,"sku":"a","y":[{"quantity":8}]})").value().quantity, 5);
+    for (const std::string_view bad : {R"({"x":[1,2},"sku":"a"})", R"({"x":{"a":1,},"sku":"a"})", R"({"x":{"a" 1},"sku":"a"})", R"({"x":{1:2},"sku":"a"})", R"({"x":01,"sku":"a"})",
+                                       R"({"x":"\q","sku":"a"})", R"({"x":[[{"y":nul}]],"sku":"a"})", R"({"x":{}]})", R"({"x":[}})", R"({"sku":["a"})"})
+        CHECK_EQ(refused<shop::Line>(bad).substr(0, 4), "0001");
+    CHECK_EQ(refused<shop::Line>(R"({"x":[[1]],"sku":"a"})", {3}), "accepted");
+    CHECK_EQ(refused<shop::Line>(R"({"x":[[1]],"sku":"a"})", {2}), "0005 2");
+    // Items of another kind, and a good one behind more of them than faults are told.
+    std::string items = "{\"lines\":[";
+    for (int at = 0; at < 150; ++at) items += at % 2 == 0 ? "[{}]," : "7,";
+    CHECK_EQ(from_json<shop::Order>(items + "{}]}").error().faults().size(), 100u);
+    CHECK_EQ(refused<std::vector<std::optional<shop::Line>>>("[null,{\"sku\":\"a\"},null,3]"), "0002 [3] object");
+}
+
 // Every prefix of a good text, and the text with one byte changed. The sanitizers look at it.
 void damaged_text() {
     const std::string good = R"({"id":-7,"customer":"a\u00e9\ud83d\ude00\n","lines":[{"sku":"x","quantity":2},{}],"timeToPay":1.5e1,"pin":null,"is_paid":false})";
@@ -161,5 +212,6 @@ void damaged_text() {
 
 int main(int argc, char** argv) {
     return check::run(argc, argv, {{"writing", writing}, {"reading", reading}, {"every_fault_of_the_fields", every_fault_of_the_fields}, {"what_is_no_json", what_is_no_json},
-                                   {"the_nesting", the_nesting}, {"damaged_text", damaged_text}});
+                                   {"the_nesting", the_nesting}, {"damaged_text", damaged_text},
+                                   {"what_a_text_costs", what_a_text_costs}, {"members_that_no_field_has", members_that_no_field_has}});
 }
