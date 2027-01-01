@@ -158,6 +158,9 @@ void variables_of_a_platform() {
         check::that(untouched, name, __FILE__, __LINE__);
         set_variable(name, "");
     }
+    set_variable("MANAGEMENT_SERVER_PORT_80_TCP", "tcp://10.0.0.1:80"); // Kubernetes sets it beside a service "management-server".
+    CHECK(!Config::load().bind<shop::Service>("management.server").port);
+    set_variable("MANAGEMENT_SERVER_PORT_80_TCP", "");
     // Beside them, the variables that do match count.
     for (const char* name : theirs) set_variable(name, "x");
     set_variable("ORDERS_PORT", "80");
