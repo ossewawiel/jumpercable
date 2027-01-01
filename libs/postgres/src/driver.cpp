@@ -66,7 +66,18 @@ public:
     static constexpr std::size_t largest_answer = std::size_t{64} << 20;
     static constexpr std::size_t most_prepared = 256;
 
-    session(std::unique_ptr<watched_socket> socket, connection made) : socket_(std::move(socket)), connection_(std::move(made)) {}
+    // How many rows the client library collects before the driver takes them and counts their size. One row comes whole,
+    // whatever its size.
+    static constexpr int rows_at_once = 16;
+
+    session(std::unique_ptr<watched_socket> socket, connection made) : socket_(std::move(socket)), connection_(std::move(made)) {
+        // The client library drops a message that nobody asked for, and tells only this function.
+        PQsetNoticeReceiver(connection_.get(), [](void* mine, const PGresult* notice) {
+            if (field_of(notice, PG_DIAG_MESSAGE_PRIMARY).find("arrived from server while idle") != std::string::npos) static_cast<session*>(mine)->out_of_turn_ = true;
+        }, this);
+    }
+    session(const session&) = delete;
+    session& operator=(const session&) = delete;
 
     // Sets what the login or `discard all` left otherwise. Nothing: every setting is right.
     Task<std::optional<SqlFailure>> set_up() {
@@ -155,6 +166,7 @@ public:
             char one = 0;
             const auto socket = PQsocket(connection_.get());
             if (socket < 0 || PQstatus(connection_.get()) != CONNECTION_OK) return false;
+            if (PQisBusy(connection_.get()) != 0 || out_of_turn_) return false; // It also reads what came together with the last answer.
 #ifdef _WIN32
             const int came = recv(static_cast<SOCKET>(socket), &one, 1, MSG_PEEK);
             if (came < 0) return WSAGetLastError() == WSAEWOULDBLOCK;
@@ -169,7 +181,8 @@ public:
     }
 
 private:
-    static SqlAnswer refused(std::string said) { return failed(failure(Kind::statement_refused, true, std::move(said)), After::idle); }
+    // Nothing was sent, so the transaction is as it was.
+    SqlAnswer refused(std::string said) const { return failed(failure(Kind::statement_refused, true, std::move(said)), state()); }
     SqlAnswer lost(std::string said) { return failed(failure(Kind::lost_connection, false, std::move(said)), After::lost); }
     SqlAnswer not_sent() { return lost(PQerrorMessage(connection_.get())); }
 
@@ -193,7 +206,7 @@ private:
     Task<SqlAnswer> read_answer() {
         plan_is_gone_ = false;
         PGconn* const on = connection_.get();
-        static_cast<void>(PQsetChunkedRowsMode(on, 256)); // So a large answer does not hold the loop when it becomes rows.
+        static_cast<void>(PQsetChunkedRowsMode(on, rows_at_once)); // So a large answer stops at the limit, and does not hold the loop.
         for (int left = PQflush(on); left != 0; left = PQflush(on)) {
             if (left < 0) co_return not_sent();
             co_await socket_->ready(PQsocket(on), wanted::either);
@@ -292,6 +305,7 @@ private:
     std::unordered_map<std::string, std::string> prepared_;
     std::uint64_t last_name_ = 0;
     bool plan_is_gone_ = false;
+    bool out_of_turn_ = false; // The server said something that belongs to no statement.
 };
 
 // ---- Opening one.

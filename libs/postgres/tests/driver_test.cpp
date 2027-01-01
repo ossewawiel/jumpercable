@@ -290,6 +290,28 @@ void an_answer_without_end() {
     CHECK(answer.after == After::lost);
     CHECK(answer.rows.empty());
 }
+// The limit counts while the rows arrive, and not only after many of them.
+void large_rows_stop_at_the_limit() {
+    std::atomic<int> sent = 0;
+    fake::server server([&](fake::peer& to, const std::string&, const std::vector<std::string>&) {
+        to.send(message('2', "") + fake::columns({{"t", 25}}));
+        const std::string row = fake::row({std::string(2'000'000, 'x')});
+        for (int at = 0; at < 250; ++at, ++sent) to.send(row);
+        to.send(message('C', fake::text("SELECT 250")) + fake::ready());
+    });
+    const SqlAnswer answer = one_statement(server, "select");
+    CHECK(answer.failure && answer.failure->kind == Kind::statement_refused && answer.after == After::lost);
+    CHECK(sent < 75); // 32 rows are 64 MB. The rest is in one piece of the client library, and in the system.
+}
+void a_refusal_leaves_the_transaction_as_it_is() {
+    fake::server server([](fake::peer& one, const std::string&, const std::vector<std::string>&) { one.send(message('2', "") + message('C', fake::text("BEGIN")) + fake::ready('T')); });
+    const SqlAnswer answer = with_session(server, [](SqlSession& on) -> Task<SqlAnswer> {
+        co_await on.run("begin", {});
+        co_return co_await on.run("select", std::vector<SqlValue>(65536, inner::sql_of(1)));
+    });
+    CHECK(answer.failure && answer.failure->kind == Kind::statement_refused);
+    CHECK(answer.after == After::in_transaction);
+}
 void a_stream_is_refused() {
     fake::server server([](fake::peer& to, const std::string&, const std::vector<std::string>&) { to.send(message('2', "") + message('G', std::string(1, '\0') + fake::number(0, 2))); });
     const SqlAnswer answer = one_statement(server, "copy a from stdin");
@@ -351,7 +373,7 @@ void a_connection_that_closed_while_idle() {
     CHECK(stands(0));
     CHECK(stands(1)); // A notice and a setting are no reason.
     CHECK(!stands(2));
-    static_cast<void>(stands(3));
+    CHECK(!stands(3)); // A server that answers out of turn would answer the next statement with the rest.
 }
 
 // ---- The login.
@@ -452,6 +474,8 @@ int main(int argc, char** argv) {
                        {"more texts than a connection keeps", more_texts_than_a_connection_keeps},
                        {"a server that lies", a_server_that_lies},
                        {"an answer without end", an_answer_without_end},
+                       {"large rows stop at the limit", large_rows_stop_at_the_limit},
+                       {"a refusal leaves the transaction as it is", a_refusal_leaves_the_transaction_as_it_is},
                        {"a stream is refused", a_stream_is_refused},
                        {"a server that hangs in a row", a_server_that_hangs_in_a_row},
                        {"a request to give up", a_request_to_give_up},
