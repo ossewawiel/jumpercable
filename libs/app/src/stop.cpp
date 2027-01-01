@@ -27,6 +27,11 @@ public:
             } catch (const std::exception& failure) { all.log.error("a stop function of {component} failed: {}", name, failure); } catch (...) {
                 all.log.error("a stop function of {component} failed", name);
             }
+            {
+                // The system gives this id to another thread. A stuck function ends late, when the next one may have set its own.
+                const std::lock_guard lock(all.mutex);
+                if (all.stop_function == std::this_thread::get_id()) all.stop_function = {};
+            }
             done->set_value();
         });
     }

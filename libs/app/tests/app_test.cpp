@@ -200,11 +200,40 @@ void many_threads_stop_it() {
     CHECK_EQ(told(), "+a +b +c a1 b1 c1 c0 b0 a0 -c -b -a");
 }
 
+// A system gives the id of a thread that has ended to the next one. So a caller can have the id of a stop function, and it
+// still waits for the whole stop.
+struct Short {
+    static inline std::atomic<int> ended = 0;
+    void stop() { ++ended; }
+};
+void a_caller_with_the_id_of_a_stop_function() {
+    constexpr int functions = 400;
+    Short::ended = 0;
+    Application app(silent(), [](Registry& one) {
+        auto&& row = one.add<Short>();
+        for (int at = 0; at < functions; ++at) row.on_stop(&Short::stop);
+    });
+    app.start();
+    std::atomic<int> early = 0;
+    std::vector<std::jthread> callers;
+    std::jthread first([&app] { app.stop(); });
+    while (Short::ended < 1) std::this_thread::yield();
+    while (Short::ended < functions && callers.size() < 2000)
+        callers.emplace_back([&] {
+            app.stop();
+            if (Short::ended < functions) ++early;
+        });
+    std::printf("     %zu callers\n", callers.size());
+    callers.clear();
+    CHECK_EQ(early.load(), 0);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
     return check::run(argc, argv, {{"the_order_of_a_life", the_order_of_a_life}, {"a_failed_start_leaves_nothing_behind", a_failed_start_leaves_nothing_behind},
                                    {"a_constructor_that_throws", a_constructor_that_throws}, {"settings_and_faults", settings_and_faults},
                                    {"events_and_readiness", events_and_readiness}, {"what_is_stuck_is_kept", what_is_stuck_is_kept},
-                                   {"a_stop_function_learns_its_time", a_stop_function_learns_its_time}, {"many_threads_stop_it", many_threads_stop_it}});
+                                   {"a_stop_function_learns_its_time", a_stop_function_learns_its_time}, {"many_threads_stop_it", many_threads_stop_it},
+                                   {"a_caller_with_the_id_of_a_stop_function", a_caller_with_the_id_of_a_stop_function}});
 }
