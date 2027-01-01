@@ -31,6 +31,9 @@ std::map<std::string, setting> read_yaml(std::string_view text, const std::strin
 struct settings_source {
     bool is_environment = false;            // Its keys are names of variables: `ORDERS_MAXLINES`.
     std::map<std::string, setting> values{}; // By the plain key, or by the name of the variable.
+    // The plain key as this source writes it.
+    std::string spelled(std::string_view plain) const;
+    const setting* find(std::string_view plain) const;
 };
 
 struct config_state {

@@ -144,11 +144,14 @@ std::string plain_key(std::string_view key) {
     return out;
 }
 
+std::string settings_source::spelled(std::string_view plain) const { return is_environment ? variable_name(plain) : std::string(plain); }
+const setting* settings_source::find(std::string_view plain) const {
+    const auto found = values.find(spelled(plain));
+    return found != values.end() ? &found->second : nullptr;
+}
 const setting* config_state::find(std::string_view plain) const {
-    for (auto source = sources.rbegin(); source != sources.rend(); ++source) {
-        const auto found = source->values.find(source->is_environment ? variable_name(plain) : std::string(plain));
-        if (found != source->values.end()) return &found->second;
-    }
+    for (auto source = sources.rbegin(); source != sources.rend(); ++source)
+        if (const setting* const found = source->find(plain)) return found;
     return nullptr;
 }
 

@@ -44,6 +44,16 @@ constexpr auto describe(jumper::type<Url>) {
     using namespace jumper;
     return fields(field<&Url::url>(required));
 }
+struct Service {
+    std::optional<int> port;
+    std::vector<std::string> hosts{"here"};
+    std::vector<Mail> relays;
+    std::optional<Url> store;
+};
+constexpr auto describe(jumper::type<Service>) {
+    using namespace jumper;
+    return fields(field<&Service::port>(), field<&Service::hosts>(), field<&Service::relays>(), field<&Service::store>());
+}
 } // namespace shop
 
 namespace {
@@ -137,6 +147,52 @@ void the_order_of_the_sources() {
     for (const char* name : {"JUMPER_PROFILES_ACTIVE", "ORDERS_MAXLINES", "ORDERS_TAGS_0", "ORDERS_NOBODY"}) set_variable(name, "");
 }
 
+// A platform sets variables that begin as a setting does. They are no setting, whatever field stands at their beginning.
+void variables_of_a_platform() {
+    const folder here;
+    const char* const theirs[] = {"ORDERS_PORT_8080_TCP", "ORDERS_HOSTS_FILE", "ORDERS_HOSTS_0_FILE", "ORDERS_RELAYS_0_PORT_25_TCP", "ORDERS_RELAYS", "ORDERS_STORE_SERVICE_HOST", "ORDERS_STORE_URL_FILE", "ORDERS_STORE"};
+    for (const char* name : theirs) {
+        set_variable(name, "tcp://10.0.0.1:8080");
+        const auto service = Config::load().bind<shop::Service>("orders");
+        const bool untouched = !service.port && service.hosts == std::vector<std::string>{"here"} && service.relays.empty() && !service.store;
+        check::that(untouched, name, __FILE__, __LINE__);
+        set_variable(name, "");
+    }
+    // Beside them, the variables that do match count.
+    for (const char* name : theirs) set_variable(name, "x");
+    set_variable("ORDERS_PORT", "80");
+    set_variable("ORDERS_HOSTS_0", "a");
+    set_variable("ORDERS_RELAYS_0_HOST", "b");
+    set_variable("ORDERS_STORE_URL", "c");
+    const auto service = Config::load().bind<shop::Service>("orders");
+    CHECK(service.port == 80 && service.hosts == std::vector<std::string>{"a"});
+    CHECK(service.relays.size() == 1 && service.relays[0].host == "b" && !service.relays[0].port);
+    CHECK(service.store && service.store->url == "c");
+    for (const char* name : theirs) set_variable(name, "");
+    for (const char* name : {"ORDERS_PORT", "ORDERS_HOSTS_0", "ORDERS_RELAYS_0_HOST", "ORDERS_STORE_URL"}) set_variable(name, "");
+}
+void a_list_with_a_gap() {
+    const auto missing = [](std::initializer_list<std::pair<std::string_view, std::string_view>> values) {
+        const auto error = CHECK_THROWS(jumper::Error, Config::of(values).bind<shop::Service>("orders"));
+        return error && error->faults().size() == 1 && error->faults()[0].code == jumper::codes::missing_value ? detail(*error, 0, "key") : std::string("another fault");
+    };
+    CHECK_EQ(missing({{"orders.hosts[1]", "b"}}), "orders.hosts[0]");
+    CHECK_EQ(missing({{"orders.hosts[0]", "a"}, {"orders.hosts[2]", "c"}, {"orders.hosts[7]", "d"}}), "orders.hosts[1]");
+    CHECK_EQ(missing({{"orders.relays[10].host", "b"}, {"orders.relays[0].host", "a"}}), "orders.relays[1]");
+    const auto ten = Config::of({{"orders.hosts[0]", "0"}, {"orders.hosts[1]", "1"}, {"orders.hosts[2]", "2"}, {"orders.hosts[3]", "3"}, {"orders.hosts[4]", "4"}, {"orders.hosts[5]", "5"},
+                                 {"orders.hosts[6]", "6"}, {"orders.hosts[7]", "7"}, {"orders.hosts[8]", "8"}, {"orders.hosts[9]", "9"}, {"orders.hosts[10]", "10"}})
+                         .bind<shop::Service>("orders");
+    CHECK(ten.hosts.size() == 11 && ten.hosts[2] == "2" && ten.hosts[10] == "10");
+}
+// The highest source that has the list gives all of it, also the members of its items.
+void the_items_of_two_lists_are_not_mixed() {
+    const auto relays = Config::of({{"orders.relays[0].host", "low"}, {"orders.relays[0].port", "25"}, {"orders.relays[1].host", "low"}})
+                            .with({{"orders.relays[0].host", "high"}})
+                            .bind<shop::Service>("orders")
+                            .relays;
+    CHECK(relays.size() == 1 && relays[0].host == "high" && !relays[0].port);
+}
+
 std::string where_it_stops(const std::string& text) {
     const folder here;
     folder::write("application.yaml", text);
@@ -167,5 +223,7 @@ void a_file_that_cannot_be_read() {
 int main(int argc, char** argv) {
     return check::run(argc, argv, {{"defaults_and_values", defaults_and_values}, {"every_fault_at_once", every_fault_at_once},
                                    {"a_required_value", a_required_value}, {"the_order_of_the_sources", the_order_of_the_sources},
+                                   {"variables_of_a_platform", variables_of_a_platform}, {"a_list_with_a_gap", a_list_with_a_gap},
+                                   {"the_items_of_two_lists_are_not_mixed", the_items_of_two_lists_are_not_mixed},
                                    {"a_file_that_cannot_be_read", a_file_that_cannot_be_read}});
 }

@@ -4,7 +4,10 @@
 #include "base/src/text.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <limits>
+#include <set>
+#include <utility>
 
 namespace jumper::detail {
 namespace {
@@ -19,30 +22,38 @@ std::string below(std::string_view prefix, std::string_view name) {
 }
 std::string item(const std::string& key, std::size_t place) { return key + "[" + std::to_string(place) + "]"; }
 
-// Whether a source has this key, or a key below it.
-bool has_any(const settings_source& source, const std::string& key) {
-    std::string plain = plain_key(key);
-    if (source.is_environment) {
-        std::string name;
-        for (const char letter : plain)
-            if (letter != ']') name += letter == '.' || letter == '[' ? '_' : letter >= 'a' && letter <= 'z' ? static_cast<char>(letter - 'a' + 'A') : letter;
-        if (source.values.contains(name)) return true;
-        name += '_';
-        const auto next = source.values.lower_bound(name);
-        return next != source.values.end() && next->first.starts_with(name);
+std::set<std::size_t> places_of(const settings_source& source, const std::string& key, const shape& of);
+
+// Whether a source gives something of this type under the key. Only a key that a field has counts: a platform sets
+// variables such as `ORDERS_PORT_8080_TCP`, and that one says nothing about `orders.port`.
+bool gives(const settings_source& source, const std::string& key, const shape& type) {
+    switch (type.kind) {
+    case field_kind::object: return std::ranges::any_of(type.members, [&](const member& one) { return gives(source, below(key, one.name), *one.type); });
+    case field_kind::optional: return gives(source, key, *type.inner);
+    case field_kind::list:
+        if (type.inner->kind != field_kind::object && source.find(plain_key(key)) != nullptr) return true; // One value with commas.
+        return !places_of(source, key, *type.inner).empty();
+    case field_kind::boolean:
+    case field_kind::integer:
+    case field_kind::real:
+    case field_kind::text:
+    case field_kind::duration:
+    case field_kind::moment:
+    case field_kind::bytes: break;
     }
-    if (source.values.contains(plain)) return true;
-    for (const char sign : {'.', '['}) {
-        const std::string start = plain + sign;
-        const auto next = source.values.lower_bound(start);
-        if (next != source.values.end() && next->first.starts_with(start)) return true;
-    }
-    return false;
+    return source.find(plain_key(key)) != nullptr;
 }
-const settings_source* highest_with(const config_state& config, const std::string& key) {
-    for (auto source = config.sources.rbegin(); source != config.sources.rend(); ++source)
-        if (has_any(*source, key)) return &*source;
-    return nullptr;
+// The places of a list for which the source gives an item.
+std::set<std::size_t> places_of(const settings_source& source, const std::string& key, const shape& of) {
+    std::set<std::size_t> places;
+    const std::string start = source.spelled(plain_key(key) + "[");
+    for (auto at = source.values.lower_bound(start); at != source.values.end() && at->first.starts_with(start); ++at) {
+        const char* const from = at->first.data() + start.size();
+        std::size_t place = 0;
+        const auto [end, failed] = std::from_chars(from, at->first.data() + at->first.size(), place);
+        if (end != from && failed == std::errc{} && !places.contains(place) && gives(source, item(key, place), of)) places.insert(place);
+    }
+    return places;
 }
 
 class binder {
@@ -63,7 +74,7 @@ private:
             return;
         }
         if (of.rules.begin() == of.rules.end()) return;
-        const setting* const from = config_.find(plain_key(key));
+        const setting* const from = find(key);
         const std::string source = from != nullptr ? from->source : given ? std::string("several keys") : std::string("the default in the code");
         const std::string shown = is_secret ? "******" : from != nullptr ? from->value : std::string{};
         check_rules(of, field, [&](std::string rule) {
@@ -77,9 +88,9 @@ private:
         switch (type.kind) {
         case field_kind::object:
             object(type, field, key, is_secret);
-            return highest_with(config_, key) != nullptr;
+            return highest_with(key, type) != nullptr;
         case field_kind::optional: {
-            if (highest_with(config_, key) == nullptr) return false;
+            if (highest_with(key, type) == nullptr) return false;
             return value(*type.inner, counts_bytes, type.add(field), key, is_secret);
         }
         case field_kind::list: return list(type, counts_bytes, field, key, is_secret);
@@ -91,7 +102,7 @@ private:
         case field_kind::moment:
         case field_kind::bytes: break;
         }
-        const setting* const from = config_.find(plain_key(key));
+        const setting* const from = find(key);
         if (from == nullptr) return false;
         text(type, counts_bytes, field, key, from->value, from->source, is_secret);
         return true;
@@ -103,17 +114,26 @@ private:
         add(codes::unreadable_value, "the setting " + key + " is `" + shown + "`, and that is no " + wanted + " that its field can hold.", {}, source,
             {{"key", key, {}}, {"value", shown, {}}, {"source", source, {}}, {"type", wanted, {}}});
     }
-    // One source gives the whole list: the lists of two sources are never mixed.
+    // One source gives the whole list, with every member of its items: the lists of two sources are never mixed.
     bool list(const shape& type, bool counts_bytes, void* field, const std::string& key, bool is_secret) {
-        const settings_source* const from = highest_with(config_, key);
+        const settings_source* const from = highest_with(key, type);
         if (from == nullptr) return false;
         type.clear(field);
-        if (has_any(*from, item(key, 0))) {
-            for (std::size_t place = 0; has_any(*from, item(key, place)); ++place) value(*type.inner, counts_bytes, type.add(field), item(key, place), is_secret);
+        if (const std::set<std::size_t> places = places_of(*from, key, *type.inner); !places.empty()) {
+            const settings_source* const before = std::exchange(only_, from);
+            std::size_t next = 0;
+            for (const std::size_t place : places) {
+                if (place != next) {
+                    const std::string missing = item(key, next), there = "[" + std::to_string(place) + "]";
+                    add(codes::missing_value, "the list " + key + " has an item " + there + ", and no source gives " + missing + ".", "count the items from 0, without a gap.", {}, {{"key", missing, {}}});
+                    break;
+                }
+                value(*type.inner, counts_bytes, type.add(field), item(key, next++), is_secret);
+            }
+            only_ = before;
             return true;
         }
-        const setting* const whole = config_.find(plain_key(key));
-        if (whole == nullptr) return true; // Keys such as `tags[1]` without `tags[0]`: the unknown keys tell.
+        const setting* const whole = from->find(plain_key(key));
         for (std::string_view rest = whole->value; !rest.empty();) {
             const std::size_t comma = std::min(rest.find(','), rest.size());
             std::string_view part = rest.substr(0, comma);
@@ -124,12 +144,20 @@ private:
         }
         return true;
     }
+    const settings_source* highest_with(const std::string& key, const shape& type) const {
+        if (only_ != nullptr) return gives(*only_, key, type) ? only_ : nullptr;
+        for (auto source = config_.sources.rbegin(); source != config_.sources.rend(); ++source)
+            if (gives(*source, key, type)) return &*source;
+        return nullptr;
+    }
+    const setting* find(const std::string& key) const { return only_ != nullptr ? only_->find(plain_key(key)) : config_.find(plain_key(key)); }
     void add(Code code, std::string reason, std::string fix, std::string where, std::vector<Fault::Detail> details) {
         faults_.push_back({code, std::move(reason), std::move(fix), std::move(where), std::move(details)});
     }
 
     const config_state& config_;
     std::vector<Fault>& faults_;
+    const settings_source* only_ = nullptr; // Set inside a list: the source that gives it.
 };
 
 std::string without_indexes(std::string_view key) { // `lines[12].sku` is `lines[].sku`.
