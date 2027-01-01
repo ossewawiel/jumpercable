@@ -77,9 +77,9 @@ private:
         const setting* const from = find(key);
         const std::string source = from != nullptr ? from->source : given ? std::string("several keys") : std::string("the default in the code");
         const std::string shown = is_secret ? "******" : from != nullptr ? from->value : std::string{};
-        check_rules(of, field, [&](std::string rule) {
+        check_rules(of, field, [&](const std::string& rule) {
             add(codes::broken_rule, "the setting " + key + " breaks the rule " + rule + ".", {}, from != nullptr ? from->source : std::string{},
-                {{"key", key, {}}, {"value", shown, {}}, {"source", source, {}}, {"rule", std::move(rule), {}}});
+                {{"key", key, {}}, {"value", shown, {}}, {"source", source, {}}, {"rule", rule, {}}});
         });
     }
 
@@ -160,13 +160,20 @@ private:
     const settings_source* only_ = nullptr; // Set inside a list: the source that gives it.
 };
 
-std::string without_indexes(std::string_view key) { // `lines[12].sku` is `lines[].sku`.
+// `lines[12].sku` is `lines[].sku`. Nothing when an index is no plain number: no field has such a key.
+std::optional<std::string> without_indexes(std::string_view key) {
     std::string out;
-    bool inside = false;
-    for (const char letter : key) {
-        if (letter == ']') inside = false;
-        if (!inside) out += letter;
-        if (letter == '[') inside = true;
+    while (!key.empty()) {
+        const std::size_t open = std::min(key.find('['), key.size());
+        out += key.substr(0, open);
+        key.remove_prefix(open);
+        if (key.empty()) break;
+        std::size_t place = 0;
+        const std::errc failed = std::from_chars(key.data() + 1, key.data() + key.size(), place).ec;
+        const std::string index = "[" + std::to_string(place) + "]";
+        if (failed != std::errc{} || !key.starts_with(index)) return std::nullopt;
+        out += "[]";
+        key.remove_prefix(index.size());
     }
     return out;
 }
@@ -208,7 +215,8 @@ void known_keys::find_unknown(const config_state& config, std::vector<Fault>& fa
         for (const auto& [plain, from] : source.values) {
             const bool is_ours = std::any_of(prefixes_.begin(), prefixes_.end(),
                                              [&key = plain](const std::string& prefix) { return prefix.empty() || key == prefix || key.starts_with(prefix + "."); });
-            if (!is_ours || keys_.contains(without_indexes(plain))) continue;
+            const std::optional<std::string> wanted = without_indexes(plain);
+            if (!is_ours || (wanted && keys_.contains(*wanted))) continue;
             std::string closest;
             std::size_t least = std::numeric_limits<std::size_t>::max();
             for (const auto& [known, shown] : keys_) {

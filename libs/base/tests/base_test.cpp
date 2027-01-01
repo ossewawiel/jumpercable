@@ -150,6 +150,7 @@ void marks() {
     CHECK(inner::same_list(inner::shape_of<std::vector<shop::Node>>(), inner::mark_of<shop::Node>().value));
     const auto thrown = CHECK_THROWS(jumper::Error, inner::check_mark(inner::shape_of<shop::Line>(), {1}, "shop::Line"));
     CHECK(thrown && thrown->code() == jumper::codes::two_field_lists && thrown->faults().at(0).detail("type")->value == "shop::Line");
+    CHECK_EQ(thrown->reason(), "two files of the program do not agree about the field list of shop::Line.");
 }
 
 void errors() {

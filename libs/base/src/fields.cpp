@@ -250,7 +250,7 @@ void check_mark(const shape& fields, list_mark seen, std::string_view type_name)
     Fault fault{codes::two_field_lists, "two files of the program do not agree about the field list of " + name + ".",
                 "include the header with the field list of " + name + " in every file that uses the struct.", {}, {}};
     fault.details.push_back({"type", name, {}});
-    throw Error(codes::two_field_lists, fault.reason, {std::move(fault)});
+    throw Error(codes::two_field_lists, fault.reason, {fault});
 }
 
 void not_in_the_slice(std::string_view what) {

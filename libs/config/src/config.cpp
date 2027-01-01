@@ -94,7 +94,7 @@ void add_files(const std::string& name, std::vector<settings_source>& to) {
         const std::string shown_name(shown.begin(), shown.end());
         if (!in) {
             Fault fault{codes::unreadable_file, "the settings file " + shown_name + " cannot be read.", {}, shown_name, {{"source", shown_name, shown_name}}};
-            throw Error(codes::unreadable_file, fault.reason, {std::move(fault)});
+            throw Error(codes::unreadable_file, fault.reason, {fault});
         }
         to.push_back({false, read_yaml(text, shown_name)});
     }
@@ -139,8 +139,11 @@ std::vector<std::string> parts_of(std::string_view text) {
 
 std::string plain_key(std::string_view key) {
     std::string out;
-    for (const char letter : key)
-        if (letter != '-' && letter != '_') out += lowered(letter);
+    bool inside = false; // `tags[-1]` is not `tags[1]`.
+    for (const char letter : key) {
+        if (letter == '[' || letter == ']') inside = letter == '[';
+        if (inside || (letter != '-' && letter != '_')) out += lowered(letter);
+    }
     return out;
 }
 
@@ -178,7 +181,7 @@ void config_state::read() {
         if (!std::all_of(profile.begin(), profile.end(), is_plain)) {
             Fault fault{codes::unreadable_value, "the name of a profile is letters, digits, - and _.", {}, active != nullptr ? active->source : std::string{},
                         {{"key", "jumper.profiles.active", {}}, {"value", profile, {}}, {"source", active != nullptr ? active->source : std::string{}, {}}, {"type", "text", {}}}};
-            throw Error(codes::settings_refused, fault.reason, {std::move(fault)});
+            throw Error(codes::settings_refused, fault.reason, {fault});
         }
         add_files("application-" + profile + ".yaml", of_profiles);
     }

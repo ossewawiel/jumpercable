@@ -110,6 +110,10 @@ void every_fault_at_once() {
     CHECK_EQ(error->faults().size(), 4u);
     CHECK(error->faults()[0].code == jumper::codes::broken_rule);
     CHECK_EQ(detail(*error, 0, "rule"), "at_least(1)");
+    CHECK_EQ(error->faults()[0].reason, "the setting orders.max-lines breaks the rule at_least(1).");
+    CHECK_EQ(error->faults()[1].reason, "the setting orders.time-to-pay is `soon`, and that is no duration that its field can hold.");
+    CHECK_EQ(error->faults()[2].reason, "the setting orders.password breaks the rule size(0, 8).");
+    CHECK_EQ(error->faults()[3].reason, "nothing knows the setting orders.max-line.");
     CHECK(error->faults()[1].code == jumper::codes::unreadable_value);
     CHECK_EQ(detail(*error, 2, "value"), "******");
     CHECK(error->report().find("far too long") == std::string::npos);
@@ -143,6 +147,8 @@ void the_order_of_the_sources() {
     CHECK(Config::load().bind<shop::Orders>("orders").tags == std::vector<std::string>{"three"}); // Two lists are never mixed.
     CHECK_EQ(Config::load(4, arguments).bind<shop::Orders>("orders").max_lines, 5);
     CHECK_EQ(Config::load(4, arguments).with({{"orders.max-lines", "6"}}).bind<shop::Orders>("orders").max_lines, 6);
+    const auto refused = CHECK_THROWS(jumper::Error, Config::load().with({{"jumper.profiles.active", "../fast"}}));
+    CHECK_EQ(refused->reason(), "the name of a profile is letters, digits, - and _.");
     CHECK_EQ(Config::of({}).bind<shop::Orders>("orders").max_lines, 100); // Nothing of the machine leaks in.
     for (const char* name : {"JUMPER_PROFILES_ACTIVE", "ORDERS_MAXLINES", "ORDERS_TAGS_0", "ORDERS_NOBODY"}) set_variable(name, "");
 }
@@ -194,6 +200,33 @@ void the_items_of_two_lists_are_not_mixed() {
                             .bind<shop::Service>("orders")
                             .relays;
     CHECK(relays.size() == 1 && relays[0].host == "high" && !relays[0].port);
+    // Nor a member that is no optional: it has the value of the code.
+    const auto other = Config::of({{"orders.relays[0].host", "low"}, {"orders.relays[0].port", "25"}}).with({{"orders.relays[0].port", "26"}}).bind<shop::Service>("orders").relays;
+    CHECK(other.size() == 1 && other[0].host.empty() && other[0].port == 26);
+}
+// An index is a plain number. Anything else between the brackets is no item of the list, so nothing knows the key.
+void an_index_that_is_no_number() {
+    const auto unknown = [](const Config& config) {
+        try {
+            static_cast<void>(config.bind<shop::Service>("orders"));
+            return std::string("accepted");
+        } catch (const jumper::Error& error) {
+            return error.faults().size() == 1 && error.faults()[0].code == jumper::codes::unknown_key ? detail(error, 0, "key") : std::string("another fault");
+        }
+    };
+    for (const std::string index : {"x", "01", "00", "", "99999999999999999999999", "-1", "_1", "1-", "+1", " 1", "0x1", "[0]"})
+        for (const std::string& key : {"orders.hosts[" + index + "]", "orders.relays[" + index + "].host"}) {
+            CHECK_EQ(unknown(Config::of({{key, "a"}})), key);
+            CHECK_EQ(unknown(Config::of({{"orders.hosts[0]", "a"}, {"orders.hosts[1]", "b"}, {"orders.relays[0].host", "a"}, {key, "a"}})), key);
+            const folder here;
+            const std::string argument = "--" + key + "=a";
+            const char* const arguments[] = {"shop", argument.c_str()};
+            CHECK_EQ(unknown(Config::load(2, arguments)), key);
+            folder::write("application.yaml", "'" + key + "': a\n");
+            CHECK_EQ(unknown(Config::load()), key);
+        }
+    for (const std::string key : {"orders.hosts[0", "orders.hosts0]", "orders.hosts[0]]", "orders.hosts[0][0]", "orders.port[0]"}) CHECK_EQ(unknown(Config::of({{key, "a"}})), key);
+    CHECK_EQ(unknown(Config::of({{"orders.hosts[0]", "a"}, {"orders.relays[0].HO_ST", "b"}})), "accepted");
 }
 
 std::string where_it_stops(const std::string& text) {
@@ -228,5 +261,6 @@ int main(int argc, char** argv) {
                                    {"a_required_value", a_required_value}, {"the_order_of_the_sources", the_order_of_the_sources},
                                    {"variables_of_a_platform", variables_of_a_platform}, {"a_list_with_a_gap", a_list_with_a_gap},
                                    {"the_items_of_two_lists_are_not_mixed", the_items_of_two_lists_are_not_mixed},
+                                   {"an_index_that_is_no_number", an_index_that_is_no_number},
                                    {"a_file_that_cannot_be_read", a_file_that_cannot_be_read}});
 }

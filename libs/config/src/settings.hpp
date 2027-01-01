@@ -21,7 +21,8 @@ struct setting {
     std::string source; // `application.yaml:7`, `the command line`.
 };
 
-// The key as the library compares it: small letters, and no `-` and `_` inside a part. `Orders.max_Lines` is `orders.maxlines`.
+// The key as the library compares it: small letters, and no `-` and `_` inside a part. What stands between brackets
+// stays. `Orders.max_Lines` is `orders.maxlines`.
 std::string plain_key(std::string_view key);
 
 // Every key and value of one file. A nested key is joined with dots, and an item of a list is `tags[0]`.
