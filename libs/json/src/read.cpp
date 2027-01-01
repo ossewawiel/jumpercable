@@ -52,7 +52,7 @@ public:
             if (one.kind != token_kind::list) return wrong(type, at);
             type.clear(into);
             place here{at, nullptr, 0};
-            for (std::uint32_t item = token + 1; item < one.next && !full(); item = from_.tokens[item].next, ++here.index) value(*type.inner, item, type.add(into), &here);
+            for (std::uint32_t item = token + 1; item < token + one.size && !full(); item += from_.tokens[item].size, ++here.index) value(*type.inner, item, type.add(into), &here);
             return true;
         }
         if (type.kind == field_kind::optional) {
@@ -130,8 +130,8 @@ private:
     void find_members(const shape& type, std::uint32_t token) {
         const std::size_t base = found_.size();
         found_.resize(base + type.members.size(), absent);
-        for (std::uint32_t name = token + 1; name < from_.tokens[token].next; name = from_.tokens[name + 1].next)
-            found_[base + from_.tokens[name].next] = from_.tokens[name + 1].kind == token_kind::null ? absent : name + 1;
+        for (std::uint32_t name = token + 1; name < token + from_.tokens[token].size; name += 1 + from_.tokens[name + 1].size)
+            found_[base + from_.tokens[name].size] = from_.tokens[name + 1].kind == token_kind::null ? absent : name + 1;
     }
     void finish(const member& field, bool empty, void* into, const place& here) {
         if (empty && field.required) return add(codes::missing_member, "a value is required.", &here, "required");

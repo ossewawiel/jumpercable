@@ -2,7 +2,9 @@
 
 #include <jumper/json/json.hpp>
 
+#include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
@@ -22,16 +24,28 @@
 #endif
 #endif
 #ifndef JUMPER_TEST_CANNOT_REPLACE_NEW
-// How many bytes the program has asked for.
-static std::size_t allocated = 0;
+// How many bytes the program holds, and the most that it has held. Each block has its size in front of it.
+static std::size_t held = 0, most_held = 0;
+inline constexpr std::size_t front = alignof(std::max_align_t);
+void* operator new(std::size_t size, const std::nothrow_t&) noexcept {
+    void* const made = std::malloc(front + size);
+    if (made == nullptr) return nullptr;
+    *static_cast<std::size_t*>(made) = size;
+    held += size;
+    if (held > most_held) most_held = held;
+    return static_cast<char*>(made) + front;
+}
 void* operator new(std::size_t size) {
-    allocated += size;
-    if (void* const made = std::malloc(size)) return made;
+    if (void* const made = operator new(size, std::nothrow)) return made;
     throw std::bad_alloc();
 }
-void* operator new(std::size_t size, const std::nothrow_t&) noexcept { return allocated += size, std::malloc(size); }
-void operator delete(void* of) noexcept { std::free(of); }
-void operator delete(void* of, std::size_t) noexcept { std::free(of); }
+void operator delete(void* of) noexcept {
+    if (of == nullptr) return;
+    void* const made = static_cast<char*>(of) - front;
+    held -= *static_cast<std::size_t*>(made);
+    std::free(made);
+}
+void operator delete(void* of, std::size_t) noexcept { operator delete(of); }
 #endif
 
 namespace shop {
@@ -59,6 +73,26 @@ struct Node {
     std::vector<Node> children;
 };
 constexpr auto describe(jumper::type<Node>) { return jumper::fields(jumper::field<&Node::name>(), jumper::field<&Node::children>()); }
+// A field of each kind, and no list.
+struct Place {
+    std::string town;
+    std::optional<std::string> street;
+    std::optional<double> height;
+};
+constexpr auto describe(jumper::type<Place>) { return jumper::fields(jumper::field<&Place::town>(jumper::not_blank), jumper::field<&Place::street>(), jumper::field<&Place::height>()); }
+struct Visit {
+    std::string name;
+    std::optional<std::string> note;
+    int count = 0;
+    bool paid = false;
+    std::chrono::milliseconds took{};
+    Place from;
+    std::optional<Place> to;
+};
+constexpr auto describe(jumper::type<Visit>) {
+    return jumper::fields(jumper::field<&Visit::name>(jumper::required), jumper::field<&Visit::note>(), jumper::field<&Visit::count>(), jumper::field<&Visit::paid>(), jumper::field<&Visit::took>(),
+                          jumper::field<&Visit::from>(), jumper::field<&Visit::to>());
+}
 } // namespace shop
 
 namespace {
@@ -166,10 +200,16 @@ void the_nesting() {
 
 // A client decides what is in the text. Nothing is kept of a member that no field has, and little of items that no field takes.
 #ifndef JUMPER_TEST_CANNOT_REPLACE_NEW
+template <class T> std::size_t costs(const std::string& text, std::size_t most) {
+    const std::size_t before = most_held = held;
+    static_cast<void>(from_json<T>(text));
+    check::that(most_held - before < most, (text.substr(0, 60) + " costs " + std::to_string(most_held - before) + " bytes").c_str(), __FILE__, __LINE__);
+    return most_held - before;
+}
 void what_a_text_costs() {
-    const auto many = [](const std::string& item) {
+    const auto many = [](const std::string& item, std::size_t size = 1'000'000) {
         std::string out = item;
-        while (out.size() < 1'000'000) out += "," + item;
+        while (out.size() < size) out += "," + item;
         return out;
     };
     const std::string texts[] = {"{\"x\":[" + many("0") + "]}",
@@ -178,12 +218,38 @@ void what_a_text_costs() {
                                  "{\"lines\":[" + many("0") + "]}",
                                  "{\"lines\":[" + many("[0]") + "]}",
                                  "{\"id\":[" + many("{\"id\":0}") + "]}"};
-    for (const std::string& text : texts) {
-        const std::size_t before = allocated;
-        static_cast<void>(from_json<shop::Order>(text));
-        const std::size_t cost = allocated - before;
-        check::that(cost < 300'000, (text.substr(0, 20) + " costs " + std::to_string(cost) + " bytes").c_str(), __FILE__, __LINE__);
+    for (const std::string& text : texts) costs<shop::Order>(text, 300'000);
+
+    // A struct without a list costs no more than its text, whatever comes in which order and how often: one copy of the
+    // letters that count or of a name with an escape, and a little for the reader itself.
+    std::vector<std::string> units{R"("\u006eame":"a")", R"("name":"\u0061")", R"("x\n":{"name":[0]})"};
+    for (const char* name : {"name", "note", "count", "paid", "took", "from", "to"})
+        for (const char* value : {"0", "null", "true", "\"\"", "\"a\"", "[]", "{}", "[0,[0],{\"town\":0}]", "{\"town\":0,\"town\":0}", "{\"x\":0,\"street\":null,\"height\":1,\"town\":{\"town\":0}}"})
+            units.push_back('"' + std::string(name) + "\":" + value);
+    std::size_t worst = 0; // Of a text of a megabyte.
+    const auto fixed = [&worst](const std::string& text) {
+        const std::size_t cost = costs<shop::Visit>(text, text.size() + 100'000);
+        if (text.size() > 900'000) worst = std::max(worst, cost * 1000 / text.size());
+    };
+    std::string each;
+    for (const std::string& unit : units) {
+        fixed("{" + many(unit, 200'000) + "}");
+        fixed(R"({"from":{"town":"a"},)" + many(unit, 200'000) + R"(,"to":{}})");
+        fixed(R"({"to":{)" + many(unit, 200'000) + "}}");
+        each += (each.empty() ? "" : ",") + unit;
     }
+    fixed("{" + many(each) + "}");
+    fixed("{" + many(R"("from":{"street":"a"},"name":0,"to":{"town":[]},"name":"b")") + "}");
+    const std::string long_text(1'000'000, 'a'), deep(999, '[');
+    fixed(R"({"name":")" + long_text + R"("})");
+    fixed(R"({"name":"\n)" + long_text + R"("})");
+    fixed(R"({"took":"\n)" + long_text + R"("})");
+    fixed(R"({"count":)" + std::string(1'000'000, '1') + "}");
+    fixed(R"({"to":{"street":")" + long_text + R"("},"to":{"street":"\n"}})");
+    fixed(R"({"\n)" + long_text + R"(":0})");
+    fixed(R"({"name":)" + deep + std::string(999, ']') + "," + many(R"("note":)" + deep + std::string(999, ']')) + "}");
+    fixed(many(R"({"name":0})"));
+    std::printf("     at most %zu.%03zu bytes for a byte of a text without a list\n", worst / 1000, worst % 1000);
 }
 #endif
 // What no field has is still read: it must be JSON, and no deeper than the limit.
@@ -200,6 +266,29 @@ void members_that_no_field_has() {
     for (int at = 0; at < 150; ++at) items += at % 2 == 0 ? "[{}]," : "7,";
     CHECK_EQ(from_json<shop::Order>(items + "{}]}").error().faults().size(), 100u);
     CHECK_EQ(refused<std::vector<std::optional<shop::Line>>>("[null,{\"sku\":\"a\"},null,3]"), "0002 [3] object");
+}
+
+// The last of several members with one name counts, and it leaves nothing of the others behind. What stands between them stays.
+void members_that_come_again() {
+    const auto visit = from_json<shop::Visit>(R"({"name":"a","from":{"town":"b","street":"c","town":"d"},"count":1,"to":{"town":"e"},"name":[{"name":0}],"from":{"town":"f"},"count":2,"na\u006de":"g","note":null,"note":"h"})");
+    CHECK(static_cast<bool>(visit));
+    CHECK(visit.value().name == "g" && visit.value().note == "h" && visit.value().count == 2);
+    CHECK(visit.value().from.town == "f" && !visit.value().from.street && visit.value().to && visit.value().to->town == "e");
+    CHECK_EQ(refused<shop::Visit>(R"({"to":{"town":"a"},"name":"a","from":7,"count":"x","to":{"height":"x","town":"","height":[]},"name":null,"count":true})"),
+             "0004 name required; 0002 count whole_number; 0002 from object; 0003 to.town not_blank; 0002 to.height number");
+    const auto order = from_json<shop::Order>(R"({"customer":"a","lines":[{"sku":"a"},{"sku":"b"}],"id":1,"lines":[{"sku":"c","quantity":1,"sku":"d"},{"quantity":5,"sku":"e","quantity":6}],"customer":"b","id":2})");
+    CHECK(static_cast<bool>(order));
+    CHECK(order.value().customer == "b" && order.value().id == 2 && order.value().lines.size() == 2);
+    CHECK(order.value().lines[0].sku == "d" && order.value().lines[1].sku == "e" && order.value().lines[1].quantity == 6);
+}
+// `null` is an item of a list whose items may be empty. However many come, the items behind them are read.
+void a_list_with_many_nulls() {
+    std::string text = "[";
+    for (int at = 0; at < 101; ++at) text += "null,";
+    const auto lines = from_json<std::vector<std::optional<shop::Line>>>(text + R"({"sku":"a","quantity":7}])");
+    CHECK(static_cast<bool>(lines));
+    CHECK(lines.value().size() == 102 && !lines.value()[100] && lines.value()[101] && lines.value()[101]->quantity == 7);
+    CHECK_EQ(refused<std::vector<std::optional<shop::Line>>>(text + "3]"), "0002 [101] object");
 }
 
 // Every prefix of a good text, and the text with one byte changed. The sanitizers look at it.
@@ -226,5 +315,6 @@ int main(int argc, char** argv) {
 #ifndef JUMPER_TEST_CANNOT_REPLACE_NEW
                                    {"what_a_text_costs", what_a_text_costs},
 #endif
-                                   {"members_that_no_field_has", members_that_no_field_has}});
+                                   {"members_that_no_field_has", members_that_no_field_has}, {"members_that_come_again", members_that_come_again},
+                                   {"a_list_with_many_nulls", a_list_with_many_nulls}});
 }

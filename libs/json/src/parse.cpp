@@ -118,17 +118,17 @@ private:
     }
     std::uint32_t add(token_kind kind) {
         const auto place = static_cast<std::uint32_t>(tokens_.size());
-        tokens_.push_back({kind, false, static_cast<std::uint32_t>(at_), static_cast<std::uint32_t>(at_), place + 1});
+        tokens_.push_back({kind, false, static_cast<std::uint32_t>(at_), static_cast<std::uint32_t>(at_), 1});
         return place;
     }
     void close(std::vector<around>& open) {
-        if (open.back().has_token) tokens_[open.back().token].next = static_cast<std::uint32_t>(tokens_.size());
+        if (open.back().has_token) tokens_[open.back().token].size = static_cast<std::uint32_t>(tokens_.size()) - open.back().token;
         open.pop_back();
     }
     void space() noexcept {
         while (at_ < text_.size() && (text_[at_] == ' ' || text_[at_] == '\n' || text_[at_] == '\r' || text_[at_] == '\t')) ++at_;
     }
-    // Reads the name of a member, and sets what its value must be.
+    // Reads the name of a member, and sets what its value must be. What an earlier member of this name had is forgotten.
     bool name(const around& object) {
         const std::size_t made = tokens_.size();
         if (at_ == text_.size() || text_[at_] != '"' || !words()) return false;
@@ -137,9 +137,20 @@ private:
         ++at_;
         json_token& made_name = tokens_[made];
         if (object.type == nullptr) wanted_ = nullptr;
-        else wanted_ = made_name.escaped ? member_of(*object.type, out_.words(made_name), made_name.next) : member_of(*object.type, out_.letters(made_name), made_name.next);
+        else wanted_ = made_name.escaped ? member_of(*object.type, out_.words(made_name), made_name.size) : member_of(*object.type, out_.letters(made_name), made_name.size);
         if (wanted_ == nullptr) tokens_.resize(made);
+        else forget(object.token + 1, made, made_name.size);
         return true;
+    }
+    // Each size counts tokens and names no place, so what stands behind may move. Nothing that is open stands behind.
+    void forget(std::size_t from, std::size_t to, std::uint32_t member) {
+        for (std::size_t size = 0; from < to; from += size) {
+            size = 1 + std::size_t{tokens_[from + 1].size};
+            if (tokens_[from].size != member) continue;
+            const auto first = tokens_.begin() + static_cast<std::ptrdiff_t>(from);
+            tokens_.erase(first, first + static_cast<std::ptrdiff_t>(size));
+            return;
+        }
     }
     static const shape* member_of(const shape& object, std::string_view name, std::uint32_t& place) {
         for (std::size_t at = 0; at < object.members.size(); ++at) {
