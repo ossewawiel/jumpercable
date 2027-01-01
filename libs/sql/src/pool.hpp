@@ -21,6 +21,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -148,7 +149,7 @@ private:
     Task<> put_back(std::shared_ptr<sql_job> last, sql_connection& one);
     Task<> close(sql_connection& one);
     Task<> close_unused();
-    Task<SqlAnswer> within(Task<SqlAnswer> call); // Of `times.answer`. `lost` when it took longer.
+    Task<SqlAnswer> within(std::function<Task<SqlAnswer>()> call); // Of `times.answer`. `lost` when it took longer, or threw.
     void drop(sql_connection& one);               // On its own loop. The object is gone after it.
     void close_all();
     numbers count() const; // Under the lock.

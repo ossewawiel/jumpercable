@@ -167,7 +167,7 @@ Task<> sql_pool::open_one() {
     for (const auto& one : ended) {
         {
             const std::lock_guard lock(mutex_);
-            one->failed = failed;
+            one->failed = std::exception_ptr(failed); // A move: the thread sanitizer does not see the copy of libstdc++.
         }
         one->served.complete();
     }
@@ -218,7 +218,8 @@ Task<> sql_pool::close_unused() {
 sql_connection* sql_pool::take_now(std::shared_ptr<sql_waiter>& waiter) {
     const std::lock_guard lock(mutex_);
     check_that_it_runs();
-    loop* const here = this_loop();
+    loop* here = this_loop();
+    if (here && here->engine != &engine) here = nullptr; // Of another application, which may end before this one.
     if (!idle_.empty()) {
         // One of this loop, because the answer then needs no second thread. The last one used comes first.
         auto found = std::find_if(idle_.rbegin(), idle_.rend(), [here](const sql_connection* one) { return &one->home == here; });
@@ -229,7 +230,7 @@ sql_connection* sql_pool::take_now(std::shared_ptr<sql_waiter>& waiter) {
     }
     waiter = std::make_shared<sql_waiter>();
     waiting_.push_back(waiter);
-    open_more(*here);
+    open_more(here ? *here : engine.pick());
     return nullptr;
 }
 
@@ -238,9 +239,11 @@ Task<sql_connection*> sql_pool::take(moment until) {
     std::shared_ptr<sql_waiter> waiter;
     if (sql_connection* const now = take_now(waiter)) co_return now;
     const auto began = clock::now(), own = began + settings.hikari.connection_timeout;
-    const auto leave = [&]() -> sql_connection* {
+    std::exception_ptr failed;
+    const auto leave = [&]() -> sql_connection* { // What comes after this, nobody reads.
         const std::lock_guard lock(mutex_);
         std::erase(waiting_, waiter);
+        failed = std::move(waiter->failed);
         return waiter->got;
     };
     try {
@@ -250,7 +253,7 @@ Task<sql_connection*> sql_pool::take(moment until) {
         throw;
     }
     if (sql_connection* const got = leave()) co_return got;
-    if (waiter->failed) std::rethrow_exception(std::move(waiter->failed)); // Nobody writes it once the waiter has left the list.
+    if (failed) std::rethrow_exception(std::move(failed));
     throw found_none(began);
 }
 
@@ -292,8 +295,8 @@ Task<> sql_pool::put_back(std::shared_ptr<sql_job> last, sql_connection& one) {
     if (one.after != After::lost && one.session->usable()) {
         SqlAnswer answer;
         answer.after = one.after;
-        if (answer.after != After::idle) answer = co_await within(one.session->run("rollback", {}));
-        if (!answer.failure && answer.after == After::idle) answer = co_await within(one.session->reset());
+        if (answer.after != After::idle) answer = co_await within([&one] { return one.session->run("rollback", {}); });
+        if (!answer.failure && answer.after == After::idle) answer = co_await within([&one] { return one.session->reset(); });
         if (!answer.failure && answer.after == After::idle) {
             one.after = After::idle;
             one.wants_rollback = false;
@@ -304,9 +307,9 @@ Task<> sql_pool::put_back(std::shared_ptr<sql_job> last, sql_connection& one) {
     drop(one);
 }
 
-Task<SqlAnswer> sql_pool::within(Task<SqlAnswer> call) {
+Task<SqlAnswer> sql_pool::within(std::function<Task<SqlAnswer>()> call) {
     try {
-        co_return co_await with_timeout(times.answer, std::move(call));
+        co_return co_await with_timeout(times.answer, call());
     } catch (...) {} // Too late, cancelled, or a driver that throws: the connection is of no more use.
     co_return SqlAnswer{};
 }
@@ -322,6 +325,7 @@ Task<> sql_pool::run(std::shared_ptr<sql_job> job, sql_connection& on, moment un
     };
     {
         const std::lock_guard lock(mutex_);
+        check_that_it_runs(); // Under the lock: the stop waits for every statement that is counted here, and none comes after it.
         on.job = job;
         ++statements_;
     }
@@ -374,7 +378,7 @@ Task<> sql_pool::serve(std::shared_ptr<sql_job> job, sql_connection& on) {
         }
         if (!job->held && after != After::idle && after != After::lost) {
             job->left_open = !answer.failure;
-            const SqlAnswer undone = co_await within(on.session->run("rollback", {}));
+            const SqlAnswer undone = co_await within([&on] { return on.session->run("rollback", {}); });
             after = undone.failure ? After::lost : undone.after;
         }
     }
@@ -386,7 +390,8 @@ Task<> sql_pool::serve(std::shared_ptr<sql_job> job, sql_connection& on) {
     }
     if (job->held) {
         on.after = after;
-        if (answer.failure) on.wants_rollback = after == After::failed_transaction || (after == After::idle && before != After::idle);
+        // A failure that ended the transaction holds until a plain `rollback`: one to a savepoint fails then, and changes nothing.
+        if (answer.failure) on.wants_rollback = after == After::failed_transaction || (after == After::idle && (before != After::idle || on.wants_rollback));
         else if (!job->not_sent) on.wants_rollback = after == After::failed_transaction;
         job->held->busy = false;
     } else if (after == After::idle) release(on);

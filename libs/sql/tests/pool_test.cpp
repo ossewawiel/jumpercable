@@ -28,11 +28,14 @@ const std::string password = "s3cret-pass";
 struct fake_driver final : SqlDriver {
     // What the test changes.
     std::atomic<bool> refuses{false};   // A new connection fails.
+    std::atomic<bool> refuses_late{false}; // The same, after 1 ms.
     std::atomic<bool> hangs{false};     // A new connection gets no answer.
     std::atomic<bool> takes_no_request{false}; // `give_up` gives false.
     std::atomic<bool> gives_up_slowly{false};
     std::atomic<bool> reset_hangs{false};
     std::atomic<bool> all_are_dead{false};
+    std::atomic<bool> throws_at_once{false}; // `run` and `reset` throw before they give a task.
+    std::atomic<bool> throws_after_begin{false}; // The same, from the end of the next `begin` on.
     // What it saw.
     std::atomic<int> opened{0}, open_now{0}, most_open{0}, resets{0}, asked_to_give_up{0}, broken_promises{0};
     std::mutex mutex;
@@ -71,6 +74,10 @@ struct fake_session final : SqlSession {
         return answer;
     }
     Task<SqlAnswer> run(std::string text, std::vector<SqlValue> values) override {
+        if (driver.throws_at_once) throw std::runtime_error("a driver that throws at once");
+        return runs(std::move(text), std::move(values));
+    }
+    Task<SqlAnswer> runs(std::string text, std::vector<SqlValue> values) {
         here();
         driver.promise(!in_flight && !lost);
         in_flight = true;
@@ -85,12 +92,16 @@ struct fake_session final : SqlSession {
         }
         co_await sleep_for(0ns);
         if (failed_state && text != "rollback") driver.promise(false); // The pool lets nothing else through.
-        if (text == "begin") open = true;
+        if (text == "begin") {
+            open = true;
+            if (driver.throws_after_begin) driver.throws_at_once = true;
+        }
         if (text == "commit" || text == "rollback") open = failed_state = false;
         if (text == "commit badly") {
             open = false;
             co_return failed(Kind::broken_constraint, After::idle);
         }
+        if (text == "rollback to savepoint a" && !open) co_return failed(Kind::other, After::idle);
         if (text == "break") {
             lost = true;
             co_return failed(Kind::lost_connection, After::lost, false);
@@ -127,6 +138,10 @@ struct fake_session final : SqlSession {
         co_return true;
     }
     Task<SqlAnswer> reset() override {
+        if (driver.throws_at_once) throw std::runtime_error("a driver that throws at once");
+        return resets();
+    }
+    Task<SqlAnswer> resets() {
         here();
         driver.promise(!in_flight && !open);
         ++driver.resets;
@@ -148,7 +163,8 @@ struct fake_session final : SqlSession {
 Task<SqlOpened> fake_driver::open(SqlAddress address) {
     promise(address.password == password && address.url == "fake://here");
     if (hangs) co_await sleep_for(1h);
-    if (refuses) co_return SqlOpened{nullptr, inner::sql_failure(Kind::cannot_connect, false, "no login with " + address.password, "login")};
+    if (refuses_late) co_await sleep_for(1ms);
+    if (refuses || refuses_late) co_return SqlOpened{nullptr, inner::sql_failure(Kind::cannot_connect, false, "no login with " + address.password, "login")};
     co_await sleep_for(1ms);
     all_are_dead = false;
     co_return SqlOpened{std::make_unique<fake_session>(*this), std::nullopt};
@@ -322,6 +338,9 @@ void a_transaction_that_failed() {
     kept.sql("begin").update();
     CHECK_EQ(why([&] { kept.sql("commit badly").update(); }, "answered"), "JUMPER-SQL-0007 yes");
     CHECK_EQ(why([&] { kept.sql("begin").update(); }), "JUMPER-SQL-0004 failed_transaction"); // The database has ended it, and the caller must have seen that.
+    // A rollback to a savepoint fails too, because no transaction is open. It is not the rollback that the caller owes.
+    CHECK_EQ(why([&] { kept.sql("rollback to savepoint a").update(); }, "answered"), "JUMPER-SQL-0014 yes");
+    CHECK_EQ(why([&] { kept.sql("begin").update(); }), "JUMPER-SQL-0004 failed_transaction");
     kept.sql("rollback").update();
     kept.sql("begin").update();
 }
@@ -357,6 +376,24 @@ void a_session_that_cannot_be_put_back() {
     { const SqlConnection kept = one.db().connection(); }
     CHECK(soon([&] { return one.numbers().open == 0; }));
     CHECK_EQ(one.driver.resets.load(), 1);
+}
+// `run` and `reset` are plain functions that give a task. They may throw before they give one.
+void a_driver_that_throws_at_once() {
+    for (const bool open : {true, false}) { // The rollback throws, or the reset.
+        program one;
+        {
+            const SqlConnection kept = one.db().connection();
+            if (open) kept.sql("begin").update();
+            one.driver.throws_at_once = true;
+        }
+        CHECK(soon([&] { return one.numbers().open == 0; })); // Closed, and not in use for ever.
+        one.driver.throws_at_once = false;
+        CHECK_EQ(one.db().sql("select 1").update(), 1);
+    }
+    program one; // The client's own rollback, after a statement that left a transaction open.
+    one.driver.throws_after_begin = true;
+    CHECK_EQ(why([&] { one.db().sql("begin").timeout(50ms).update(); }), "JUMPER-SQL-0004 transaction_left_open");
+    CHECK_EQ(one.numbers().open, 0u);
 }
 void a_statement_that_takes_too_long() {
     program one;
@@ -497,6 +534,37 @@ void a_waiter_that_leaves_at_that_moment() {
         if (stays) break;
     }
 }
+// The attempt to open fails, and at the same moment the time of a caller is over. The thread sanitizer looks at it.
+void a_wait_that_ends_when_the_attempt_fails() {
+    program one({{"jumper.async.loops", "4"}, {"jumper.datasource.hikari.maximum-pool-size", "4"}});
+    CHECK_EQ(why([&] { one.db().sql("break").update(); }, "answered"), "JUMPER-SQL-0011 no");
+    one.driver.refuses_late = true;
+    std::atomic<int> failed = 0;
+    TaskScope scope(one.loops());
+    for (int caller = 0; caller < 200; ++caller)
+        scope.start([](AwaitingSqlClient& db, std::atomic<int>& count, int at) -> Task<> {
+            for (int turn = 0; turn < 200; ++turn) {
+                try {
+                    co_await db.sql("select 1").timeout(std::chrono::microseconds{100 + (at * 37 + turn * 11) % 100 * 20}).update();
+                } catch (const Error& error) { count += error.code() == codes::cannot_connect ? 1 : 0; }
+            }
+        }(one.waiting_db(), failed, caller));
+    scope.stop(60s);
+    CHECK_EQ(failed.load(), 200 * 200);
+}
+// A connection never opens on a loop of somebody else: that loop may end before.
+void a_caller_on_the_loop_of_another_application() {
+    program one({{"jumper.datasource.hikari.maximum-pool-size", "1"}, {"jumper.datasource.hikari.connection-timeout", "2s"}});
+    CHECK_EQ(why([&] { one.db().sql("break").update(); }, "answered"), "JUMPER-SQL-0011 no");
+    {
+        Application other(Config::of({{"logging.level.root", "off"}, {"jumper.async.loops", "1"}}), starters::async);
+        other.start();
+        CHECK_EQ(other.component<EventLoops>().wait(one.waiting_db().sql("select 1").update()), 1);
+        CHECK_EQ(one.numbers().open, 1u);
+        other.stop();
+    }
+    CHECK_EQ(one.db().sql("select 1").timeout(1s).update(), 1);
+}
 // The stop of the pool alone: a caller that is no component does not hold up the stop of the application.
 void the_stop_lets_statements_end() {
     program one;
@@ -529,6 +597,21 @@ void the_stop_ends_what_does_not_end() {
         CHECK_EQ(why([&] { kept.sql("select 1").update(); }), "JUMPER-SQL-0004 not_running");
     }
 }
+// The stop waits for the statements that it knows. None begins after it has looked.
+void nothing_begins_after_the_stop() {
+    program one;
+    auto& pool = one.app.component<inner::sql_pool>();
+    inner::sql_connection* const taken = one.loops().wait(pool.take({}));
+    std::jthread caller([&] { one.db().sql("soon").update(); });
+    CHECK(soon([&] { return one.driver.times("soon") == 1; }));
+    std::jthread stops([&] { pool.stop(2s); });
+    CHECK(soon([&] { return why([&] { pool.check_that_it_runs(); }) != "(no failure)"; }));
+    const auto job = std::make_shared<inner::sql_job>();
+    job->text = "select 1";
+    bool begun = false;
+    CHECK_EQ(why([&] { one.loops().wait(pool.run(job, *taken, {}, begun)); }), "JUMPER-SQL-0004 not_running");
+    CHECK_EQ(one.driver.times("select 1"), 0u);
+}
 void on_the_wrong_thread() {
     program one;
     const auto plain_on_a_loop = [](SqlClient& db) -> Task<> {
@@ -553,6 +636,7 @@ int main(int argc, char** argv) {
                        {"a kept connection that breaks", a_kept_connection_that_breaks},
                        {"uses of a kept connection that are wrong", uses_of_a_kept_connection_that_are_wrong},
                        {"a session that cannot be put back", a_session_that_cannot_be_put_back},
+                       {"a driver that throws at once", a_driver_that_throws_at_once},
                        {"a statement that takes too long", a_statement_that_takes_too_long},
                        {"a request to give up that may still be on its way", a_request_to_give_up_that_may_still_be_on_its_way},
                        {"a request to give up whose end nobody knows", a_request_to_give_up_whose_end_nobody_knows},
@@ -561,6 +645,9 @@ int main(int argc, char** argv) {
                        {"a start that fails", a_start_that_fails},
                        {"unused connections are closed", unused_connections_are_closed},
                        {"a waiter that leaves at that moment", a_waiter_that_leaves_at_that_moment},
+                       {"a wait that ends when the attempt fails", a_wait_that_ends_when_the_attempt_fails},
+                       {"a caller on the loop of another application", a_caller_on_the_loop_of_another_application},
+                       {"nothing begins after the stop", nothing_begins_after_the_stop},
                        {"the stop lets statements end", the_stop_lets_statements_end},
                        {"the stop ends what does not end", the_stop_ends_what_does_not_end},
                        {"on the wrong thread", on_the_wrong_thread}});
