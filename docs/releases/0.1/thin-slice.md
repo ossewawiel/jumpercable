@@ -10,6 +10,7 @@ fact in each sentence. A sentence with **not measured** says that nobody took th
 | 3. The token, the traces, the image | The acceptance tests of `bench/`, and the planted faults | Done on 2026-12-30 |
 | 4. The numbers | A quick run against `axum` and `userver`, one other setting, two experiments | Done on 2026-12-31 |
 | The first review | The repairs of what three reviewers found, section 9 | Done on 2027-01-01 |
+| The second review | The repairs of what it found in the first ones, section 9 | Done on 2027-01-01 |
 
 ## For the decision in step 6
 
@@ -32,8 +33,11 @@ These figures are a first look. The full run on a quiet PC comes later, and the 
 - Two changes would each save about 16 percent of the CPU: rows 12 and 27. Together they were not measured.
 - The design held. No public header was changed in four stages. The slice went around a header in three places (rows 2, 3 and 4).
 - The figures belong to the images before the first review. The review found 17 faults in the behaviour, and our tests had found none of them
-  (section 9). They are repaired, and no repair moved a figure. On a quieter PC the repaired service had 1.74 times the
-  peak, 1.61 times the share and 1.34 times the CPU of Axum (end of section 8).
+  (section 9). They are repaired, and those repairs moved no figure. On a quieter PC the repaired service had 1.74 times the peak, 1.61 times
+  the share and 1.34 times the CPU of Axum (end of section 8).
+- A second review found more, in the repairs too. What it changed was not measured at the load of `bench/`.
+- **20 requests with a name of 1 MB, sent at once and without a token, still end the process in its container of 128 MiB.** "What stays open"
+  in section 9 has the figures.
 
 ## 1. What held in stage 1
 
@@ -104,9 +108,9 @@ it. Stage 4 measured the rows 12 and 21, and added row 27. The review added the 
 | 27 | 4 | `driver.hpp`, "It calls every function of one session on one event loop", and D-72 | A plain thread that sends a statement wakes a loop, and the loop wakes the thread. That costs 17 percent of the CPU | "The functions of one session never run at the same moment. They may run on the thread of the caller", and a form of the wait that needs no loop | The loop does it, as the header says. See experiment A in section 8 |
 | 1 | 1 | `json.hpp`, "What is written" | A field that is null, or a text or a list that is empty, is left out of the answer. The reference service asks for that (`bench/README.md`, section 1). The writer always writes `null`, `""` and `[]` | A mark `omit_empty` for a field in `describe.hpp`, and a line about it in `json.hpp` | The service has a struct for each of the four forms of a fruit. See "What the missing mark costs" |
 | 14 | 2 | `container.hpp`, `StarterRegistry` | `sql.hpp`, `ops.hpp` and `postgres.hpp` promise that `--jumper-check` finds JUMPER-SQL-0016 and JUMPER-OPS-0001 without building a component. A starter can list components and settings, and no check | A line `starter.check(function)` that gets the settings and gives faults | The faults come at the start, from a start function, below a fault JUMPER-APP-0002 |
-| 15 | 2 | `sql.hpp` and `driver.hpp` | No limit for the size of an answer. A driver reads an answer whole, so one statement can take the memory of the process | A setting, and a line in `driver.hpp` that the driver keeps to it. A second sentence about one huge row, which libpq hands over whole | A fixed limit of 64 MB in the driver, as `statement_refused`. The connection is then closed. The driver counts after every 16 rows. An answer of 500 MB took the process to 131 MB with rows of 2 MB, to 70 MB with rows of 10 kB and to 120 MB with rows of 20 bytes. **One row has no limit** |
+| 15 | 2 | `sql.hpp` and `driver.hpp` | No limit for the size of an answer. A driver reads an answer whole, so one statement can take the memory of the process | A setting, and a line in `driver.hpp` that the driver keeps to it. A second sentence about one huge row, which libpq hands over whole | A fixed limit of 64 MB in the driver, as `statement_refused`. The connection is then closed. The driver counts after every 16 rows. An answer of 500 MB took the process to 131 MB with rows of 2 MB, to 70 MB with rows of 10 kB and to 120 MB with rows of 20 bytes. A row costs 24 bytes of the limit itself, so rows without a column end too, after 2.8 million. While the list of the rows grows, it can take three times that for a moment, and the limit does not count it. **One row has no limit** |
 | 23 | 3 | `telemetry.hpp`, `otel.bsp.max.queue.size` | The queue counts spans. A span may hold 128 texts of 1024 bytes, so 2,048 spans can take 256 MB, in a container of 128 MB | A sentence: "and no more than 8 MB of texts. What is over that is dropped as `queue_full`" | Exactly that |
-| 28 | Review | `json.hpp`, `JsonLimits` | No limit for the number of values. The reader keeps 20 bytes for each value that a field takes. A list of `{}` for a field is the worst: 40 bodies of 1 MB at the same moment took the process to 336 MB, and the bodies are 40 MB of that | `JsonLimits::values`, and a setting beside `server.max-json-nesting` | Nothing for a list that a field has. What no field has is checked and not kept, and a list stops after 100 wrong items |
+| 28 | Review | `json.hpp`, `JsonLimits` | No limit for the number of values in a list. A list of `{}` for a field is the worst that we measured: 40 bodies of 1 MB at the same moment took the process to 336 MB, and the bodies are 40 MB of that | `JsonLimits::values`, and a setting beside `server.max-json-nesting` | **Nothing for a list that a field has.** Each of its values keeps 20 bytes, and each `{}` in it also the size of its struct, for 3 bytes of text. A rule `size` for the list does not help, because the rules come after the reading. Without a list the reader needs at most the size of the text once more. What no field has is checked and not kept, a member that comes again replaces the one before, and a list stops after 100 wrong items |
 | 2 | 1 | `config.hpp`, class `Config` | The container and the application read values through a `Config` that they get. Its state is private, and no friend and no function "for the library" reaches it, as `EventLoops::state()` does | A function `state()` "for the library" | An explicit template instantiation that names the private member. C++ allows it, and it is a trick |
 | 3 | 1 | `app.hpp`, `detail::run` and `Application` | `run` gets a list whose length is known at run time. The constructor of `Application` that takes such a list is private, and `run` is no friend | `friend int detail::run(...)` in `Application` | The same trick |
 | 4 | 1 | `async.hpp`, class `TaskScope` | A connection must live on the loop of its socket. `start` picks the loop itself, and the state of a scope is private | A function `state()` "for the library", as `EventLoops` has | The same trick |
@@ -119,7 +123,7 @@ it. Stage 4 measured the rows 12 and 21, and added row 27. The review added the 
 | 8 | 1 | `json.hpp`, `JsonLimits::nesting` | A struct that holds itself costs thread stack for each level. A setting far above 1000 can end the process | One sentence at `server.max-json-nesting`: how far it is tested | Tested to 1000 levels on a stack of 1 MB, in a debug build on Windows |
 | 26 | 3 | `bench/measure.py`, line 65, and `bench/README.md` | `measure.py` gives Docker one folder and expects the `Dockerfile` in it. This service is built from `libs/` and `cmake/`, which stand outside of `bench/jumpercable/` | A key `dockerfile` in `services.json`, so that the folder and the file can differ | `Dockerfile` and `.dockerignore` stand at the top of the repository, and the row says `"folder": ".."` |
 | 7 | 1 | `json.hpp`, rule 4 | The header does not say what `null` as an item of a list is | One sentence | It is `wrong_kind` |
-| 30 | Review | `http.hpp`, `Response`, the status 304 | The header says that a 304 has no body. It does not say what `content-length` is then. RFC 9110, section 8.6, allows only the length that the answer with 200 would have | One sentence: the server sends no `content-length` with a 304 | It always sends `content-length: 0`, which is wrong |
+| 30 | Review | `http.hpp`, `Response`, the status 304 | The header says that a 304 has no body. It does not say what `content-length` is then. RFC 9110, section 8.6, allows only the length that the answer with 200 would have | One sentence: the server sends no `content-length` with a 304 | It sends the length of the body that the handler set, and 0 when it set none. Without the body that 0 is wrong, because the answer with 200 would have a length |
 | 31 | Review | `json.hpp`, rule 5 | "Any number that fits" does not say what a number too small for a `double` is, such as `1e-400` | One sentence: it is 0, or it is refused | It is refused, with 400. Axum and userver read it as 0 |
 | 9 | 1 | `http.hpp`, S3 | It does not say what `transfer-encoding: chunked, chunked` is | One sentence | 400 |
 | 10 | 1 | `http.hpp`, S2 | It does not say what an empty `host` is | One sentence | 400 |
@@ -187,7 +191,7 @@ What the headers of the later stages will not carry, found by reading:
 | Asio 1.38.2 | Boost 1.0 | D-01 names it. Headers only | 1.40.0 was 11 days old at the choice |
 | libyaml 0.2.7 | MIT | It gives events with a line and a column, and builds from four C files. The settings stop at 64 nested levels themselves | yaml-cpp 0.9.0 and rapidyaml: both build a tree that the settings do not need |
 | Own reader of HTTP/1.1, 352 lines | ours | S1 to S7 are exact refusals. With a library, a second pass over the same bytes would still have to check most of them | llhttp, picohttpparser |
-| Own reader and writer of JSON, 565 lines | ours | It walks the field list at run time, and it names each field that failed. A parser would give a tree, and a second walk would do that work | Glaze, yyjson, simdjson |
+| Own reader and writer of JSON, 577 lines | ours | It walks the field list at run time, and it names each field that failed. A parser would give a tree, and a second walk would do that work | Glaze, yyjson, simdjson |
 | libpq 17.12, built from its source | PostgreSQL | The task names libpq. The source gives the same version on Linux and Windows, and nothing is installed. 17 has a cancel request that does not block and rows in chunks | The libpq of the system: another version on each machine, and none on Windows. libpqxx: it blocks, and it has a pool idea of its own. An own reader of the protocol: smaller, and all of its care would be ours |
 | Own writer of OTLP, 125 lines | ours | One message of Protobuf with 20 fields, and nothing is read back. A test reads it with a reader of its own, and the collector of `bench/` takes it | opentelemetry-cpp: it brings Protobuf, Abseil and curl with it. protobuf, nanopb: a code generator for one message |
 | Own sender of a batch, on Asio | ours | One `POST` for a batch, and of the answer only its first line. `HttpClient` is not in the slice | libcurl |
@@ -241,7 +245,8 @@ Counted with `wc -l`, comments and empty lines included.
 | What stage 2 added to base and async | 5 | 19 | 0 |
 | telemetry | 1,144 | 884 | 638 |
 | What stage 3 added to base, http and web | 82 | 6 | 0 |
-| What the repairs after the review added to seven modules | 125 | 444 | 0 |
+| What the repairs after the first review added to seven modules | 125 | 444 | 0 |
+| What the repairs after the second review added to seven modules | 29 | 218 | 0 |
 
 The reference service has 649 lines in C++, with the token and the traces. 223 of them are the token check, 12 of those since the review. The
 rivals have 439 in Rust and 503 in C++, and each takes its token check from a library.
@@ -279,7 +284,7 @@ Build times, with every module, every test and every example:
 | Linux, GCC 15 | `scripts/lane.sh gcc-15 bash scripts/check.sh fast` | Passed at 041e5e2. 20 of 21 tests passed and one was skipped |
 | Windows, Visual Studio 2026 | `bash scripts/check.sh fast` | The same |
 | GitHub: GCC 14, GCC 15, Clang 21, Visual Studio 2026 | The workflow `check` | Passed at 041e5e2, all four |
-| GitHub, Linux and Windows | The workflow `check the check` | Passed at 041e5e2, both. The job on Windows took 18 minutes, and its limit is 20 |
+| GitHub, Linux and Windows | The workflow `check the check` | Passed at 041e5e2, both. The job on Windows took 18 minutes, and its limit was 20 then |
 | Linux, GCC 15, address and thread sanitizers | The tests of async, sql, postgres, ops and web, and the database test | Clean |
 | Linux, Clang 21, address and thread sanitizers | The tests of log, async, web, sql, postgres and ops, the run of the service, and the database test | Clean. After the last repairs, at 041e5e2, those of async, sql, postgres and ops and the database test ran again, and they are clean |
 | Linux, Clang 21 and GCC 14, debug, at the end of stage 1 | The 13 tests on Clang, and the whole check on GCC 14 | Passed. Section 5 left these two out before |
@@ -324,7 +329,7 @@ update --cpus 6` came at the end of the check, after the build.
 | The same service | `bench/tests/faults.py` | 85 of 85 faults caught, and 4 of 4 with `--database-down`. A script that is not in the repository started it as `measure.py` does |
 | Linux, GCC 15, address and undefined behaviour sanitizers | The tests of telemetry, web and the token, the run of the service, and the database test | Clean |
 | Linux, GCC 15, thread sanitizer | The tests of telemetry, web and http at ee5a209 | Clean |
-| GitHub | The workflows `check` and `check the check` | `check` did not end in its time. At 7f79f21 GCC 15 and Visual Studio 2026 passed. GCC 14 and Clang 21 passed the debug build, the release build and the address sanitizer. With the thread sanitizer every test up to `wrong-uses` passed, and there the limit of 20 minutes cut both off. See section 6 |
+| GitHub | The workflows `check` and `check the check` | `check` did not end in its time. At 7f79f21 GCC 15 and Visual Studio 2026 passed. GCC 14 and Clang 21 passed the debug build, the release build and the address sanitizer. With the thread sanitizer every test up to `wrong-uses` passed, and there the limit, 20 minutes then, cut both off. See section 6 |
 
 On Windows the build finds no OpenSSL, and nothing was installed. The service builds there without its token check and refuses to start. The test
 of the run expects that. The token check itself was not tested on Windows by hand. The lane of Clang has no headers of OpenSSL either.
@@ -351,6 +356,20 @@ with 200, and no span and no request of the tests waits for the collector.
 | A real PostgreSQL 17 | The database test, with both sanitizers | Passed, 13 of 13 cases |
 | The image, under 1 CPU and 128 MiB, read-only | `python bench/measure.py --services jumpercable --tests-only` | `acceptance.py` passes with 71 checks, and `--database-down` with 2 |
 | The reader of JSON, before and after | 300,000 damaged texts, each read into two types | The same results |
+| GitHub | The workflows `check` and `check the check` | The pull request shows them |
+
+### After the second review
+
+| Where | What ran | Result |
+|---|---|---|
+| Windows, Visual Studio 2026 | `bash scripts/check.sh fast` | Passed at cf4fc96. 21 of 22 tests passed, and the database test was skipped. It took 386 s, beside a job in a container |
+| Linux, GCC 15 | `scripts/lane.sh gcc-15 bash scripts/check.sh fast` | Passed at cf4fc96. 22 of 23 tests passed, and the database test was skipped |
+| Linux, GCC 15, thread sanitizer, and address and undefined behaviour sanitizers | The 12 test programs of base, config, app, json, http, web, sql, postgres, telemetry and ops | Clean with each |
+| Linux, Clang 21, thread sanitizer | Every test but the database test | Clean, 21 tests. The two cases that replace `new` are left out there, and now a third one of the exporter |
+| A real PostgreSQL 17 | The database test, with both sanitizers of GCC | Passed, 13 of 13 cases |
+| The reader of JSON, before and after | 300,000 damaged texts, and 300,000 that were built from members in any order and number, each read into two types and with two limits for the nesting | The same results |
+| The image, under 1 CPU and 128 MiB, read-only | `python bench/measure.py --services jumpercable --tests-only` | `acceptance.py` passes with 71 checks, and `--database-down` with 2 |
+| The same image | 40 bodies of 1 MB at once, of 14 kinds | Section 9. Five kinds with a long text ended it |
 | GitHub | The workflows `check` and `check the check` | The pull request shows them |
 
 ## 6. Faults and retries
@@ -387,7 +406,8 @@ Stage 2:
   module. First our own `target_include_directories` for a test failed before the check did. Then the test of the log still named
   `jumper::base`, so `base` counted as tested. Both were faults of the slice.
 - Three more runs of it were cut off, because the job on Windows did not end in its 20 minutes. It plants its faults into a tree that grows
-  with each module. The limit in `.github/workflows` needs to go up, or the job needs to be split. That file is not ours to change.
+  with each module. That file is not ours to change. The limits have gone up since: 40 minutes for Linux and for Windows in `check`, 30 and 45
+  in `check the check`, and 5 for the small jobs.
 - One commit, b52bb29, does not compile: the test of the log lacked a header. The commit after it, 61e5667, repairs that. A search by halves
   must skip it. So 84a266b and b52bb29 are the two commits that do not compile.
 - **A cancelled call lost its connection for good.** Awaiting a task is a wait too, so a cancellation can come after the pool gave the
@@ -406,9 +426,9 @@ Stage 3:
 - A run of the planted faults gave false results, because the file of the fault before was still there. The run was repeated from nothing.
 - `perf` gave no samples of a use at first. With a fixed period of the clock it did.
 - **GitHub cut off `check` three times**: GCC 15 at 633c92f, GCC 14 at 3348645, and GCC 14 and Clang 21 at 7f79f21. No test failed. A Linux lane
-  builds and tests the project four times, and that takes 12 to more than 20 minutes, by the machine that it gets. The limit is 20. The test
-  `wrong-uses` takes 90 to 110 seconds in each of the four builds, and it only compiles. Once for each lane would be enough, and would save about
-  five minutes. Those files are not ours to change.
+  builds and tests the project four times, and that takes 12 to more than 20 minutes, by the machine that it gets. The limit was 20, and it is
+  40 now. The test `wrong-uses` takes 90 to 110 seconds in each of the four builds, and it only compiles. Once for each lane would be enough,
+  and would save about five minutes. Those files are not ours to change.
 
 **What the stages took.** The tokens are the size of the agent's working memory at the end of the stage. They are not a sum.
 
@@ -419,6 +439,7 @@ Stage 3:
 | 3 | about 264 minutes | 324 | 316 thousand tokens |
 | 4 | about 170 minutes, without the break between the two days | about 145 | about 270 thousand tokens |
 | The first review, the repairs alone | about 190 minutes, with the checks | about 200 | **not measured** |
+| The second review, the repairs alone | about 90 minutes, without the wait for GitHub | about 80 | **not measured** |
 
 Stage 4:
 
@@ -675,7 +696,7 @@ little other work. Each cell is a median of 4 rounds, in kB. The tools container
 
 ### The service after the repairs
 
-One short run on 2027-01-01, with the image of a8099c6. One repair came after it, for an attempt to connect that fails. Two services were
+One short run on 2027-01-01, with the image of a8099c6. Other repairs came after it, and the last point below names them. Two services were
 asked for, the repaired one and Axum. The image from before the repairs took part too, because only runs of one session can show whether a
 repair moved a figure. The three took turns in 8 rounds, with the same script and the same load as the variant above. Other programs used
 under 1 core, which is less than on the days before, so these figures do not stand beside the tables above.
@@ -693,8 +714,11 @@ under 1 core, which is less than on the days before, so these figures do not sta
 
 - No repair moved a figure by more than the rounds differ among themselves.
 - Both memory figures stay over the limit of STOP-1. Single rounds came to 1.49 and 1.47 times. The CPU stays under the limit, in each round.
-- The limit for an answer now counts after 16 rows and not after 256. In a test of the driver alone, a statement with 1, 10, 20 or 100 rows took
-  50.5, 52.4, 55.0 and 78.1 µs of CPU, against 49.6, 50.7, 55.5 and 78.2 µs before.
+- The limit for an answer now counts after 16 rows and not after 256. In a test of the driver alone, a statement with 1, 10, 20 or 100 rows
+  took 49.2, 52.4, 56.1 and 78.1 µs of CPU, against 49.4, 50.7, 55.3 and 77.2 µs before. These are the medians of 8 runs of each, in turn,
+  with a program that is not in the repository. The runs differ among themselves by more than that.
+- These repairs are not in that image: da92401, an own failure for each who waits for an attempt to connect, and every repair after the second
+  review. **Not measured** at this load.
 
 ### What a proper library would do differently
 
@@ -709,19 +733,20 @@ under 1 core, which is less than on the days before, so these figures do not sta
 - libpq gets TLS. Without it the database must stand in a network that is trusted (row 17).
 - The answer is written straight into the buffer of the connection. The slice builds a text for each fruit, and copies it (row 1).
 - The measurement runs from the first module on. Row 21 would have shown in stage 1.
+- A value travels from the body to the database without a copy for each step, and a service has a limit for all bodies together (section 9,
+  "What stays open").
 - A fresh reviewer looks at each module, and not at the whole slice at its end. Section 9 shows what the tests of the builder miss.
 
-## 9. What the first review found
+## 9. What the reviews found
 
 Three fresh reviewers looked at 088ab43, and the verdict was FAIL. Each claim was checked again before the repair, and none was wrong. They
 found 17 faults in the behaviour, two checks that could not fail, one gap in the licences and six places in this log. At that time the tests
 had passed on four compilers, with the sanitizers, and with more than 130 planted faults. Each repair of the behaviour has a test that failed
-without it, with two limits. The race shows only when the sanitizer can see the old write (below), and the id of a stop function only on
-Linux.
+without it, with two limits. The race shows only in some runs, because two threads must meet, and the id of a stop function only on Linux.
 
 | Fault | What it did | Why our tests did not find it |
 |---|---|---|
-| A race in the pool | One thread wrote the failure of a waiter while another one read it | The thread sanitizer does not see it. See below |
+| A race in the pool | One thread wrote the failure of a waiter while another one read it | No test had an attempt to connect that fails at the moment when the time of a caller ends |
 | A driver that throws before it gives a task | The caller waited for ever, and the connection was lost | The driver of the tests never threw there, though `driver.hpp` allows it |
 | A caller on the loop of another application | The pool opened a connection on that loop. When that application ended, the process crashed | Each test had one application |
 | The limit for an answer | 64 MB counted only after 256 rows. 500 MB in rows of 2 MB took the process to 962 MB | The test had small rows |
@@ -729,7 +754,7 @@ Linux.
 | A client that leaves | An empty line in a packet of its own hid the end of the client, so the work went on | The test sent nothing after the request |
 | JSON that no field has | 1 MB of `{"x":[0,0,...]}` took 10 MB. 40 of them to `POST /fruits`, without a token, **ended the process in its container of 128 MiB** | The tests looked at the results and never at the memory |
 | A list with a gap in the settings | The items after the gap were lost, and nobody was told | No test had a gap |
-| A text of a span that is replaced | Its bytes counted again, so later texts were cut too early | No test replaced one |
+| A text of a span that is replaced | Its bytes counted again for the 8 MB that the queue may hold. So spans were dropped as `queue_full` too early. No text was cut | No test replaced one |
 | A batch without memory | The exception ended the sending for good | No test let an allocation fail |
 | A refused `HEAD` | It got a body, which the client takes for the next answer | The refusals were tested with `GET` and `POST` |
 | The warning of the time limit | It came twice | No test counted the lines of the log |
@@ -746,18 +771,36 @@ Found near these places while repairing:
 
 - The items of a list could come from two sources, a part of one item from a variable and the rest from a file. The code said that lists are
   never mixed. It is repaired, with a test.
-- **The thread sanitizer is blind to `std::exception_ptr`.** Its copy is inside of the standard library, which is built without the sanitizer.
-  The program of the reviewers gave no report on Linux, and neither did our lane. With a write that the sanitizer can see, the old code gave the
-  report at the two lines that the review named, and the repaired code gives none. Every other place that hands an exception to another thread has the
-  same blind spot. A standard library that is built with the sanitizer would close it.
+- The program of the reviewers for the race gave no report on Linux. An earlier state of this log took that for a blind spot of the thread
+  sanitizer. That was wrong, and the second review found it. See below.
 
-What stays open:
+What stays open, also after the second review:
 
-- One huge row (row 15), and a long list of a field that JSON fills (row 28).
+- **Large bodies can still end the process.** One body may have 1 MB (`server.max-request-body-size`), and nothing limits all bodies together.
+  The text of `http.hpp` says that 8,192 connections can hold 8 GB. So 128 bodies at once fill a container of 128 MiB, whatever is in them.
+  None of the repairs changes that.
+- **A long text in a field of `POST /fruits`, without a token.** The body stays, the field is a copy, and the client and the pool of
+  `jumper-sql` and the driver copy the value again. 15 names of 1 MB at once took the process to 99 MiB. **20 of them ended it in its
+  container of 128 MiB.** In a container of 1 GiB, 40 of them took 252 MiB, and Axum took 117 MiB. A number of a million digits does the same,
+  because a text field takes it. userver refuses a body of that size with 413. What helps today: a smaller `server.max-request-body-size`, or
+  a rule `size` for the field, because a refused field is never handed to the database. 40 names of 1 MB in blanks, which the rule `not_blank`
+  refuses, took 57 MiB. The reference service has no rule `size`, because `bench/README.md` names none. A repair would be a change of how the
+  library carries a value, and not a few lines. It is not made.
+- **A list of a field** (row 28). 40 bodies of 1 MB with a list of `{}` took a service of ours to 336 MB, and a larger struct takes more. In
+  the reference service only `PUT /fruits/{name}/prices` has a list, and it asks for the token before it reads the JSON. A route with a list
+  and without a login has no protection but `server.max-request-body-size`.
+- So no route is safe from its bodies by itself. What the two reviews repaired is the cost of the reader of JSON for a struct without a list:
+  it needs at most the size of the text once more.
+- One huge row (row 15).
 - **A value that its column cannot hold gives 500.** That is a name or a description of more than 255 letters, and a price of 10,000,000,000 or
   more. `bench/README.md` does not say what the answer should be. Axum and userver answer 500 to each of them too, so the
   slice did not change it. Only for a price of `1e300` do they differ: Axum answers 400, and the other two 500.
 - `1e-400` and the `content-length` of a 304 (rows 30 and 31).
+- The driver knows the message that nobody asked for by the English words of libpq. An ordinary notice, such as one from `raise notice`,
+  leaves the connection usable. Another version of libpq could change the words. That a connection with a half-read answer is not used again,
+  by `PQisBusy`, has no test.
+- The mask for the password covers what a driver or a server says when a connection cannot be opened. It finds the exact letters, and no part
+  of them and no other spelling.
 
 **What the quality costs.** The repairs are 125 lines of the libraries, 12 of the service and 447 of tests, so a line of repair needed more
 than three lines of test. Section 6 has the time. The time of the three reviewers is not in it. The sanitizers found three things more on the
@@ -767,5 +810,47 @@ way:
   altogether, and GitHub found that at b15d7d2. Two cases are left out there. The other builds run them, the one with the thread sanitizer of
   GCC too.
 - The pool gave one exception object to all who waited for the same attempt, before the review too. The thread sanitizer of Clang reported the
-  end of that object in 13 of 144 runs of the new test. Its count is in the standard library, so the report was wrong about the memory. But
-  two callers could have changed one object on two threads. Now each gets its own, with a test. The same 144 runs then gave no report.
+  end of that object in 13 of 144 runs of the new test. The count of its owners is in the shared library of C++, which has no code of the
+  sanitizer, so the report was wrong about the memory. But two callers could have changed one object on two threads. Now each gets its own,
+  with a test. The same 144 runs then gave no report.
+
+### The second review
+
+Three fresh reviewers looked at e7d7d06, the state after the first repairs. The verdict was FAIL again, with seven points to repair and six
+small ones. Each was checked first, and none was wrong. Three of the seven were wrong sentences of this log.
+
+| Point | What it did | Why round 1 and our tests missed it |
+|---|---|---|
+| A member that comes again in JSON | 1 MB of `{"name":0,"name":0,...}` kept 40 bytes for each `"name":0,`. 40 of them took a service of the reviewers to 232 MB and ended it in 128 MiB | The first repair was made for the text that the first review had sent. The test of the cost had only members that no field has |
+| The sentence of a broken rule in the settings | It said "breaks the rule ." One call used a value and moved it away | The test looked at the details of the fault and never at the sentence |
+| `tags[x]`, `tags[01]`, `tags[]` in the settings | Nobody was told that the setting does nothing. `tags[-1]` was read as `tags[1]` | The first repair found a gap in a list. No test had an index that is no number |
+| The thread sanitizer | This log said that it cannot see a race on `std::exception_ptr` | The sentence came from one program without a report, and nobody ran the new test on the old pool often enough |
+| The 304, and the span that is replaced | This log described both otherwise than the code works | Nobody held the sentences against the code |
+| The stop of the pool | It gave one exception object to all who waited | The same fault was repaired in one of its two places |
+| Rows without a column | They counted as nothing for the limit of 64 MB | Each row of the tests had a value |
+| No memory for the list of a batch | The exception ended the sending for good | The test let only the message fail, which is made later |
+| A `HEAD` with a first line that cannot be read | The refusal had a body | The test had only refusals behind a good first line |
+
+- **The worst text for a struct without a list** costs 1.00 bytes for each byte of the text. That is one long text in a field, or one long
+  name with an escape, and the reader copies each once. The test reads 229 such texts: each of ten kinds of value for each of seven fields,
+  again and again, at the top, in an object and behind one, then escaped names, long texts, long numbers, 999 levels, and all of them mixed.
+  It looks at the most memory that is held at one moment, and the bound is the size of the text and 100 kB. With the same texts the old reader
+  needed up to 7.9 bytes for each byte.
+- Why it holds: when a member comes again, the reader removes what the one before had. So such a struct has a fixed number of tokens. The
+  reader needs no more time for that. 1 MB of `"name":0,` takes 3.5 ms in place of 8.3 ms, in a release build.
+- The image with these repairs, 1 CPU and 128 MiB, 40 bodies of 1 MB at once: the text of the first review took it to 47 MiB, and that of the
+  second one to 49 MiB. 40 MiB of both are the bodies. It went on. The worst text, a long name, ended it, and the cause is behind the reader.
+  See "What stays open".
+- **What the thread sanitizer sees.** The new test ran on the pool from before the repair, with GCC 15 and its thread sanitizer. In 7 of 20
+  runs it reported the race, at the two lines that the first review named. A reviewer saw it in 4 of 6 runs. So it sees the pointer. It does
+  not see the count of the owners, whose functions are in the shared library of C++ and have no code of the sanitizer. A report about the end
+  of an exception can thus be false, as in the two cases that this log names. One run without a report says little about a race.
+- A search for the same pattern, a value used and moved in one call, found three more places: the faults for two different field lists, for
+  the name of a profile and for a file that cannot be read. The first two had lost their sentence with GCC and with Visual Studio, and a test
+  shows that. The third has the same form and no test, because a test cannot easily make such a file on both systems. `clang-tidy` with
+  `bugprone-use-after-move` reports nothing in the libraries and the service now. In the old files of the settings it named two of the three
+  places, so a reading by hand came beside it.
+- Three tests were missing for code that was right: a list whose items come from two sources and lack a member, a list with 101 times `null`,
+  and the password in a line of the log. Each fails with a planted fault.
+- None of these repairs is in the measured image, and neither is da92401.
+- What it cost: 29 lines of the libraries, 218 of tests, and about 90 minutes with the checks of this PC. The three reviewers are not in that.
