@@ -782,10 +782,15 @@ What stays open, also after the second review:
 - **A long text in a field of `POST /fruits`, without a token.** The body stays, the field is a copy, and the client and the pool of
   `jumper-sql` and the driver copy the value again. 15 names of 1 MB at once took the process to 99 MiB. 20 of them ended it in its container
   of 128 MiB in 2 of 3 runs, and **25 of them in each of 3 runs**. In a container of 1 GiB, 40 of them took 252 MiB, and Axum took 117 MiB. A
-  number of a million digits does the same, because a text field takes it. userver refuses a body of that size with 413. What helps today: a
-  smaller `server.max-request-body-size`, or a rule `size` for the field, because a refused field is never handed to the database. 40 names of
-  1 MB in blanks, which the rule `not_blank` refuses, took 57 MiB. The reference service has no rule `size`, because `bench/README.md` names
-  none. A repair would be a change of how the library carries a value, and not a few lines. It is not made.
+  number of a million digits does the same, because a text field takes it.
+  - The two others end this way too, but later. In 128 MiB userver lived with 25 names of 1,000,000 bytes (4 of 4 runs), and 40 ended it (3 of
+    3 runs). Axum lived with 40, and 60 ended it (one run each). In 1 GiB, 40 of them took userver to 181 MiB.
+  - The sum of all bodies counts, and not the size of one. 200 names of 100 kB at once, 20 MB together, ended our process in 128 MiB in 4 of 4
+    runs. Axum took 56 to 59 MiB for them and userver 124 to 126 MiB, and both lived. So a smaller `server.max-request-body-size` helps little.
+  - What helps today is a rule `size` for the field, because a refused field is never handed to the database. 40 names of 1 MB in blanks, which
+    the rule `not_blank` refuses, took 57 MiB. The reference service has no rule `size`, because `bench/README.md` names none.
+  - A repair would change how the library carries a value, or add a limit for all bodies together. Neither is a few lines. It is not made.
+  - An earlier state of this log said that userver refuses such a body with 413. That was wrong, and the third review found it.
 - **A list of a field** (row 28). 40 bodies of 1 MB with a list of `{}` took a service of ours to 336 MB, and a larger struct takes more. In
   the reference service only `PUT /fruits/{name}/prices` has a list, and it asks for the token before it reads the JSON. A route with a list
   and without a login has no protection but `server.max-request-body-size`.
