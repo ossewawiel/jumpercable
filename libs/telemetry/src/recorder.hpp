@@ -65,6 +65,9 @@ struct span_state {
     void put(std::string_view name, const attribute_value& given) noexcept;
     void put(std::string_view name, std::string_view text) noexcept;
     void fail(std::string_view type, bool wins) noexcept;
+
+private:
+    void keep(std::string_view name, value is);
 };
 
 struct telemetry_state {

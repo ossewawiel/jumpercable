@@ -14,6 +14,8 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdlib>
+#include <new>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -21,6 +23,19 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic ignored "-Wmismatched-new-delete" // It takes the two operators below for a fault, once they are inlined.
+#endif
+// While this is set, no memory is left for anything of a megabyte or more.
+static std::atomic<bool> memory_is_short = false;
+void* operator new(std::size_t size) {
+    if (size < 1'000'000 || !memory_is_short)
+        if (void* const made = std::malloc(size)) return made;
+    throw std::bad_alloc();
+}
+void operator delete(void* of) noexcept { std::free(of); }
+void operator delete(void* of, std::size_t) noexcept { std::free(of); }
 
 using namespace jumper;
 using namespace std::chrono_literals;
@@ -605,6 +620,42 @@ void wide_spans_do_not_fill_the_memory() {
     fill();
     CHECK_EQ(state.waiting(), 64u); // What has left makes room.
 }
+// A text that takes the place of another one is counted once.
+void an_attribute_that_changes() {
+    inner::otel_settings all;
+    all.metrics.exporter = "none";
+    inner::telemetry_state state(inner::plan_of(all, {}, {}));
+    inner::context_state context;
+    state.begin(context, "import", inner::span_kind::server, false);
+    for (int at = 0; at < 9000; ++at) context.span->put("import.file", std::string(1000, 'x'));
+    CHECK_EQ(context.span->bytes, 1000u);
+    context.span->put("import.file", inner::attribute_value_of(1));
+    CHECK_EQ(context.span->bytes, 0u);
+    context.span->put("import.file", std::string_view("abc"));
+    CHECK_EQ(context.span->bytes, 3u);
+    state.end(context.span);
+    CHECK_EQ(state.waiting(), 1u);
+}
+// One batch is lost, and counted. The next one arrives.
+void a_batch_for_which_no_memory_is_left() {
+    fake::collector to;
+    program one(to.address(), {{"otel.bsp.schedule.delay", "100ms"}});
+    static std::vector<std::string> names;
+    for (int at = 0; at < 100; ++at) names.push_back("m" + std::to_string(at));
+    memory_is_short = true;
+    for (int span = 0; span < 20; ++span)
+        one.telemetry().span("wide", [] {
+            for (const std::string& name : names) Context::current().state()->span->put(name, std::string(1024, 'x'));
+        });
+    for (int turn = 0; turn < 2000 && one.telemetry().dropped_spans() < 20; ++turn) std::this_thread::sleep_for(1ms);
+    memory_is_short = false;
+    CHECK_EQ(one.telemetry().dropped_spans(), 20u);
+    one.telemetry().span("after", [] {});
+    for (int turn = 0; turn < 2000 && to.asked == 0; ++turn) std::this_thread::sleep_for(1ms);
+    CHECK_EQ(to.asked.load(), 1);
+    one.app.stop();
+    CHECK_EQ(dropped_in_all, 20u);
+}
 void many_threads() {
     fake::collector to;
     program one(to.address(), {{"otel.bsp.max.queue.size", "100000"}, {"otel.bsp.schedule.delay", "1"}});
@@ -647,5 +698,7 @@ int main(int argc, char** argv) {
                        {"several batches leave with the stop", several_batches_leave_with_the_stop},
                        {"a new try", a_new_try},
                        {"wide spans do not fill the memory", wide_spans_do_not_fill_the_memory},
+                       {"an attribute that changes", an_attribute_that_changes},
+                       {"a batch for which no memory is left", a_batch_for_which_no_memory_is_left},
                        {"many threads", many_threads}});
 }

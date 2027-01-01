@@ -105,7 +105,12 @@ Task<> span_exporter::run() {
             stops = who == 0;
         }
         telemetry_state::batch spans = state_.take(batch);
-        if (!spans.empty()) co_await send(std::move(spans));
+        if (spans.empty()) continue;
+        try {
+            co_await send(std::move(spans));
+        } catch (const std::exception& failed) { // Such as no memory for one large batch. `Cancelled` is none of these, and ends the task.
+            if (!std::exchange(was_down_, true)) log_.warn("a batch of spans could not be sent, and is dropped {why}", failed.what());
+        }
     }
     const std::lock_guard lock(mutex_);
     is_over_ = true;
@@ -114,12 +119,12 @@ Task<> span_exporter::run() {
 
 Task<> span_exporter::send(telemetry_state::batch spans) {
     const std::size_t count = spans.size();
-    // Until the collector has them. A stop that ends this task at once counts them too.
+    // Until the collector has them. A stop that ends this task at once counts them too, and so does an exception.
     struct on_its_way {
-        telemetry_state& state;
+        span_exporter& of;
         std::size_t count;
-        ~on_its_way() { state.stopped.fetch_add(count); }
-    } unsent{state_, count};
+        ~on_its_way() { (of.stops_ ? of.state_.stopped : of.state_.export_failed).fetch_add(count); }
+    } unsent{*this, count};
     auto message = std::make_shared<std::string>();
     {
         const telemetry_plan& plan = state_.plan;

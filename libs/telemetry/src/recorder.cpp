@@ -37,29 +37,33 @@ void span_state::put(std::string_view called, const attribute_value& given) noex
     else if (given.kind == attribute_value::value_kind::real) is = given.real;
     else is = given.natural != 0;
     try {
-        const std::lock_guard lock(mutex);
-        if (has_ended) return;
-        const auto found = std::find_if(attributes.begin(), attributes.end(), [called](const attribute& one) { return one.name == called; });
-        if (found != attributes.end()) found->is = std::move(is);
-        else if (attributes.size() < most_attributes) attributes.push_back({called, std::move(is)});
-        else ++lost;
+        keep(called, std::move(is));
     } catch (const std::bad_alloc&) {} // A span with one fact less, and a program that goes on.
 }
 void span_state::put(std::string_view called, std::string_view text) noexcept {
     if (!is_sampled) return;
     try {
-        std::string kept(cut(text, longest_text));
-        const std::lock_guard lock(mutex);
-        if (has_ended) return;
-        const auto found = std::find_if(attributes.begin(), attributes.end(), [called](const attribute& one) { return one.name == called; });
-        if (found == attributes.end() && attributes.size() >= most_attributes) {
-            ++lost;
-            return;
-        }
-        bytes += kept.size();
-        if (found != attributes.end()) found->is = std::move(kept);
-        else attributes.push_back({called, std::move(kept)});
+        keep(called, std::string(cut(text, longest_text)));
     } catch (const std::bad_alloc&) {}
+}
+void span_state::keep(std::string_view called, value is) {
+    const auto size_of = [](const value& one) {
+        const auto* const text = std::get_if<std::string>(&one);
+        return text != nullptr ? text->size() : 0;
+    };
+    const std::size_t size = size_of(is);
+    const std::lock_guard lock(mutex);
+    if (has_ended) return;
+    const auto found = std::find_if(attributes.begin(), attributes.end(), [called](const attribute& one) { return one.name == called; });
+    if (found != attributes.end()) {
+        bytes -= size_of(found->is);
+        found->is = std::move(is);
+    } else if (attributes.size() < most_attributes) attributes.push_back({called, std::move(is)});
+    else {
+        ++lost;
+        return;
+    }
+    bytes += size;
 }
 void span_state::fail(std::string_view type, bool wins) noexcept {
     if (!is_sampled) return;
