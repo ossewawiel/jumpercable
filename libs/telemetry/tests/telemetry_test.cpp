@@ -33,14 +33,19 @@
 #endif
 #endif
 #ifndef JUMPER_TEST_CANNOT_REPLACE_NEW
-// While this is set, no memory is left for anything of a megabyte or more.
-static std::atomic<bool> memory_is_short = false;
+// No memory is left for anything of this size or more, and how often somebody asked for it.
+static constexpr std::size_t no_limit = static_cast<std::size_t>(-1);
+static std::atomic<std::size_t> memory_ends_at = no_limit, refused_memory = 0;
+static thread_local bool has_memory = false; // This thread always gets some.
+void* operator new(std::size_t size, const std::nothrow_t&) noexcept {
+    if (size < memory_ends_at || has_memory) return std::malloc(size);
+    ++refused_memory;
+    return nullptr;
+}
 void* operator new(std::size_t size) {
-    if (size < 1'000'000 || !memory_is_short)
-        if (void* const made = std::malloc(size)) return made;
+    if (void* const made = operator new(size, std::nothrow)) return made;
     throw std::bad_alloc();
 }
-void* operator new(std::size_t size, const std::nothrow_t&) noexcept { return size < 1'000'000 || !memory_is_short ? std::malloc(size) : nullptr; }
 void operator delete(void* of) noexcept { std::free(of); }
 void operator delete(void* of, std::size_t) noexcept { std::free(of); }
 #endif
@@ -651,19 +656,41 @@ void a_batch_for_which_no_memory_is_left() {
     program one(to.address(), {{"otel.bsp.schedule.delay", "100ms"}});
     static std::vector<std::string> names;
     for (int at = 0; at < 100; ++at) names.push_back("m" + std::to_string(at));
-    memory_is_short = true;
+    memory_ends_at = 1'000'000;
     for (int span = 0; span < 20; ++span)
         one.telemetry().span("wide", [] {
             for (const std::string& name : names) Context::current().state()->span->put(name, std::string(1024, 'x'));
         });
     for (int turn = 0; turn < 2000 && one.telemetry().dropped_spans() < 20; ++turn) std::this_thread::sleep_for(1ms);
-    memory_is_short = false;
+    memory_ends_at = no_limit;
     CHECK_EQ(one.telemetry().dropped_spans(), 20u);
     one.telemetry().span("after", [] {});
     for (int turn = 0; turn < 2000 && to.asked == 0; ++turn) std::this_thread::sleep_for(1ms);
     CHECK_EQ(to.asked.load(), 1);
     one.app.stop();
     CHECK_EQ(dropped_in_all, 20u);
+}
+// No memory for the list of a batch. The spans wait, the exporter asks once in each delay, and then they arrive.
+void a_batch_that_cannot_be_taken() {
+    std::atomic<bool> goes_on = false;
+    fake::collector to([&goes_on](int number) {
+        has_memory = true; // The collector stands for another computer.
+        while (number == 1 && !goes_on) std::this_thread::sleep_for(1ms);
+        return fake::collector::status(200);
+    });
+    program one(to.address(), {{"otel.bsp.schedule.delay", "50ms"}, {"otel.bsp.max.export.batch.size", "1000"}, {"otel.bsp.max.queue.size", "4000"}});
+    for (int at = 0; at < 1000; ++at) one.telemetry().span("one", [] {});
+    for (int turn = 0; turn < 2000 && to.asked == 0; ++turn) std::this_thread::sleep_for(1ms); // The exporter waits for the answer.
+    for (int at = 0; at < 2500; ++at) one.telemetry().span("one", [] {});
+    refused_memory = 0;
+    memory_ends_at = 1000 * sizeof(std::shared_ptr<int>);
+    goes_on = true;
+    std::this_thread::sleep_for(500ms);
+    memory_ends_at = no_limit;
+    CHECK(refused_memory >= 1 && refused_memory <= 11); // No loop that asks without a pause.
+    CHECK_EQ(to.wait_for(3500).size(), 3500u);
+    one.app.stop();
+    CHECK_EQ(dropped_in_all, 0u);
 }
 #endif
 void many_threads() {
@@ -711,6 +738,7 @@ int main(int argc, char** argv) {
                        {"an attribute that changes", an_attribute_that_changes},
 #ifndef JUMPER_TEST_CANNOT_REPLACE_NEW
                        {"a batch for which no memory is left", a_batch_for_which_no_memory_is_left},
+                       {"a batch that cannot be taken", a_batch_that_cannot_be_taken},
 #endif
                        {"many threads", many_threads}});
 }

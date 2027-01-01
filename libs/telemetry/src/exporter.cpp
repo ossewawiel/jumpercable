@@ -97,19 +97,23 @@ Completion<> span_exporter::next_call() {
 
 Task<> span_exporter::run() {
     const std::size_t batch = state_.plan.batch;
-    for (bool stops = false; !stops;) {
+    for (bool stops = false, pauses = false; !stops;) {
         const Completion<> called = next_call();
-        if (state_.waiting() < batch) {
+        if (pauses) stops = co_await first(stopping_.wait(), sleep_for(state_.plan.delay)) == 0;
+        else if (state_.waiting() < batch) {
             const std::size_t who = co_await first(stopping_.wait(), called.wait(), sleep_for(state_.plan.delay));
             if (who == 1) continue;
             stops = who == 0;
         }
-        telemetry_state::batch spans = state_.take(batch);
-        if (spans.empty()) continue;
+        pauses = true; // Until a batch is taken: without memory for it the spans stay where they are.
         try {
-            co_await send(std::move(spans));
+            telemetry_state::batch spans = state_.take(batch);
+            pauses = false;
+            if (!spans.empty()) co_await send(std::move(spans));
         } catch (const std::exception& failed) { // Such as no memory for one large batch. `Cancelled` is none of these, and ends the task.
-            if (!std::exchange(was_down_, true)) log_.warn("a batch of spans could not be sent, and is dropped {why}", failed.what());
+            if (std::exchange(was_down_, true)) continue;
+            if (pauses) log_.warn("a batch of spans could not be taken, and waits {why}", failed.what());
+            else log_.warn("a batch of spans could not be sent, and is dropped {why}", failed.what());
         }
     }
     const std::lock_guard lock(mutex_);
