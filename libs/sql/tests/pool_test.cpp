@@ -552,6 +552,22 @@ void a_wait_that_ends_when_the_attempt_fails() {
     scope.stop(60s);
     CHECK_EQ(failed.load(), 200 * 200);
 }
+// One attempt fails for two who wait. Each gets an exception of its own, because they may change it on two threads.
+void each_who_waits_has_its_own_failure() {
+    program one({{"jumper.datasource.hikari.maximum-pool-size", "1"}});
+    CHECK_EQ(why([&] { one.db().sql("break").update(); }, "answered"), "JUMPER-SQL-0011 no");
+    one.driver.refuses_late = true;
+    std::exception_ptr caught[2];
+    TaskScope scope(one.loops());
+    for (std::exception_ptr& mine : caught)
+        scope.start([](AwaitingSqlClient& db, std::exception_ptr& into) -> Task<> {
+            try {
+                co_await db.sql("select 1").update();
+            } catch (...) { into = std::current_exception(); }
+        }(one.waiting_db(), mine));
+    scope.stop(10s);
+    CHECK(caught[0] && caught[1] && caught[0] != caught[1]);
+}
 // A connection never opens on a loop of somebody else: that loop may end before.
 void a_caller_on_the_loop_of_another_application() {
     program one({{"jumper.datasource.hikari.maximum-pool-size", "1"}, {"jumper.datasource.hikari.connection-timeout", "2s"}});
@@ -646,6 +662,7 @@ int main(int argc, char** argv) {
                        {"unused connections are closed", unused_connections_are_closed},
                        {"a waiter that leaves at that moment", a_waiter_that_leaves_at_that_moment},
                        {"a wait that ends when the attempt fails", a_wait_that_ends_when_the_attempt_fails},
+                       {"each who waits has its own failure", each_who_waits_has_its_own_failure},
                        {"a caller on the loop of another application", a_caller_on_the_loop_of_another_application},
                        {"nothing begins after the stop", nothing_begins_after_the_stop},
                        {"the stop lets statements end", the_stop_lets_statements_end},

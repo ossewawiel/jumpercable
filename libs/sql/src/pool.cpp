@@ -163,11 +163,12 @@ Task<> sql_pool::open_one() {
         if (all_.empty()) ended.swap(waiting_); // Nobody has a connection that could come back to them.
     }
     if (ended.empty()) co_return;
-    const std::exception_ptr failed = std::make_exception_ptr(found_none(clock::now()));
+    const Error failed = found_none(clock::now());
     for (const auto& one : ended) {
+        std::exception_ptr own = std::make_exception_ptr(failed); // One for each, because a caller may change what it catches.
         {
             const std::lock_guard lock(mutex_);
-            one->failed = std::exception_ptr(failed); // A move: the thread sanitizer does not see the copy of libstdc++.
+            one->failed = std::move(own);
         }
         one->served.complete();
     }
