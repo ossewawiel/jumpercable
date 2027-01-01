@@ -114,6 +114,7 @@ void signatures() {
     for (const char* const other : {"none", "HS256", "RS512", "PS256", "rs256", ""}) CHECK_EQ(answer("Bearer " + token(good_claims, std::string(R"({"alg":")") + other + "\"}")), "algorithm");
     CHECK_EQ(answer("Bearer " + token(good_claims, R"({"typ":"JWT"})")), "form");
     CHECK_EQ(answer("Bearer " + token(good_claims, R"({"alg":"RS256","crit":["exp"]})")), "critical");
+    for (const char* const none : {"null", "[]", " \t null"}) CHECK_EQ(answer("Bearer " + token(good_claims, std::string(R"({"alg":"RS256","crit" :)") + none + "}")), "critical");
     // One changed bit anywhere.
     const std::string whole = token(good_claims);
     int refused = 0;
@@ -139,6 +140,8 @@ void what_it_must_say() {
     for (const char* const wrong : {"\"1800000001\"", "true", "[1800000001]", "1e999"}) CHECK_EQ(claims(std::string(R"({"iss":"https://issuer","aud":"fruits","exp":)") + wrong + "}"), "claims");
     CHECK_EQ(claims(R"({"iss":"https://issuer","aud":"fruits","exp":1900000000,"nbf":1800000001})"), "early");
     CHECK_EQ(claims(R"({"iss":"https://issuer","aud":"fruits","exp":1900000000,"nbf":"no"})"), "claims");
+    CHECK_EQ(claims(R"({"iss":"https://issuer","aud":"fruits","exp":1900000000,"nbf":null})"), "claims");
+    CHECK_EQ(claims(R"({"iss":"https://issuer","aud":"fruits","exp":1900000000,"more":["nbf",null,"\"nbf\":null"]})"), "good");
     CHECK_EQ(answer("Bearer " + token(good_claims), now + 1s), "expired");
 }
 void forms() {

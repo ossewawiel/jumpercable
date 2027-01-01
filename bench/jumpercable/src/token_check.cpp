@@ -7,6 +7,7 @@
 #include <openssl/evp.h>
 #include <openssl/pem.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <fstream>
@@ -81,6 +82,17 @@ bool names(const std::string& claims, const std::string& audience) {
         if (each == audience) return true;
     return false;
 }
+// Whether a member of this name is `null`, at any depth. The reader of JSON takes `null` for a member that is not there, and
+// a token that says `"nbf":null` is no good token (RFC 7519, 4.1.5). The text was read before, so it is JSON.
+bool says_null(std::string_view text, std::string_view name) {
+    const std::string quoted = '"' + std::string(name) + '"';
+    const auto skip = [&text](std::size_t at) { return std::min(text.find_first_not_of(" \t\r\n", at), text.size()); };
+    for (std::size_t at = 0; (at = text.find(quoted, at)) != std::string_view::npos;) {
+        at = skip(at + quoted.size());
+        if (at < text.size() && text[at] == ':' && text.substr(skip(at + 1)).starts_with("null")) return true;
+    }
+    return false;
+}
 std::string read_file(const std::string& path) {
     std::ifstream file(path, std::ios::binary);
     if (!file) throw std::runtime_error("the file with the public key cannot be read: " + path);
@@ -138,9 +150,9 @@ const char* TokenCheck::refuse(std::string_view authorization, std::chrono::syst
     const auto says = jumper::from_json<TokenHeader>(*header, few);
     if (!says) return "form";
     if (says->alg != "RS256") return "algorithm";
-    if (says->crit) return "critical"; // A rule that this check does not know, and that must not be passed over.
+    if (says->crit || says_null(*header, "crit")) return "critical"; // A rule that this check does not know, and that must not be passed over.
     const auto read = jumper::from_json<Claims>(*claims, few);
-    if (!read) return "claims";
+    if (!read || says_null(*claims, "nbf")) return "claims";
     if (read->iss != issuer_) return "issuer";
     if (!names(*claims, audience_)) return "audience";
     const double seconds = std::chrono::duration<double>(now.time_since_epoch()).count();
