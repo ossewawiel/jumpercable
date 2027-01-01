@@ -27,6 +27,12 @@
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic ignored "-Wmismatched-new-delete" // It takes the two operators below for a fault, once they are inlined.
 #endif
+#if defined(__clang__)
+#if __has_feature(thread_sanitizer)
+#define JUMPER_TEST_CANNOT_REPLACE_NEW // It brings a `new` of its own, and refuses a second one. The same sanitizer of GCC takes it.
+#endif
+#endif
+#ifndef JUMPER_TEST_CANNOT_REPLACE_NEW
 // While this is set, no memory is left for anything of a megabyte or more.
 static std::atomic<bool> memory_is_short = false;
 void* operator new(std::size_t size) {
@@ -37,6 +43,7 @@ void* operator new(std::size_t size) {
 void* operator new(std::size_t size, const std::nothrow_t&) noexcept { return size < 1'000'000 || !memory_is_short ? std::malloc(size) : nullptr; }
 void operator delete(void* of) noexcept { std::free(of); }
 void operator delete(void* of, std::size_t) noexcept { std::free(of); }
+#endif
 
 using namespace jumper;
 using namespace std::chrono_literals;
@@ -638,6 +645,7 @@ void an_attribute_that_changes() {
     CHECK_EQ(state.waiting(), 1u);
 }
 // One batch is lost, and counted. The next one arrives.
+#ifndef JUMPER_TEST_CANNOT_REPLACE_NEW
 void a_batch_for_which_no_memory_is_left() {
     fake::collector to;
     program one(to.address(), {{"otel.bsp.schedule.delay", "100ms"}});
@@ -657,6 +665,7 @@ void a_batch_for_which_no_memory_is_left() {
     one.app.stop();
     CHECK_EQ(dropped_in_all, 20u);
 }
+#endif
 void many_threads() {
     fake::collector to;
     program one(to.address(), {{"otel.bsp.max.queue.size", "100000"}, {"otel.bsp.schedule.delay", "1"}});
@@ -700,6 +709,8 @@ int main(int argc, char** argv) {
                        {"a new try", a_new_try},
                        {"wide spans do not fill the memory", wide_spans_do_not_fill_the_memory},
                        {"an attribute that changes", an_attribute_that_changes},
+#ifndef JUMPER_TEST_CANNOT_REPLACE_NEW
                        {"a batch for which no memory is left", a_batch_for_which_no_memory_is_left},
+#endif
                        {"many threads", many_threads}});
 }

@@ -16,6 +16,12 @@
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic ignored "-Wmismatched-new-delete" // It takes the two operators below for a fault, once they are inlined.
 #endif
+#if defined(__clang__)
+#if __has_feature(thread_sanitizer)
+#define JUMPER_TEST_CANNOT_REPLACE_NEW // It brings a `new` of its own, and refuses a second one. The same sanitizer of GCC takes it.
+#endif
+#endif
+#ifndef JUMPER_TEST_CANNOT_REPLACE_NEW
 // How many bytes the program has asked for.
 static std::size_t allocated = 0;
 void* operator new(std::size_t size) {
@@ -26,6 +32,7 @@ void* operator new(std::size_t size) {
 void* operator new(std::size_t size, const std::nothrow_t&) noexcept { return allocated += size, std::malloc(size); }
 void operator delete(void* of) noexcept { std::free(of); }
 void operator delete(void* of, std::size_t) noexcept { std::free(of); }
+#endif
 
 namespace shop {
 struct Line {
@@ -158,6 +165,7 @@ void the_nesting() {
 }
 
 // A client decides what is in the text. Nothing is kept of a member that no field has, and little of items that no field takes.
+#ifndef JUMPER_TEST_CANNOT_REPLACE_NEW
 void what_a_text_costs() {
     const auto many = [](const std::string& item) {
         std::string out = item;
@@ -177,6 +185,7 @@ void what_a_text_costs() {
         check::that(cost < 300'000, (text.substr(0, 20) + " costs " + std::to_string(cost) + " bytes").c_str(), __FILE__, __LINE__);
     }
 }
+#endif
 // What no field has is still read: it must be JSON, and no deeper than the limit.
 void members_that_no_field_has() {
     CHECK_EQ(refused<shop::Line>(R"({"x":[{"sku":1,"quantity":[2]},"\u0061",null,{}],"sku":"a","\u0071uantity":5,"y":{"quantity":0}})"), "accepted");
@@ -214,5 +223,8 @@ void damaged_text() {
 int main(int argc, char** argv) {
     return check::run(argc, argv, {{"writing", writing}, {"reading", reading}, {"every_fault_of_the_fields", every_fault_of_the_fields}, {"what_is_no_json", what_is_no_json},
                                    {"the_nesting", the_nesting}, {"damaged_text", damaged_text},
-                                   {"what_a_text_costs", what_a_text_costs}, {"members_that_no_field_has", members_that_no_field_has}});
+#ifndef JUMPER_TEST_CANNOT_REPLACE_NEW
+                                   {"what_a_text_costs", what_a_text_costs},
+#endif
+                                   {"members_that_no_field_has", members_that_no_field_has}});
 }
