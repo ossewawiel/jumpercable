@@ -38,6 +38,7 @@ public:
 
     // Afterwards. For a refusal the path as it was sent, or nothing when it was refused itself or never read whole.
     std::string_view instance() const noexcept { return target_is_good_ ? made_->text(made_->raw_path) : std::string_view{}; }
+    bool is_head() const noexcept { return made_ && made_->text(made_->method) == "HEAD"; } // False too when the method was never read.
     bool keeps_open() const noexcept { return keep_; }
     std::shared_ptr<request_state> take() noexcept { return std::move(made_); }
 

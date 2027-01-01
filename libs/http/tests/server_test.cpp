@@ -9,12 +9,25 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <thread>
 #include <utility>
 #include <vector>
+
+#include <fcntl.h>
+#ifdef _WIN32
+#include <io.h>
+#include <share.h>
+#include <sys/stat.h>
+#else
+#include <unistd.h>
+#endif
 
 using namespace jumper;
 using namespace std::chrono_literals;
@@ -47,6 +60,12 @@ struct fake_handler final : inner::request_handler {
             } catch (const Cancelled&) { ++cancelled; }
             co_return Response{200};
         }
+        if (path == "/held_late") {
+            try {
+                co_await blocking([] { std::this_thread::sleep_for(800ms); }); // Nothing interrupts it.
+            } catch (const Cancelled&) {}
+            co_return Response{200};
+        }
         if (path == "/big") co_return Response{200}.with_body(std::string(30'000'000, 'x'), "text/plain");
         if (path == "/204") co_return Response{204}.with_body("never sent", "text/plain");
         if (path == "/205") co_return Response{205}.with_body("never sent", "text/plain");
@@ -77,6 +96,43 @@ bool soon(const std::function<bool()>& holds) {
 }
 std::chrono::nanoseconds since(std::chrono::steady_clock::time_point began) { return std::chrono::steady_clock::now() - began; }
 std::string get(std::string_view path, std::string_view lines = {}) { return "GET " + std::string(path) + " HTTP/1.1\r\nhost: a\r\n" + std::string(lines) + "\r\n"; }
+
+#ifdef _WIN32
+int copy_of_file(int file) { return _dup(file); }
+void put_in_place(int from, int to) { _dup2(from, to), _close(from); }
+int new_file(const char* name) {
+    int file = -1;
+    _sopen_s(&file, name, _O_CREAT | _O_TRUNC | _O_WRONLY | _O_BINARY, _SH_DENYNO, _S_IREAD | _S_IWRITE);
+    return file;
+}
+#else
+int copy_of_file(int file) { return dup(file); }
+void put_in_place(int from, int to) { dup2(from, to), close(from); }
+int new_file(const char* name) { return open(name, O_CREAT | O_TRUNC | O_WRONLY, 0600); }
+#endif
+// What the process writes to its standard output meanwhile: the log.
+struct written_lines {
+    written_lines() {
+        std::fflush(stdout);
+        before = copy_of_file(1);
+        put_in_place(new_file(name), 1);
+    }
+    ~written_lines() { static_cast<void>(end()); }
+    std::string end() {
+        if (before < 0) return {};
+        std::fflush(stdout);
+        put_in_place(std::exchange(before, -1), 1);
+        std::string text;
+        {
+            std::ifstream in(name, std::ios::binary);
+            text.assign(std::istreambuf_iterator<char>(in), {});
+        }
+        std::filesystem::remove(name);
+        return text;
+    }
+    const char* name = "server-test.log";
+    int before = -1;
+};
 
 void answers() {
     program one;
@@ -131,6 +187,15 @@ void refusals() {
     client.end_sending();
     CHECK(client.closes(1s));
     CHECK_EQ(client.left(), "");
+    // A refusal of a HEAD request has no body either, also when its path is the reason.
+    for (const std::string_view asks : {"HEAD /x HTTP/1.1\r\nhost: a\r\ncontent-length: 5000000\r\n\r\n", "HEAD /a;b HTTP/1.1\r\nhost: a\r\n\r\n"}) {
+        raw_client head(one.port);
+        head.send(asks);
+        const raw_answer no_body = head.answer(10s, false);
+        CHECK(no_body.status >= 400 && no_body.header("content-length") != "0");
+        CHECK(head.closes(5s));
+        CHECK_EQ(head.left(), "");
+    }
     // The refusal arrives, although the client sends on.
     raw_client large(one.port);
     large.send("POST /x?q HTTP/1.1\r\nhost: a\r\ncontent-length: 5000000\r\n\r\n" + std::string(1'000'000, 'x'));
@@ -169,8 +234,24 @@ void time_limits() {
     CHECK(since(began) >= 400ms);
     std::this_thread::sleep_for(500ms);
     CHECK(slow.answer().body.size() < 30'000'000);
-    work.send(get("/after")); // The connection goes on after a 503.
-    CHECK_EQ(work.answer().status, work.closes(0ms) ? 0 : 200);
+}
+void after_a_time_limit() {
+    written_lines lines;
+    bool goes_on = false, still_answers = false;
+    {
+        program one({{"logging.level.root", "warn"}, {"server.request-timeout", "250ms"}});
+        raw_client work(one.port), late(one.port);
+        work.send(get("/slow"));
+        late.send(get("/held_late"));
+        goes_on = work.answer().status == 503 && work.send(get("/after")) && work.answer().status == 200; // On the same connection.
+        late.send("\r\n"); // Something arrives after the limit. It is no second reason to warn.
+        still_answers = late.answer().status == 200;
+    }
+    const std::string said = lines.end();
+    CHECK(goes_on && still_answers);
+    std::size_t warnings = 0;
+    for (std::size_t at = 0; (at = said.find("took longer than", at)) != std::string::npos; ++at) ++warnings;
+    CHECK_EQ(warnings, 2u); // One for each request.
 }
 
 void a_client_that_is_gone() {
@@ -186,6 +267,21 @@ void a_client_that_is_gone() {
     CHECK(soon([] { return fake_handler::cancelled == 3; }));
     CHECK(polite.closes(5s));
     CHECK_EQ(polite.left(), "");
+    // Nor when it comes later, in one piece or in two.
+    raw_client line(one.port), halves(one.port);
+    line.send(get("/slow"));
+    halves.send(get("/slow"));
+    CHECK(soon([] { return fake_handler::began == 5; }));
+    std::this_thread::sleep_for(50ms);
+    line.send("\r\n");
+    halves.send("\r");
+    std::this_thread::sleep_for(50ms);
+    halves.send("\n");
+    std::this_thread::sleep_for(50ms);
+    line.end_sending();
+    halves.end_sending();
+    const auto left = std::chrono::steady_clock::now();
+    CHECK(soon([&] { return fake_handler::cancelled == 5 || since(left) > 5s; }) && since(left) < 5s);
 }
 
 void one_connection_too_many() {
@@ -288,7 +384,7 @@ void a_stop_under_load() {
 
 int main(int argc, char** argv) {
     return check::run(argc, argv,
-                      {{"answers", answers}, {"refusals", refusals}, {"time_limits", time_limits}, {"a_client_that_is_gone", a_client_that_is_gone},
+                      {{"answers", answers}, {"refusals", refusals}, {"time_limits", time_limits}, {"after_a_time_limit", after_a_time_limit}, {"a_client_that_is_gone", a_client_that_is_gone},
                        {"one_connection_too_many", one_connection_too_many}, {"a_stop_with_every_kind_of_connection", a_stop_with_every_kind_of_connection},
                        {"a_handler_that_nothing_can_interrupt", a_handler_that_nothing_can_interrupt}, {"a_port_that_is_taken", a_port_that_is_taken},
                        {"a_stop_under_load", a_stop_under_load}});

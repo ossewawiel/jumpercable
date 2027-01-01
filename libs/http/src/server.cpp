@@ -87,7 +87,10 @@ public:
         if (line_->ended()) {
             gone_ = true;
             ask_to_stop(work_);
-        } else if (line_->late()) {
+            return;
+        }
+        look_for_the_end();
+        if (line_->late() && !out_of_time_) { // Once: later bytes bring it here again.
             line_->no_limit();
             out_of_time_ = true;
             const Context named = context_;
@@ -97,6 +100,12 @@ public:
     }
 
 private:
+    // While a request is in flight it reads no further than the first byte of a next one. An empty line is none (S1), so
+    // behind it the end of the connection can still come.
+    void look_for_the_end() {
+        const std::string_view next = line_->arrived();
+        if (next.empty() || next == "\r" || next == "\r\n") line_->want();
+    }
     void close() {
         const std::shared_ptr<stream> line = line_; // The wake may destroy this object.
         line->close();
@@ -130,7 +139,7 @@ private:
         if (reader.refused()) {
             const refusal why = reader.why();
             const Response answer = problem_answer(why.status, why.detail);
-            begin_answer(*answer.state(), reader.instance(), false, false);
+            begin_answer(*answer.state(), reader.instance(), false, reader.is_head());
             if (co_await send_rest()) co_await linger();
             co_return false;
         }
@@ -164,9 +173,7 @@ private:
         for (request_observer& one : server_.observers) one.begins(*request, *made);
         context_ = Context(std::move(made));
         line_->watch(this);
-        // It reads no further than the first byte of a next request. An empty line is none (S1).
-        const std::string_view next = line_->arrived();
-        if (next.empty() || next == "\r" || next == "\r\n") line_->want();
+        look_for_the_end();
         try {
             Task<Response> task = server_.handler.answer(Request(std::move(request)));
             run_under(task.promise(), context_);
