@@ -36,7 +36,7 @@ These figures are a first look. The full run on a quiet PC comes later, and the 
   (section 9). They are repaired, and those repairs moved no figure. On a quieter PC the repaired service had 1.74 times the peak, 1.61 times
   the share and 1.34 times the CPU of Axum (end of section 8).
 - A second review found more, in the repairs too. What it changed was not measured at the load of `bench/`.
-- **20 requests with a name of 1 MB, sent at once and without a token, still end the process in its container of 128 MiB.** "What stays open"
+- **25 requests with a name of 1 MB, sent at once and without a token, still end the process in its container of 128 MiB.** "What stays open"
   in section 9 has the figures.
 
 ## 1. What held in stage 1
@@ -780,12 +780,12 @@ What stays open, also after the second review:
   The text of `http.hpp` says that 8,192 connections can hold 8 GB. So 128 bodies at once fill a container of 128 MiB, whatever is in them.
   None of the repairs changes that.
 - **A long text in a field of `POST /fruits`, without a token.** The body stays, the field is a copy, and the client and the pool of
-  `jumper-sql` and the driver copy the value again. 15 names of 1 MB at once took the process to 99 MiB. **20 of them ended it in its
-  container of 128 MiB.** In a container of 1 GiB, 40 of them took 252 MiB, and Axum took 117 MiB. A number of a million digits does the same,
-  because a text field takes it. userver refuses a body of that size with 413. What helps today: a smaller `server.max-request-body-size`, or
-  a rule `size` for the field, because a refused field is never handed to the database. 40 names of 1 MB in blanks, which the rule `not_blank`
-  refuses, took 57 MiB. The reference service has no rule `size`, because `bench/README.md` names none. A repair would be a change of how the
-  library carries a value, and not a few lines. It is not made.
+  `jumper-sql` and the driver copy the value again. 15 names of 1 MB at once took the process to 99 MiB. 20 of them ended it in its container
+  of 128 MiB in 2 of 3 runs, and **25 of them in each of 3 runs**. In a container of 1 GiB, 40 of them took 252 MiB, and Axum took 117 MiB. A
+  number of a million digits does the same, because a text field takes it. userver refuses a body of that size with 413. What helps today: a
+  smaller `server.max-request-body-size`, or a rule `size` for the field, because a refused field is never handed to the database. 40 names of
+  1 MB in blanks, which the rule `not_blank` refuses, took 57 MiB. The reference service has no rule `size`, because `bench/README.md` names
+  none. A repair would be a change of how the library carries a value, and not a few lines. It is not made.
 - **A list of a field** (row 28). 40 bodies of 1 MB with a list of `{}` took a service of ours to 336 MB, and a larger struct takes more. In
   the reference service only `PUT /fruits/{name}/prices` has a list, and it asks for the token before it reads the JSON. A route with a list
   and without a login has no protection but `server.max-request-body-size`.
