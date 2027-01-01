@@ -23,6 +23,7 @@ void* operator new(std::size_t size) {
     if (void* const made = std::malloc(size)) return made;
     throw std::bad_alloc();
 }
+void* operator new(std::size_t size, const std::nothrow_t&) noexcept { return allocated += size, std::malloc(size); }
 void operator delete(void* of) noexcept { std::free(of); }
 void operator delete(void* of, std::size_t) noexcept { std::free(of); }
 
