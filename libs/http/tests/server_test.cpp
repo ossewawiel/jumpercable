@@ -188,7 +188,9 @@ void refusals() {
     CHECK(client.closes(1s));
     CHECK_EQ(client.left(), "");
     // A refusal of a HEAD request has no body either, also when its path is the reason.
-    for (const std::string_view asks : {"HEAD /x HTTP/1.1\r\nhost: a\r\ncontent-length: 5000000\r\n\r\n", "HEAD /a;b HTTP/1.1\r\nhost: a\r\n\r\n"}) {
+    for (const std::string& asks : {std::string("HEAD /x HTTP/1.1\r\nhost: a\r\ncontent-length: 5000000\r\n\r\n"), std::string("HEAD /a;b HTTP/1.1\r\nhost: a\r\n\r\n"),
+                                    "HEAD /" + std::string(9000, 'x'), std::string("HEAD /x HTTP/1.1\nhost: a\n\n"), std::string("\r\nHEAD /x HTTP/1.1\n"), std::string("HEAD /x\r\n"),
+                                    std::string("HEAD  /x HTTP/1.1\r\n"), std::string("HEAD /x HTTP/3.0\r\n")}) {
         raw_client head(one.port);
         head.send(asks);
         const raw_answer no_body = head.answer(10s, false);
