@@ -241,7 +241,7 @@ Counted with `wc -l`, comments and empty lines included.
 | What stage 2 added to base and async | 5 | 19 | 0 |
 | telemetry | 1,144 | 884 | 638 |
 | What stage 3 added to base, http and web | 82 | 6 | 0 |
-| What the repairs after the review added to seven modules | 124 | 404 | 0 |
+| What the repairs after the review added to seven modules | 125 | 444 | 0 |
 
 The reference service has 649 lines in C++, with the token and the traces. 223 of them are the token check, 12 of those since the review. The
 rivals have 439 in Rust and 503 in C++, and each takes its token check from a library.
@@ -345,8 +345,9 @@ with 200, and no span and no request of the tests waits for the collector.
 |---|---|---|
 | Linux, GCC 15 | `scripts/lane.sh gcc-15 bash scripts/check.sh fast` | Passed at 640a3f2. 22 of 23 tests passed, and the database test was skipped. It took 257 s |
 | Windows, Visual Studio 2026 | `bash scripts/check.sh fast` | Passed at 1884996. 21 of 22 tests passed, and the database test was skipped. It took 212 s |
-| Linux, GCC 15, thread sanitizer | The tests of async, config, app, json, http, web, sql, postgres, ops, telemetry and the token, and the database test | Clean |
-| Linux, GCC 15, address and undefined behaviour sanitizers | The same | One report, in a test. It replaced two of the three forms of `new` that the library uses. That is repaired at 640a3f2, and the test ran again. The rest is clean |
+| Linux, GCC 15, thread sanitizer | The tests of async, config, app, json, http, web, sql, postgres, ops, telemetry and the token, and the database test | Clean. After the last repair, at 16225b3, the tests of eight modules and the database test ran again with both sanitizers, and they are clean |
+| Linux, Clang 21, thread sanitizer | Every test but the database test | Clean at 16225b3, 21 tests. The first run failed twice. Section 9 says why |
+| Linux, GCC 15, address and undefined behaviour sanitizers | The same as with GCC and the thread sanitizer | One report, in a test. It replaced two of the three forms of `new` that the library uses. That is repaired at 640a3f2, and the test ran again. The rest is clean |
 | A real PostgreSQL 17 | The database test, with both sanitizers | Passed, 13 of 13 cases |
 | The image, under 1 CPU and 128 MiB, read-only | `python bench/measure.py --services jumpercable --tests-only` | `acceptance.py` passes with 71 checks, and `--database-down` with 2 |
 | The reader of JSON, before and after | 300,000 damaged texts, each read into two types | The same results |
@@ -417,7 +418,7 @@ Stage 3:
 | 2 | about 123 minutes | 188 | 166 thousand tokens |
 | 3 | about 264 minutes | 324 | 316 thousand tokens |
 | 4 | about 170 minutes, without the break between the two days | about 145 | about 270 thousand tokens |
-| The first review, the repairs alone | about 90 minutes, with the checks | about 140 | **not measured** |
+| The first review, the repairs alone | about 190 minutes, with the checks | about 200 | **not measured** |
 
 Stage 4:
 
@@ -674,10 +675,10 @@ little other work. Each cell is a median of 4 rounds, in kB. The tools container
 
 ### The service after the repairs
 
-One short run on 2027-01-01, with the image of a8099c6. Two services were asked for, the repaired one and Axum. The image from before the repairs
-took part too, because only runs of one session can show whether a repair moved a figure. The three took turns in 8 rounds, with the same script
-and the same load as the variant above. Other programs used under 1 core, which is less than on the days before, so these figures
-do not stand beside the tables above.
+One short run on 2027-01-01, with the image of a8099c6. One repair came after it, for an attempt to connect that fails. Two services were
+asked for, the repaired one and Axum. The image from before the repairs took part too, because only runs of one session can show whether a
+repair moved a figure. The three took turns in 8 rounds, with the same script and the same load as the variant above. Other programs used
+under 1 core, which is less than on the days before, so these figures do not stand beside the tables above.
 
 | | Axum | Before the repairs | Ratio to Axum | After the repairs | Ratio to Axum |
 |---|---|---|---|---|---|
@@ -758,6 +759,13 @@ What stays open:
   slice did not change it. Only for a price of `1e300` do they differ: Axum answers 400, and the other two 500.
 - `1e-400` and the `content-length` of a 304 (rows 30 and 31).
 
-**What the quality costs.** The repairs are 124 lines of the libraries, 12 of the service and 407 of tests, so a line of repair needed three lines
-of test. Section 6 has the time. The time of the three reviewers is not in it. One fault came with the repairs, and a
-check found it: a test that the address sanitizer refused.
+**What the quality costs.** The repairs are 125 lines of the libraries, 12 of the service and 447 of tests, so a line of repair needed more
+than three lines of test. Section 6 has the time. The time of the three reviewers is not in it. The sanitizers found three things more on the
+way:
+
+- Two new tests replace `new`. The address sanitizer refused the first form of that. The thread sanitizer of Clang refuses a second `new`
+  altogether, and GitHub found that at b15d7d2. Two cases are left out there. The other builds run them, the one with the thread sanitizer of
+  GCC too.
+- The pool gave one exception object to all who waited for the same attempt, before the review too. The thread sanitizer of Clang reported the
+  end of that object in 13 of 144 runs of the new test. Its count is in the standard library, so the report was wrong about the memory. But
+  two callers could have changed one object on two threads. Now each gets its own, with a test. The same 144 runs then gave no report.
