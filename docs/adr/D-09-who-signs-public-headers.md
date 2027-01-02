@@ -17,4 +17,5 @@ Closed 2026-12-24.
   request #15 at commit `b6c3511`. `telemetry.hpp` with its `detail/parts.hpp`, `ops.hpp`, and seven sentences in `sql.hpp`, `config.hpp`, `container.hpp`,
   `app.hpp`, `web.hpp` and `log.hpp`, on 2026-12-30, as they stood in pull request #16 at commit `7ee9a37`.
   The check in `sql.hpp` for a struct that no row can fill, and one line each in `json.hpp` and `detail/route.hpp`, on 2026-12-30, as they stood in pull
-  request #19 at commit `f5e241f`. A later change to one of them goes back to the owner.
+  request #19 at commit `f5e241f`. The changes after the thin slice in `app.hpp`, `async.hpp`, `describe.hpp`, `config.hpp`, `container.hpp`, `http.hpp`, `json.hpp`,
+  `postgres.hpp`, `driver.hpp`, `sql.hpp`, `telemetry.hpp` and `web.hpp`, on 2027-01-02, as they stood in pull request #28 at commit `3933883`. A later change to one of them goes back to the owner.

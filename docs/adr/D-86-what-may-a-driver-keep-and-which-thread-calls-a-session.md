@@ -1,6 +1,18 @@
 # D-86. What may a driver keep, what is a session reset to, and which thread calls a session?
 
-Proposed 2027-01-02 by the designer of issue #26. Nothing here is decided: only the owner closes it, and the three headers that it changes are signed (D-09).
+Proposed 2027-01-02 by the designer of issue #26.
+Closed 2027-01-02.
+
+**The owner's answer, 2027-01-02:** "Yes merge it", to the question whether the owner signs all four parts of the header changes, with the new contract WEB-12, so that
+pull request #28 can merge. Each part had a recommendation, its price, what speaks against it and the exact words.
+
+- A reset keeps what the driver prepared, as option D says.
+- The header no longer promises one event loop for a session. The pool stays as it is.
+- What is not built comes back to the owner when the build or the second measurement shows that it is wrong.
+
+Where the text below says "proposal" or "recommended", that is what the owner decided. A claim with † is still from memory: check it before
+somebody builds on it.
+
 The figures are in `docs/releases/0.1/thin-slice.md`, section 8, "Two experiments on the CPU", cited here as TS. These are rows 12 and 27 of
 section 2 there. D-72 has the rules of a driver that this record changes.
 

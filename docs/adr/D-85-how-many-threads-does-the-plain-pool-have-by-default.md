@@ -1,6 +1,17 @@
 # D-85. How many threads does the plain pool have by default?
 
-Proposed 2027-01-02 by the designer of issue #26. Nothing here is decided: only the owner closes it, and the header that it changes is signed (D-09).
+Proposed 2027-01-02 by the designer of issue #26.
+Closed 2027-01-02.
+
+**The owner's answer, 2027-01-02:** "Yes merge it", to the question whether the owner signs all four parts of the header changes, with the new contract WEB-12, so that
+pull request #28 can merge. Each part had a recommendation, its price, what speaks against it and the exact words.
+
+- The pool has 20 threads for each processor, 200 at most, and a queue of 1000.
+- The effect on health checks in section 3 is accepted for now. The second measurement records how long a queue lasts.
+
+Where the text below says "proposal" or "recommended", that is what the owner decided. A claim with † is still from memory: check it before
+somebody builds on it.
+
 The figures are in `docs/releases/0.1/thin-slice.md`, section 8, cited here as TS with the name of the part. This is row 21 of section 2 there.
 
 - **The question.** `async.hpp` gives the plain pool 200 threads and a queue of 100 (D-53: "Tomcat's number, taken as a start"). The header calls

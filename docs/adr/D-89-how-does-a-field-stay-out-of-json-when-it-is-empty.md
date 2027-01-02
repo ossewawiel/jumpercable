@@ -1,6 +1,16 @@
 # D-89. How does a field stay out of JSON when it is empty?
 
-Proposed 2027-01-02 by the designer of issue #26. Nothing here is decided: only the owner closes it, and the two headers that it changes are signed (D-09).
+Proposed 2027-01-02 by the designer of issue #26.
+Closed 2027-01-02.
+
+**The owner's answer, 2027-01-02:** "Yes merge it", to the question whether the owner signs all four parts of the header changes, with the new contract WEB-12, so that
+pull request #28 can merge. Each part had a recommendation, its price, what speaks against it and the exact words.
+
+- The mark `omit_empty`, in the words of section 4.
+
+Where the text below says "proposal" or "recommended", that is what the owner decided. A claim with † is still from memory: check it before
+somebody builds on it.
+
 This is row 1 of `docs/releases/0.1/thin-slice.md`, section 2.
 
 - **The question.** The reference service leaves a field out of an answer when it is null, or a text or a list that is empty

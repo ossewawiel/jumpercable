@@ -1,7 +1,18 @@
 # D-87. What keeps large requests and answers out of memory?
 
-Proposed 2027-01-02 by the designer of issue #26, which also designs the limit that issue #24 asks for. Nothing here is decided: only the owner
-closes it, and the seven headers that it changes are signed (D-09).
+Proposed 2027-01-02 by the designer of issue #26, which also designs the limit that issue #24 asks for.
+Closed 2027-01-02.
+
+**The owner's answer, 2027-01-02:** "Yes merge it", to the question whether the owner signs all four parts of the header changes, with the new contract WEB-12, so that
+pull request #28 can merge. Each part had a recommendation, its price, what speaks against it and the exact words.
+
+- The four limits are as recommended, and WEB-12 is a contract, in the words of section 8.
+- The gaps of section 6 stay open. Issue #24 stays open until the case of many small bodies with full lists is measured.
+- What is not built comes back to the owner when the build or the second measurement shows that it is wrong.
+
+Where the text below says "proposal" or "recommended", that is what the owner decided. A claim with † is still from memory: check it before
+somebody builds on it.
+
 The figures are in `docs/releases/0.1/thin-slice.md`, cited here as TS with the name of the part. These are rows 15, 23 and 28 of section 2
 there, and the first two points of section 9, "What stays open".
 
@@ -235,7 +246,7 @@ Smaller words that follow from the rows above, so that no sentence of these head
 ## 8. A contract that may be needed
 
 WEB-07 says: "Header, body, stream, nesting and time limits are on by default. One unit over the limit is refused." It is about one request.
-Nothing says that the service lives. Two ways to close that, and **neither is written into `docs/spec/03-contracts.md`:**
+Nothing says that the service lives. There were two ways to close that. The owner took the first, and it is in `docs/spec/03-contracts.md`:
 
 - **A new WEB-12, recommended:** "The server holds at most `server.max-total-request-body-size` of request bodies at one moment. What does not
   fit is refused with 503, and the next request is answered." Its test is the check of issue #24. The first form of this record said that

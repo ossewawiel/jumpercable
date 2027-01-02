@@ -76,6 +76,7 @@ Oracle J is where agents can pass every test and still be wrong. Those rows get 
 | WEB-05 | Every framework error is `application/problem+json`. It contains no SQL, file path or type name. | N |
 | WEB-06 | An unsupported method gives 405 with `Allow`. An unsupported media type gives 415. | N |
 | WEB-07 | Header, body, stream, nesting and time limits are on by default. One unit over the limit is refused. | J |
+| WEB-12 | The server holds at most `server.max-total-request-body-size` of request bodies at one moment. What does not fit is refused with 503, and the next request is answered. | J |
 | WEB-08 | HTTP/2 passes h2spec. A request-smuggling corpus produces no difference between two parsers. | N |
 | WEB-09 | The OpenAPI document comes from the routes and validates. | N |
 | WEB-10 | Forwarded headers are ignored unless the sender's network is trusted. | J |

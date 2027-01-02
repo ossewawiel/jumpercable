@@ -359,8 +359,8 @@ Nobody ran them: a behaviour that is read from code can differ when it runs. A c
 | `@Size` and `@NotEmpty` on an array count its elements (D-83, V-1) | 3.7 | Keep | `size(1, 30)` and `not_empty` count the bytes of a `std::vector<std::byte>` | D-83 |
 | `@Past`, `@Future` and their two relatives on an `Instant` (D-83, V-2) | 3.7 | Drop | No rule for a moment in time in 0.1. The handler compares with `jumper::Clock` | D-83 |
 
-Issue #26 proposed these rows with the records D-85 to D-89, on 2027-01-02, with the header changes after the thin slice. Every row is a proposal
-until the owner closes its record. The defaults of Tomcat are from Spring Boot's list of properties
+Issue #26 proposed these rows with the records D-85 to D-89, on 2027-01-02, with the header changes after the thin slice. The owner closed
+those records the same day. The defaults of Tomcat are from Spring Boot's list of properties
 (<https://docs.spring.io/spring-boot/appendix/application-properties/index.html>, read on 2027-01-02). A claim with † is from memory.
 
 | Spring | Section | Verdict | Jumpercable | Record |

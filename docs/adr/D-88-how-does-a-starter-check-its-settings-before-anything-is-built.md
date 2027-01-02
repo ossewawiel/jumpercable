@@ -1,6 +1,16 @@
 # D-88. How does a starter check its settings before anything is built?
 
-Proposed 2027-01-02 by the designer of issue #26. Nothing here is decided: only the owner closes it, and the three headers that it changes are signed (D-09).
+Proposed 2027-01-02 by the designer of issue #26.
+Closed 2027-01-02.
+
+**The owner's answer, 2027-01-02:** "Yes merge it", to the question whether the owner signs all four parts of the header changes, with the new contract WEB-12, so that
+pull request #28 can merge. Each part had a recommendation, its price, what speaks against it and the exact words.
+
+- A starter checks its settings with `starter.check`, in the words of section 4.
+
+Where the text below says "proposal" or "recommended", that is what the owner decided. A claim with † is still from memory: check it before
+somebody builds on it.
+
 This is row 14 of `docs/releases/0.1/thin-slice.md`, section 2.
 
 - **The question.** Five signed headers promise that `--jumper-check` finds a fault in the settings of a starter without building a component:
