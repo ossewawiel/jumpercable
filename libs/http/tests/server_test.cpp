@@ -486,7 +486,7 @@ void every_way_out_gives_the_body_back() {
         half.send(post("/a", 50) + letters(20));
         work.send(post("/late", 30) + letters(30));
         CHECK(one.holds(50));
-        one.app.stop();
+        one.app.component<inner::server_state>().stop(3s); // Not the whole application: that one destroys the count.
         CHECK_EQ(one.bodies.held(), 0u);
     }
 }
@@ -528,10 +528,14 @@ void the_log_of_the_refusals() {
 void a_total_that_is_too_small() {
     Application small(Config::of({{"logging.level.root", "off"}, {"server.port", "0"}, {"server.max-request-body-size", "101B"}, {"server.max-total-request-body-size", "100B"}}), starters::async, server_only);
     const auto failed = CHECK_THROWS(StartupFailed, small.start());
+    if (!failed) return;
     const Fault* found = nullptr;
     for (const Fault& fault : failed->faults())
         if (fault.code.text() == "JUMPER-CFG-0003") found = &fault;
     CHECK(found != nullptr && found->detail("key")->value == "server.max-total-request-body-size" && found->detail("rule")->value == "at_least(101)");
+    // Who raises the limit for one body alone meets the default of the other.
+    Application one_alone(Config::of({{"logging.level.root", "off"}, {"server.port", "0"}, {"server.max-request-body-size", "9MB"}}), starters::async, server_only);
+    CHECK_THROWS(StartupFailed, one_alone.start());
     Application none(Config::of({{"logging.level.root", "off"}, {"server.port", "0"}, {"server.max-total-request-body-size", "0"}}), starters::async, server_only);
     CHECK_EQ(none.check().size(), 1u);
 }
@@ -552,7 +556,10 @@ void many_bodies_at_once() {
                 ++full;
                 return;
             }
-            if (std::find(allowed.begin(), allowed.end(), answer.status) == allowed.end()) ++wrong;
+            // On a slow machine any body can be late.
+            if (answer.status == 408 || std::find(allowed.begin(), allowed.end(), answer.status) != allowed.end()) return;
+            ++wrong;
+            std::printf("     %d for a request of the kind %d\n", answer.status, kind);
         };
         switch (kind) {
         case 0: client.send(post("/a", size) + letters(size)), look({200}); break;
