@@ -20,6 +20,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstddef>
 #include <deque>
 #include <functional>
 #include <memory>
@@ -37,6 +38,8 @@ struct hikari_settings {
 struct datasource_settings {
     std::string url, username, password;
     hikari_settings hikari;
+    std::size_t max_answer_size = std::size_t{10} << 20;
+    SqlAddress address() const; // What a driver gets.
 };
 constexpr auto describe(type<hikari_settings>) {
     return fields(field<&hikari_settings::maximum_pool_size>("The most connections that are open at one time.", at_least(1), at_most(10000)),
@@ -45,7 +48,8 @@ constexpr auto describe(type<hikari_settings>) {
 constexpr auto describe(type<datasource_settings>) {
     return fields(field<&datasource_settings::url>("Where the database is: postgresql://localhost:5432/shop", required, not_blank),
                   field<&datasource_settings::username>("Who logs in."), field<&datasource_settings::password>("The password. Set it from the environment.", secret),
-                  field<&datasource_settings::hikari>("The pool of connections."));
+                  field<&datasource_settings::hikari>("The pool of connections."),
+                  field<&datasource_settings::max_answer_size>("The most that the answer to one statement may hold, as the driver counts it.", bytes, at_least(1024)));
 }
 // What the library fixes. A test of the pool has shorter ones.
 struct sql_pool_times {

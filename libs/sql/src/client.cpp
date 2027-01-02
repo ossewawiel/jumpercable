@@ -39,7 +39,7 @@ told tell(Kind kind) {
     }
     return {codes::database_failed, "the database reports a failure"};
 }
-[[noreturn]] void failed(const SqlFailure& failure, const std::optional<std::chrono::nanoseconds>& limit) {
+[[noreturn]] void failed(const sql_pool& pool, const SqlFailure& failure, const std::optional<std::chrono::nanoseconds>& limit) {
     const told what = tell(failure.kind);
     std::vector<Fault::Detail> details;
     const auto add = [&details](const char* name, const std::string& value) {
@@ -51,7 +51,12 @@ told tell(Kind kind) {
     add("said", failure.said);
     add("answered", failure.answered ? "yes" : "no");
     if (limit && failure.kind == Kind::timeout) add("limit", duration_text(*limit));
-    throw sql_fault(what.code, what.reason + (failure.said.empty() ? std::string(".") : ": " + failure.said), std::move(details), failure.fix);
+    std::string fix = failure.fix;
+    if (failure.kind == Kind::answer_too_large) {
+        add("limit", std::to_string(pool.settings.max_answer_size));
+        if (fix.empty()) fix = "write `limit` in the statement, or raise jumper.datasource.max-answer-size";
+    }
+    throw sql_fault(what.code, what.reason + (failure.said.empty() ? std::string(".") : ": " + failure.said), std::move(details), std::move(fix));
 }
 
 // What a kept connection does not take, before anything is sent.
@@ -125,7 +130,7 @@ Task<std::shared_ptr<const sql_result>> sql_run_later(sql_call call) {
         job->text = std::move(sent.text);
         job->values = std::move(sent.values);
         co_await pool.run(job, held->connection, until, mine.begun);
-        if (job->gone) failed(sql_failure(Kind::lost_connection, false, "the other side had closed it"), {});
+        if (job->gone) failed(pool, sql_failure(Kind::lost_connection, false, "the other side had closed it"), {});
     } else {
         // A connection that was closed while nobody used it costs the caller nothing: nothing was sent, and there are others.
         do {
@@ -139,7 +144,7 @@ Task<std::shared_ptr<const sql_result>> sql_run_later(sql_call call) {
     }
     if (job->not_sent) throw pool.found_none(began);
     if (job->thrown) std::rethrow_exception(std::move(job->thrown));
-    if (job->result->answer.failure) failed(*job->result->answer.failure, limit);
+    if (job->result->answer.failure) failed(pool, *job->result->answer.failure, limit);
     if (job->left_open)
         misused("transaction_left_open", "a statement of the client opened a transaction, and the pool undid it.", "keep a connection: jumper::SqlConnection one = db.connection();");
     co_return std::shared_ptr<const sql_result>(std::move(job->result));

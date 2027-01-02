@@ -4,6 +4,7 @@
 #include "postgres/src/driver.hpp"
 #include "postgres/src/values.hpp"
 
+#include "async/src/engine.hpp"
 #include "check.hpp"
 #include "fake_server.hpp"
 
@@ -127,7 +128,9 @@ struct loops_only {
     template <class T> T wait(Task<T> task) { return app.component<EventLoops>().wait(std::move(task)); }
     Application app;
 };
-SqlAddress at(const fake::server& server) { return {"postgresql://127.0.0.1:" + std::to_string(server.port()) + "/shop?sslmode=disable&application_name=a%20test", "o'neil", password}; }
+SqlAddress at(const fake::server& server) {
+    return {"postgresql://127.0.0.1:" + std::to_string(server.port()) + "/shop?sslmode=disable&application_name=a%20test", "o'neil", password, std::size_t{64} << 20};
+}
 
 // Opens one, and hands it to the function, all on one loop.
 template <class F> auto with_session(const fake::server& server, F function) {
@@ -203,35 +206,46 @@ void each_text_is_prepared_once() {
 void a_plan_that_the_server_lost() {
     static std::atomic<int> asked = 0; // An awaiting lambda captures nothing.
     std::atomic<char> state = 'I';
+    std::atomic<const char*> lost = "\"jumper_1\"";
     fake::server server([&](fake::peer& one, const std::string& text, const std::vector<std::string>& given) {
-        if (++asked == 1) one.send(fake::failure("26000", "prepared statement does not exist") + fake::ready(state == 'T' ? 'E' : 'I'));
+        if (++asked == 1) one.send(fake::failure("26000", std::string("prepared statement ") + lost.load() + " does not exist") + fake::ready(state == 'T' ? 'E' : 'I'));
         else one.send(message('2', "") + fake::message('C', fake::text("BEGIN")) + fake::ready(state));
         static_cast<void>(text);
         static_cast<void>(given);
     });
     CHECK(!one_statement(server, "select").failure);
     CHECK_EQ(server.prepares.load(), 2);
-    // Inside a transaction the failure has ended the work before it too. So nothing is tried again.
-    state = 'T';
+    // Another name is a statement that the caller himself wanted to run.
+    asked = 0, lost = "\"jumper_12\"";
+    CHECK(one_statement(server, "select").failure);
+    CHECK_EQ(server.prepares.load(), 3);
+    // Inside a transaction the failure has ended the work before it too. So nothing is tried again, and the next use prepares.
+    lost = "\"jumper_2\"", state = 'T';
     asked = 1;
     const SqlAnswer second = with_session(server, [](SqlSession& on) -> Task<SqlAnswer> {
         co_await on.run("begin", {});
         asked = 0;
-        co_return co_await on.run("select", {});
+        SqlAnswer refused = co_await on.run("select", {});
+        CHECK(!(co_await on.run("select", {})).failure);
+        co_return refused;
     });
     CHECK(second.failure && second.failure->sqlstate == "26000");
     CHECK(second.after == After::failed_transaction);
+    CHECK_EQ(server.prepares.load(), 6);
 }
 void more_texts_than_a_connection_keeps() {
     fake::server server(an_answer);
     with_session(server, [](SqlSession& on) -> Task<int> {
-        for (int turn = 0; turn < 260; ++turn) co_await on.run("select " + std::to_string(turn), {});
-        const SqlAnswer again = co_await on.run("select 0", {});
-        CHECK(!again.failure);
+        for (int turn = 0; turn < 256; ++turn) co_await on.run("select " + std::to_string(turn), {});
+        co_await on.run("select 0", {});
+        co_await on.run("select 256", {}); // `select 1` was unused longest.
+        co_await on.run("select 0", {});
+        co_await on.run("select 1", {});
         co_return 0;
     });
-    CHECK_EQ(server.runs.load(), 261);
-    CHECK_EQ(server.prepares.load(), 260); // The last four have no name, and are not kept.
+    CHECK_EQ(server.runs.load(), 260);
+    CHECK_EQ(server.prepares.load(), 258);
+    CHECK((server.closed() == std::vector<std::string>{"jumper_2", "jumper_3"}));
 }
 
 void a_server_that_lies() {
@@ -286,7 +300,7 @@ void an_answer_without_end() {
         for (;;) to.send(many);
     });
     const SqlAnswer answer = one_statement(server, "select");
-    CHECK(answer.failure && answer.failure->kind == Kind::statement_refused);
+    CHECK(answer.failure && answer.failure->kind == Kind::answer_too_large && !answer.failure->answered);
     CHECK(answer.after == After::lost);
     CHECK(answer.rows.empty());
 }
@@ -300,7 +314,7 @@ void large_rows_stop_at_the_limit() {
         to.send(message('C', fake::text("SELECT 250")) + fake::ready());
     });
     const SqlAnswer answer = one_statement(server, "select");
-    CHECK(answer.failure && answer.failure->kind == Kind::statement_refused && answer.after == After::lost);
+    CHECK(answer.failure && answer.failure->kind == Kind::answer_too_large && answer.after == After::lost);
     CHECK(sent < 75); // 32 rows are 64 MB. The rest is in one piece of the client library, and in the system.
 }
 // A row costs memory of its own, also when it has no column.
@@ -314,7 +328,7 @@ void rows_without_a_column_stop_at_the_limit() {
         to.send(message('C', fake::text("SELECT 6000000")) + fake::ready());
     });
     const SqlAnswer answer = one_statement(server, "select");
-    CHECK(answer.failure && answer.failure->kind == Kind::statement_refused && answer.after == After::lost);
+    CHECK(answer.failure && answer.failure->kind == Kind::answer_too_large && answer.after == After::lost);
     CHECK(answer.rows.empty());
     CHECK(sent < 60); // 2.8 million rows are 64 MB.
 }
@@ -365,6 +379,54 @@ void a_request_to_give_up() {
     // A server that takes the request and does not close: nobody knows whether it is still on its way.
     server.cancel_hangs = true;
     CHECK_THROWS(DeadlineExceeded, with_session(server, [](SqlSession& on) { return with_timeout(50ms, on.give_up()); }));
+}
+// The pool may ask from another thread, while the client library works on the rows. The sanitizer for threads looks at it.
+void a_request_to_give_up_from_another_thread() {
+    std::atomic<fake::server*> itself = nullptr;
+    fake::server server([&](fake::peer& to, const std::string&, const std::vector<std::string>&) {
+        const int before = itself.load()->cancels;
+        to.send(message('2', "") + fake::columns({{"t", 25}}));
+        while (itself.load()->cancels == before) to.send(fake::row({"some text"}));
+        to.send(fake::failure("57014", "canceling statement due to user request") + fake::ready());
+    });
+    itself = &server;
+    Application app(Config::of({{"logging.level.root", "off"}, {"jumper.async.loops", "2"}}), starters::async);
+    app.start();
+    EventLoops& loops = app.component<EventLoops>();
+    TaskScope work(loops);
+    const auto on_loop = [&](std::size_t loop, Task<> task) { CHECK(inner::start_in(work, std::move(task), *loops.state().loops[loop])); };
+    SqlOpened opened;
+    Completion<> is_open;
+    on_loop(0, [](SqlAddress address, SqlOpened& into, Completion<> done) -> Task<> {
+        inner::postgres_driver driver;
+        into = co_await driver.open(std::move(address));
+        done.complete();
+    }(at(server), opened, is_open));
+    loops.wait([](Completion<> done) -> Task<> { co_await done.wait(); }(is_open));
+    CHECK(opened.session);
+    for (int turn = 0; turn < 20 && opened.session; ++turn) {
+        SqlAnswer answer;
+        bool taken = false;
+        Completion<> ended, asked;
+        on_loop(0, [](SqlSession& on, SqlAnswer& into, Completion<> done) -> Task<> {
+            into = co_await on.run("select", {});
+            done.complete();
+        }(*opened.session, answer, ended));
+        on_loop(1, [](SqlSession& on, bool& into, Completion<> done) -> Task<> {
+            co_await sleep_for(2ms);
+            into = co_await on.give_up();
+            done.complete();
+        }(*opened.session, taken, asked));
+        loops.wait([](Completion<> one, Completion<> other) -> Task<> {
+            co_await one.wait();
+            co_await other.wait();
+        }(ended, asked));
+        CHECK(taken);
+        CHECK(answer.failure && answer.failure->kind == Kind::timeout && answer.after == After::idle);
+    }
+    opened.session.reset(); // Nothing runs on it any more.
+    work.stop(1s);
+    app.stop();
 }
 void a_connection_that_closed_while_idle() {
     std::atomic<int> says = 0;
@@ -495,6 +557,7 @@ int main(int argc, char** argv) {
                        {"a stream is refused", a_stream_is_refused},
                        {"a server that hangs in a row", a_server_that_hangs_in_a_row},
                        {"a request to give up", a_request_to_give_up},
+                       {"a request to give up from another thread", a_request_to_give_up_from_another_thread},
                        {"a connection that closed while idle", a_connection_that_closed_while_idle},
                        {"logins that fail", logins_that_fail},
                        {"the plain password", the_plain_password},

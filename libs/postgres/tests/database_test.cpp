@@ -182,16 +182,222 @@ void prepared_once_for_each_connection() {
     const auto kept = [&] { return one.db().sql("select count(*) from pg_prepared_statements where statement like 'select ''counted''%'").query<long long>().single(); };
     CHECK_EQ(kept(), 1);
     CHECK_EQ(one.db().sql("select generic_plans + custom_plans from pg_prepared_statements where statement like 'select ''counted''%'").query<long long>().single(), 4);
-    // The price of a kept connection: `discard all` forgets them.
+    // A kept connection that goes back keeps them too.
     { const SqlConnection back = one.db().connection(); }
     CHECK(soon([&] { return one.numbers().in_use == 0; }));
-    CHECK_EQ(kept(), 0);
+    one.db().sql("select 'counted', :n").param("n", 4).update();
+    CHECK_EQ(one.db().sql("select generic_plans + custom_plans from pg_prepared_statements where statement like 'select ''counted''%'").query<long long>().single(), 5);
     // A table that changes its columns takes the plan away. The caller does not notice.
     one.db().sql("select * from jumper_test.lines").update();
     one.db().sql("alter table jumper_test.lines add column more int").update();
     one.db().sql("select * from jumper_test.lines").update();
     one.db().sql("deallocate all").update(); // And so does a server that forgets them, such as one behind a proxy.
     CHECK_EQ(one.count(), 2);
+}
+// A text from quotes has no way to hold a number, so a test that needs many texts joins digits.
+Sql digits(int number) {
+    static constexpr Sql all[] = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9"};
+    const Sql last = all[number % 10];
+    return number < 10 ? last : digits(number / 10) + last;
+}
+long long times_prepared(const SqlConnection& on, std::string_view text) {
+    return on.sql("select count(*) from pg_prepared_statements where statement = :text").param("text", text).query<long long>().single();
+}
+void one_text_more_than_a_connection_keeps() {
+    program one;
+    const SqlConnection kept = one.db().connection();
+    const auto all = [&] { return kept.sql("select count(*) from pg_prepared_statements").query<long long>().single(); };
+    const auto select = [&](int number) { return kept.sql(Sql{"select "} + digits(number)).query<int>().single(); };
+    all();
+    times_prepared(kept, "");
+    for (int number = 0; number < 254; ++number) CHECK_EQ(select(number), number);
+    CHECK_EQ(all(), 256);
+    times_prepared(kept, "");
+    select(0);
+    CHECK_EQ(select(254), 254); // The 257th. `select 1` was unused longest.
+    CHECK_EQ(all(), 256);
+    CHECK_EQ(times_prepared(kept, "select 1"), 0);
+    CHECK_EQ(times_prepared(kept, "select 0") + times_prepared(kept, "select 2") + times_prepared(kept, "select 254"), 3);
+    CHECK_EQ(select(1), 1);
+    CHECK_EQ(all(), 256);
+}
+void a_table_that_changes() {
+    program one;
+    const SqlConnection kept = one.db().connection();
+    static constexpr Sql read{"select * from jumper_test.lines"};
+    auto change = [&, number = 0]() mutable { one.db().sql(Sql{"alter table jumper_test.lines add column c"} + digits(++number) + " int").update(); };
+    kept.sql(read).update();
+    change();
+    kept.sql(read).update(); // Outside a transaction the caller sees nothing.
+    CHECK_EQ(times_prepared(kept, read.text()), 1); // The old one is closed.
+    change();
+    kept.sql("begin").update();
+    CHECK_EQ(why([&] { kept.sql(read).update(); }), "JUMPER-SQL-0013 0A000");
+    kept.sql("rollback").update();
+    kept.sql("begin").update();
+    kept.sql(read).update(); // One failed transaction, and no more.
+    kept.sql("commit").update();
+    CHECK_EQ(times_prepared(kept, read.text()), 1);
+}
+void statements_that_somebody_removed() {
+    program one;
+    const SqlConnection kept = one.db().connection();
+    static constexpr Sql read{"select 'mine'"}, unseen{"do $$ begin execute 'deallocate all'; end $$"}, again{"do $$ begin execute 'deallocate all'; end; $$"};
+    kept.sql(read).update();
+    kept.sql("deallocate all").update();
+    kept.sql(read).update();
+    // The driver reads the command, so it knows inside a transaction too.
+    kept.sql("begin").update();
+    kept.sql("deallocate all").update();
+    kept.sql(read).update();
+    kept.sql("commit").update();
+    // Nobody tells it what a block does. Then the database refuses the kept statement.
+    kept.sql(unseen).update();
+    kept.sql(read).update();
+    kept.sql("begin").update();
+    kept.sql(read).update();
+    kept.sql(again).update(); // Another text, because the first block removed its own statement too.
+    CHECK_EQ(why([&] { kept.sql(read).update(); }), "JUMPER-SQL-0013 26000");
+    kept.sql("rollback").update();
+    kept.sql("begin").update();
+    kept.sql(read).update();
+    kept.sql("rollback").update(); // The `commit` from above is gone as well, and would cost a transaction of its own.
+    CHECK_EQ(times_prepared(kept, read.text()), 1);
+}
+// The same two codes from inside a function: it has run, so nothing is sent again.
+void refusals_from_inside_a_function() {
+    program one;
+    one.db().sql("create table jumper_test.calls (n int)").update();
+    one.db().sql("create sequence jumper_test.runs").update();
+    one.db().sql("create function jumper_test.refuses(code text) returns int language plpgsql as "
+                 "$$ begin perform nextval('jumper_test.runs'); raise exception 'prepared statement \"jumper_1\" does not exist' using errcode = code; end $$").update();
+    one.db().sql("create function jumper_test.runs_text(what text) returns int language plpgsql as $$ begin perform nextval('jumper_test.runs'); execute what; return 1; end $$").update();
+    one.db().sql("create procedure jumper_test.half(what text) language plpgsql as $$ begin insert into jumper_test.calls values (1); commit; execute what; end $$").update();
+    const SqlConnection kept = one.db().connection();
+    const auto runs = [&] { return one.db().sql("select case when is_called then last_value else 0 end from jumper_test.runs").query<long long>().single(); };
+    for (const std::string code : {"26000", "0A000"}) {
+        const long long before = runs();
+        CHECK_EQ(why([&] { kept.sql("select jumper_test.refuses(:code)").param("code", code).update(); }), "JUMPER-SQL-0013 " + code);
+        CHECK_EQ(runs(), before + 1);
+    }
+    kept.sql("prepare by_hand as select * from jumper_test.lines").update();
+    one.db().sql("alter table jumper_test.lines add column more int").update();
+    for (const auto& [text, code] : {std::pair<Sql, std::string>{Sql{"execute nobody"}, "26000"}, {Sql{"execute by_hand"}, "0A000"}}) {
+        const long long before = runs(), rows = one.db().sql("select count(*) from jumper_test.calls").query<long long>().single();
+        CHECK_EQ(why([&] { kept.sql("select jumper_test.runs_text(:text)").param("text", text.text()).update(); }), "JUMPER-SQL-0013 " + code);
+        CHECK_EQ(runs(), before + 1);
+        CHECK_EQ(why([&] { kept.sql("call jumper_test.half(:text)").param("text", text.text()).update(); }), "JUMPER-SQL-0013 " + code);
+        CHECK_EQ(one.db().sql("select count(*) from jumper_test.calls").query<long long>().single(), rows + 1);
+        CHECK_EQ(why([&] { kept.sql(text).update(); }), "JUMPER-SQL-0013 " + code); // As the caller's own statement.
+    }
+}
+void what_a_caller_prepares_by_hand() {
+    program one({{"jumper.datasource.hikari.maximum-pool-size", "1"}});
+    const auto back = [&] { CHECK(soon([&] { return one.numbers().in_use == 0; })); };
+    const auto by_hand = [&] { return one.db().sql("select count(*) from pg_prepared_statements where name not like 'jumper%'").query<long long>().single(); };
+    const auto ours = [&] { return one.db().sql("select count(*) from pg_prepared_statements where name like 'jumper%'").query<long long>().single(); };
+    for (int caller = 0; caller < 3; ++caller) { // Each finds the name free.
+        {
+            const SqlConnection kept = one.db().connection();
+            kept.sql("select 'before'").update();
+            kept.sql("prepare q as select 42").update();
+            CHECK_EQ(kept.sql("execute q").query<int>().single(), 42);
+            CHECK_EQ(times_prepared(kept, "select 'before'"), 1);
+        }
+        back();
+        CHECK_EQ(ours(), 1); // The whole `discard all`: only the question itself is there.
+        CHECK_EQ(by_hand(), 0);
+    }
+    // After that, a reset keeps the statements again.
+    { const SqlConnection kept = one.db().connection(); }
+    back();
+    CHECK_EQ(ours(), 2);
+
+    { // Any `discard` or `deallocate` makes the driver forget at once. What PostgreSQL still holds goes at the reset.
+        const SqlConnection kept = one.db().connection();
+        kept.sql("select 'before'").update();
+        kept.sql("discard plans").update();
+        kept.sql("select 'before'").update();
+        CHECK_EQ(times_prepared(kept, "select 'before'"), 2);
+    }
+    back();
+    CHECK_EQ(ours(), 1);
+
+    // The two cases that the header names. No reset follows a statement of the client.
+    one.db().sql("prepare q as select 1").update();
+    CHECK_EQ(by_hand(), 1);
+    { const SqlConnection kept = one.db().connection(); }
+    back();
+    CHECK_EQ(by_hand(), 0);
+    {
+        const SqlConnection kept = one.db().connection();
+        kept.sql("do $$ begin execute 'prepare q as select 1'; end $$").update();
+    }
+    back();
+    CHECK_EQ(by_hand(), 1);
+}
+void what_a_reset_clears() {
+    program one({{"jumper.datasource.hikari.maximum-pool-size", "1"}});
+    one.db().sql("create sequence jumper_test.numbers cache 10").update();
+    one.db().sql("drop role if exists jumper_test_role").update();
+    one.db().sql("create role jumper_test_role").update();
+    const std::string me = one.db().sql("select session_user::text").query<std::string>().single();
+    const auto process = [&] { return one.db().sql("select pg_backend_pid()").query<int>().single(); };
+    const int before = process();
+    for (const Sql& who : {Sql{"set role jumper_test_role"}, Sql{"set session authorization jumper_test_role"}}) {
+        {
+            const SqlConnection kept = one.db().connection();
+            kept.sql("select 'kept'").update();
+            kept.sql("select nextval('jumper_test.numbers')").update();
+            kept.sql("select pg_advisory_lock(77)").update();
+            kept.sql("create temporary table mine (a int)").update();
+            kept.sql("declare rows cursor with hold for select 1").update();
+            kept.sql("listen news").update();
+            kept.sql("set statement_timeout = '1h'").update();
+            kept.sql("set DateStyle = 'German'").update();
+            kept.sql("set client_encoding = 'LATIN1'").update();
+            kept.sql(who).update();
+        }
+        CHECK(soon([&] { return one.numbers().in_use == 0; }));
+        CHECK_EQ(process(), before); // The same session.
+        CHECK_EQ(one.db().sql("select current_user || ' ' || session_user").query<std::string>().single(), me + " " + me);
+        CHECK_EQ(one.db().sql("select count(*) from pg_locks where locktype = 'advisory'").query<long long>().single(), 0);
+        CHECK_EQ(one.db().sql("select count(*) from pg_class where relname = 'mine'").query<long long>().single(), 0);
+        CHECK_EQ(one.db().sql("select count(*) from pg_cursors where name = 'rows'").query<long long>().single(), 0);
+        CHECK_EQ(one.db().sql("select count(*) from pg_listening_channels()").query<long long>().single(), 0);
+        CHECK_EQ(one.db().sql("show statement_timeout").query<std::string>().single(), "0");
+        CHECK_EQ(one.db().sql("show DateStyle").query<std::string>().single(), "ISO, YMD");
+        CHECK_EQ(one.db().sql("show client_encoding").query<std::string>().single(), "UTF8");
+        CHECK_EQ(why([&] { one.db().sql("select currval('jumper_test.numbers')").update(); }), "JUMPER-SQL-0014 55000");
+        CHECK_EQ(one.db().sql("select count(*) from pg_prepared_statements where statement = :text").param("text", "select 'kept'").query<long long>().single(), 1);
+    }
+    one.db().sql("drop role jumper_test_role").update();
+}
+// A row counts its bytes, 24 for itself and 64 for each column.
+void an_answer_at_the_limit() {
+    program one({{"jumper.datasource.hikari.maximum-pool-size", "1"}, {"jumper.datasource.max-answer-size", "1KB"}});
+    const auto process = [&] { return one.db().sql("select pg_backend_pid()").query<int>().single(); };
+    const auto ask = [&](const Sql& text, int size) { return why([&] { one.db().sql(text).param("n", size).update(); }, "limit"); };
+    struct question {
+        Sql text;
+        int fits;
+    };
+    for (const auto& [text, fits] : {question{"select repeat('x', :n)", 1024 - 24 - 64}, {"select null::text, repeat('x', :n), null::int", 1024 - 24 - 3 * 64},
+                                     {"select repeat('x', 40) from generate_series(1, :n)", 1024 / 128}, // Fewer than the 16 rows that are counted together.
+                                     {"select null::int from generate_series(1, :n)", 1024 / 88}}) {
+        const int before = process();
+        CHECK_EQ(ask(text, fits - 1), "(no failure)");
+        CHECK_EQ(ask(text, fits), "(no failure)");
+        CHECK_EQ(process(), before);
+        CHECK_EQ(ask(text, fits + 1), "JUMPER-SQL-0018 1024");
+        CHECK(process() != before); // That connection is gone, and another one is in its place.
+        CHECK_EQ(one.numbers().open, 1u);
+    }
+    CHECK_EQ(ask("select generate_series(1, :n)", 100000), "JUMPER-SQL-0018 1024");
+    CHECK_EQ(why([&] { one.db().sql("select repeat('x', 2000)").update(); }, "answered"), "JUMPER-SQL-0018 no");
+    const SqlConnection kept = one.db().connection();
+    CHECK_EQ(why([&] { kept.sql("select repeat('x', 2000)").update(); }, "answered"), "JUMPER-SQL-0018 no");
+    CHECK_EQ(why([&] { kept.sql("select 1").update(); }, "why"), "JUMPER-SQL-0004 lost");
 }
 void a_connection_that_the_server_ends() {
     program one;
@@ -325,6 +531,13 @@ int main(int argc, char** argv) {
                        {"a transaction", a_transaction},
                        {"what a kept connection leaves behind", what_a_kept_connection_leaves_behind},
                        {"prepared once for each connection", prepared_once_for_each_connection},
+                       {"one text more than a connection keeps", one_text_more_than_a_connection_keeps},
+                       {"a table that changes", a_table_that_changes},
+                       {"statements that somebody removed", statements_that_somebody_removed},
+                       {"refusals from inside a function", refusals_from_inside_a_function},
+                       {"what a caller prepares by hand", what_a_caller_prepares_by_hand},
+                       {"what a reset clears", what_a_reset_clears},
+                       {"an answer at the limit", an_answer_at_the_limit},
                        {"a connection that the server ends", a_connection_that_the_server_ends},
                        {"a statement that ends early", a_statement_that_ends_early},
                        {"an empty pool", an_empty_pool},

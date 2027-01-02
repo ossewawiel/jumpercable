@@ -4,6 +4,8 @@
 #include "socket.hpp"
 #include "values.hpp"
 
+#include "sql/src/statement.hpp"
+
 #ifndef _WIN32
 #include <cerrno>
 #include <netdb.h>
@@ -12,6 +14,7 @@
 
 #include <libpq-fe.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <memory>
 #include <new>
@@ -61,16 +64,15 @@ std::string field_of(const PGresult* from, int field) {
 
 class session final : public SqlSession {
 public:
-    // Of rows and columns, as the server sent them. An answer is read whole, so without a limit one statement could take
-    // the memory of the process. The headers of 0.1 have no word about it: see thin-slice.md.
-    static constexpr std::size_t largest_answer = std::size_t{64} << 20;
-    static constexpr std::size_t most_prepared = 256;
+    // postgres.hpp promises these three numbers. So a row and a column cost the same with every compiler.
+    static constexpr std::size_t most_prepared = 256, size_of_row = 24, size_of_column = 64;
 
     // How many rows the client library collects before the driver takes them and counts their size. One row comes whole,
     // whatever its size.
     static constexpr int rows_at_once = 16;
 
-    session(std::unique_ptr<watched_socket> socket, connection made) : socket_(std::move(socket)), connection_(std::move(made)) {
+    session(std::unique_ptr<watched_socket> socket, connection made, std::size_t largest_answer)
+        : socket_(std::move(socket)), connection_(std::move(made)), cancel_(PQcancelCreate(connection_.get())), largest_answer_(largest_answer) {
         // The client library drops a message that nobody asked for, and tells only this function.
         PQsetNoticeReceiver(connection_.get(), [](void* mine, const PGresult* notice) {
             if (field_of(notice, PG_DIAG_MESSAGE_PRIMARY).find("arrived from server while idle") != std::string::npos) static_cast<session*>(mine)->out_of_turn_ = true;
@@ -79,7 +81,7 @@ public:
     session(const session&) = delete;
     session& operator=(const session&) = delete;
 
-    // Sets what the login or `discard all` left otherwise. Nothing: every setting is right.
+    // Sets what the login or a reset left otherwise. Nothing: every setting is right.
     Task<std::optional<SqlFailure>> set_up() {
         struct setting {
             const char *name, *value;
@@ -120,42 +122,70 @@ public:
             std::string key(reinterpret_cast<const char*>(types.data()), types.size() * sizeof(Oid));
             key += text;
             auto known = prepared_.find(key);
-            if (known == prepared_.end() && prepared_.size() < most_prepared) {
+            if (known == prepared_.end()) {
+                if (prepared_.size() >= most_prepared)
+                    forget(std::min_element(prepared_.begin(), prepared_.end(), [](const auto& one, const auto& other) { return one.second.last_use < other.second.last_use; }));
+                while (!to_close_.empty()) { // The server takes this in a failed transaction too, and for a name that it does not have.
+                    if (PQsendClosePrepared(connection_.get(), to_close_.back().c_str()) == 0) co_return not_sent();
+                    SqlAnswer closed = co_await read_answer(0);
+                    if (closed.failure) co_return closed;
+                    to_close_.pop_back();
+                }
                 std::string name = "jumper_" + std::to_string(++last_name_);
                 if (PQsendPrepare(connection_.get(), name.c_str(), text.c_str(), count, types.data()) == 0) co_return not_sent();
-                SqlAnswer answer = co_await read_answer();
-                if (answer.failure) co_return answer;
-                known = prepared_.emplace(std::move(key), std::move(name)).first;
+                SqlAnswer answer = co_await read_answer(0);
+                if (answer.failure) {
+                    if (answer.failure->kind == Kind::timeout) to_close_.push_back(std::move(name)); // It may have come in the moment after.
+                    co_return answer;
+                }
+                known = prepared_.emplace(std::move(key), kept{std::move(name), 0}).first;
             }
-            const int sent = known == prepared_.end()
-                                 ? PQsendQueryParams(connection_.get(), text.c_str(), count, types.data(), places.data(), nullptr, nullptr, 0)
-                                 : PQsendQueryPrepared(connection_.get(), known->second.c_str(), count, places.data(), nullptr, nullptr, 0);
-            if (sent == 0) co_return not_sent();
-            SqlAnswer answer = co_await read_answer();
-            // The server lost the plan, or a table has other columns now. The statement did not run. Inside a transaction the
-            // failure has ended that too, so there the caller hears of it.
-            if (again || in_transaction || known == prepared_.end() || !plan_is_gone_) co_return answer;
-            prepared_.erase(known);
+            known->second.last_use = ++uses_;
+            if (PQsendQueryPrepared(connection_.get(), known->second.name.c_str(), count, places.data(), nullptr, nullptr, 0) == 0) co_return not_sent();
+            SqlAnswer answer = co_await read_answer(largest_answer_);
+            if (prepares_ != prepares::nothing) whole_reset_ = true; // The caller has changed what is prepared.
+            if (prepares_ == prepares::less) {
+                prepared_.clear();
+                to_close_.clear();
+                co_return answer;
+            }
+            if (!answer.failure || !is_refused(known->second.name, *answer.failure, text)) co_return answer;
+            forget(known);
+            // The statement did not run. Inside a transaction the failure has ended that too, so there the caller hears of it.
+            if (again || in_transaction) co_return answer;
         }
     }
 
     Task<bool> give_up() override {
-        const std::unique_ptr<PGcancelConn, end_cancel> request(PQcancelCreate(connection_.get()));
-        watched_socket socket; // Destroyed before the request, which closes it.
-        if (!request || PQcancelStart(request.get()) == 0) co_return false;
+        // This may run on another thread than the call that it ends. So it touches nothing but the request, which was made at
+        // the login: making one reads the connection.
+        PGcancelConn* const request = cancel_.get();
+        if (request == nullptr) co_return false;
+        struct ready_again {
+            PGcancelConn* of;
+            ~ready_again() { PQcancelReset(of); } // It closes the socket, and keeps what the next request needs.
+        } const at_the_end{request};
+        watched_socket socket; // Destroyed before that.
+        if (PQcancelStart(request) == 0) co_return false;
         for (PostgresPollingStatusType step = PGRES_POLLING_WRITING; step != PGRES_POLLING_OK;) {
             if (step == PGRES_POLLING_FAILED) co_return false;
-            co_await socket.ready(PQcancelSocket(request.get()), step == PGRES_POLLING_READING ? wanted::read : wanted::write);
+            co_await socket.ready(PQcancelSocket(request), step == PGRES_POLLING_READING ? wanted::read : wanted::write);
             socket.let_go(); // The next step may close the socket, and open another with the same number.
-            step = PQcancelPoll(request.get());
+            step = PQcancelPoll(request);
         }
         co_return true; // The server has closed the connection of the request.
     }
 
     Task<SqlAnswer> reset() override {
-        prepared_.clear(); // `discard all` forgets them.
-        SqlAnswer answer = co_await plain("discard all");
+        // `discard all` without `deallocate all` and `discard plans`, unless a caller has changed what is prepared (D-86).
+        SqlAnswer answer = co_await plain(whole_reset_ ? "discard all"
+                                                       : "close all; set session authorization default; reset all; unlisten *; select pg_advisory_unlock_all(); discard temp; discard sequences");
         if (answer.failure || answer.after != After::idle) co_return answer;
+        if (whole_reset_) {
+            prepared_.clear();
+            to_close_.clear();
+            whole_reset_ = false;
+        }
         if (auto failure = co_await set_up()) co_return failed(std::move(*failure), After::lost);
         co_return answer;
     }
@@ -189,7 +219,30 @@ private:
     // One statement of the driver's own, without values.
     Task<SqlAnswer> plain(std::string text) {
         if (PQsendQuery(connection_.get(), text.c_str()) == 0) co_return not_sent();
-        co_return co_await read_answer();
+        co_return co_await read_answer(0);
+    }
+
+    // What the driver keeps for one text.
+    struct kept {
+        std::string name;
+        std::uint64_t last_use;
+    };
+    using kept_ones = std::unordered_map<std::string, kept>;
+    void forget(kept_ones::iterator one) {
+        to_close_.push_back(std::move(one->second.name));
+        prepared_.erase(one);
+    }
+    // Whether the server refused the kept statement itself, before it began. The same codes also come from what a statement
+    // runs, and sending that again would do its work twice.
+    bool is_refused(std::string_view name, const SqlFailure& why, const std::string& text) const {
+        if (is_from_inside_) return false;
+        if (why.sqlstate == "26000") { // `execute` of a caller names another one.
+            const std::size_t at = why.said.find(name);
+            const std::size_t end = at + name.size();
+            return at != std::string::npos && (end == why.said.size() || why.said[end] < '0' || why.said[end] > '9');
+        }
+        // `execute` of a caller's own statement fails with the same words.
+        return has_other_columns_ && sql_first_word(postgres_driver{}.dialect(), text) != "execute";
     }
 
     After state() const noexcept {
@@ -202,9 +255,10 @@ private:
         }
     }
 
-    // Sends what is left of the statement, and reads the whole answer.
-    Task<SqlAnswer> read_answer() {
-        plan_is_gone_ = false;
+    // Sends what is left of the statement, and reads the whole answer. `largest` is in bytes, and 0 is no limit.
+    Task<SqlAnswer> read_answer(std::size_t largest) {
+        has_other_columns_ = is_from_inside_ = false;
+        prepares_ = prepares::nothing;
         PGconn* const on = connection_.get();
         static_cast<void>(PQsetChunkedRowsMode(on, rows_at_once)); // So a large answer stops at the limit, and does not hold the loop.
         for (int left = PQflush(on); left != 0; left = PQflush(on)) {
@@ -231,7 +285,7 @@ private:
             case PGRES_TUPLES_CHUNK:
             case PGRES_TUPLES_OK:
                 if (!take_rows(answer, one.get(), size)) co_return lost("the server sent something that is no value of its type");
-                if (size > largest_answer) co_return failed(failure(Kind::statement_refused, true, "the answer is larger than 64 MB. Ask for fewer rows with `limit`"), After::lost);
+                if (largest != 0 && size > largest) co_return failed(failure(Kind::answer_too_large, false, "the driver read no further"), After::lost);
                 count_rows(answer, one.get());
                 break;
             case PGRES_COPY_IN:
@@ -251,8 +305,10 @@ private:
         co_return answer;
     }
 
-    static void count_rows(SqlAnswer& answer, PGresult* from) {
+    void count_rows(SqlAnswer& answer, PGresult* from) {
         const std::string_view what = PQcmdStatus(from);
+        if (what == "PREPARE") prepares_ = prepares::more; // `PREPARE TRANSACTION` is another command.
+        if (what.starts_with("DEALLOCATE") || what.starts_with("DISCARD")) prepares_ = prepares::less;
         for (const std::string_view writes : {"INSERT ", "UPDATE ", "DELETE ", "MERGE "})
             if (what.starts_with(writes)) answer.affected = std::strtoll(PQcmdTuples(from), nullptr, 10);
     }
@@ -265,7 +321,7 @@ private:
         if (answer.columns.size() != static_cast<std::size_t>(columns)) return false;
         for (int row = 0; row < rows; ++row) {
             std::vector<SqlValue>& to = answer.rows.emplace_back(answer.columns.size());
-            size += sizeof(to) + answer.columns.size() * sizeof(SqlValue); // A row without a column costs memory too.
+            size += size_of_row + answer.columns.size() * size_of_column; // A row without a column costs memory too.
             for (int at = 0; at < columns; ++at) {
                 const SqlColumn& column = answer.columns[static_cast<std::size_t>(at)];
                 SqlValue& value = to[static_cast<std::size_t>(at)];
@@ -294,17 +350,23 @@ private:
         }
         made.kind = postgres_failure_kind(made.sqlstate);
         made.answered = made.sqlstate != "08007" && made.sqlstate != "40003";
-        plan_is_gone_ = made.sqlstate == "26000" || (made.sqlstate == "0A000" && field_of(from, PG_DIAG_SOURCE_FUNCTION) == "RevalidateCachedQuery");
+        has_other_columns_ = made.sqlstate == "0A000" && field_of(from, PG_DIAG_SOURCE_FUNCTION) == "RevalidateCachedQuery";
+        is_from_inside_ = !field_of(from, PG_DIAG_CONTEXT).empty(); // A function, a procedure and a `do` block say where they were.
         return made;
     }
 
     std::unique_ptr<watched_socket> socket_;
     connection connection_;
-    // Each text is prepared once on this connection, on its first use, and has a name from then on (section 1 of
-    // bench/README.md). The key is the types of the values and the text.
-    std::unordered_map<std::string, std::string> prepared_;
-    std::uint64_t last_name_ = 0;
-    bool plan_is_gone_ = false;
+    const std::unique_ptr<PGcancelConn, end_cancel> cancel_; // Only `give_up` uses it. Null: there was no memory.
+    const std::size_t largest_answer_;
+    // Each text is prepared on its first use, and has a name from then on. The key is the types of the values and the text.
+    kept_ones prepared_;
+    std::vector<std::string> to_close_; // Forgotten here, and the server may still hold them. They go before the next one comes.
+    std::uint64_t last_name_ = 0, uses_ = 0;
+    bool whole_reset_ = false; // A caller has changed what is prepared, so the next reset clears everything.
+    // Of the last answer.
+    enum class prepares : unsigned char { nothing, more, less } prepares_ = prepares::nothing;
+    bool has_other_columns_ = false, is_from_inside_ = false;
     bool out_of_turn_ = false; // The server said something that belongs to no statement.
 };
 
@@ -373,7 +435,7 @@ Task<SqlOpened> postgres_driver::open(SqlAddress address) {
         logs_in = logs_in || (PQstatus(on.get()) != CONNECTION_BAD && PQstatus(on.get()) >= CONNECTION_AWAITING_RESPONSE);
     }
     if (PQserverVersion(on.get()) < 90000 || PQsetnonblocking(on.get(), 1) != 0) co_return no_connection("login", "the server is no PostgreSQL that this driver knows");
-    auto made = std::make_unique<session>(std::move(socket), std::move(on));
+    auto made = std::make_unique<session>(std::move(socket), std::move(on), address.max_answer_size);
     if (auto wrong = co_await made->set_up()) co_return no_connection("login", wrong->said);
     co_return SqlOpened{std::move(made), std::nullopt};
 }

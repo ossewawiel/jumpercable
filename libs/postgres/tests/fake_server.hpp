@@ -128,6 +128,10 @@ public:
         const std::lock_guard lock(mutex_);
         return plain_;
     }
+    std::vector<std::string> closed() { // The names of the statements that the client let go.
+        const std::lock_guard lock(mutex_);
+        return closed_;
+    }
 
 private:
     void serve(peer& one) {
@@ -163,6 +167,14 @@ private:
                     auto [then, more] = one.next();
                     if (then == 'S') one.send(message('1', "") + ready());
                     else run(one, more, names); // Without a name: all in one.
+                } else if (type == 'C') {
+                    {
+                        const std::lock_guard lock(mutex_);
+                        closed_.emplace_back(what.c_str() + 1);
+                    }
+                    names.erase(what.c_str() + 1);
+                    while (one.next().first != 'S') {}
+                    one.send(message('3', "") + ready());
                 } else if (type == 'B') run(one, what, names);
             }
         } catch (const std::exception&) {}
@@ -196,7 +208,7 @@ private:
     std::atomic<bool> closing_{false};
     std::mutex mutex_;
     std::string startup_;
-    std::vector<std::string> plain_;
+    std::vector<std::string> plain_, closed_;
     std::list<peer> peers_;
     std::list<std::thread> threads_;
     statement answers_;

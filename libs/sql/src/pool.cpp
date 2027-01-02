@@ -33,6 +33,10 @@ void take_out(std::string& text, const std::string& hidden) {
 
 } // namespace
 
+SqlAddress datasource_settings::address() const {
+    return {url.starts_with("jdbc:") ? url.substr(5) : url, username, password, max_answer_size};
+}
+
 sql_pool::sql_pool(const datasource_settings& wanted, EventLoops& all, SqlDriver& behind, Logs& logs, sql_pool_times fixed)
     : settings(wanted), times(fixed), loops(all), engine(all.state()), driver(behind), dialect(behind.dialect()), log(logs.logger("jumper.sql")), work_(all) {
     if (dialect.marker != SqlDialect::Marker::dollar_number || dialect.backslash_escapes || dialect.backtick_names || dialect.hash_comments ||
@@ -47,9 +51,7 @@ sql_pool::~sql_pool() {
 // ---- The start and the stop.
 
 void sql_pool::start() {
-    SqlAddress address{settings.url, settings.username, settings.password};
-    if (address.url.starts_with("jdbc:")) address.url.erase(0, 5);
-    if (std::vector<Fault> faults = driver.check(address); !faults.empty())
+    if (std::vector<Fault> faults = driver.check(settings.address()); !faults.empty())
         throw Error(codes::datasource_refused, "no connection can be made from the settings under jumper.datasource.", std::move(faults));
     running_ = true;
     {
@@ -135,9 +137,7 @@ void sql_pool::check_that_it_runs() const {
 Task<> sql_pool::open_one() {
     SqlOpened opened;
     try {
-        SqlAddress address{settings.url, settings.username, settings.password};
-        if (address.url.starts_with("jdbc:")) address.url.erase(0, 5);
-        opened = co_await with_timeout(settings.hikari.connection_timeout, driver.open(std::move(address)));
+        opened = co_await with_timeout(settings.hikari.connection_timeout, driver.open(settings.address()));
     } catch (...) { opened.failure = failure_from(std::current_exception(), "no answer within " + duration_text(settings.hikari.connection_timeout)); }
     if (opened.session) {
         auto made = std::make_unique<sql_connection>(*this_loop());
