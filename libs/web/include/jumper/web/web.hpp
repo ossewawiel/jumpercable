@@ -45,7 +45,8 @@
 //   Every fault in the path, the query and the body of one request is found before the answer is sent: 400, as a
 //   problem with one entry in `errors` for each field. The entries come in the order of the handler's parameters, and
 //   inside a struct in the order of its field list. A value of the path has the name from its braces as its field.
-//   A body that is no JSON, or whose outermost value is of the wrong kind, gives 400 too, and has no entry.
+//   A body that is no JSON, a body over a limit of the reader (JUMPER-JSON-0005 for its nesting, JUMPER-JSON-0007 for
+//   the items of its lists), and a body whose outermost value is of the wrong kind give 400 too, and have no entry.
 //   Nothing of the request is thrown as an exception.
 //
 // What a handler returns:

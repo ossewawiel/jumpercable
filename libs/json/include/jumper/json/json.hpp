@@ -14,12 +14,13 @@
 //     is not written.
 //   - An empty std::optional is written as `null`. A field marked `secret` is written as `"******"`, to whoever
 //     gets the text: a struct that carries a secret to another service has a field without that mark.
-//   - A field marked `omit_empty` is left out, with its name, when it is an empty std::optional, an empty std::string or
-//     an empty std::vector, bytes too. A std::optional that holds an empty text or an empty list is written: it holds
-//     something. The mark looks at its own field, and not at the fields of a struct inside. A field that is also
-//     marked `secret` is always written, as `"******"`. The outermost value is always written. Reading does not look
-//     at the mark: by rule 4 below, the absent member keeps the default of the struct. So the field reads back as it
-//     was when that default is empty, and as the default when it is not.
+//   - A field marked `omit_empty` is left out, with its name, when it is an empty std::optional, an empty std::string
+//     or an empty std::vector, bytes too. A std::optional that holds an empty text or an empty list is written: it
+//     holds something. The mark looks at its own field, and not at the fields of a struct inside. A field that is also
+//     marked `secret` is always written, as `"******"`. The outermost value is always written. Reading does not look at
+//     the mark, and rule 4 below decides. A std::optional whose member is absent becomes empty, so it always reads back
+//     as it was. A text or a list whose member is absent keeps the default of the struct. So it reads back as it was
+//     when that default is empty, and as the default when it is not.
 //   - A whole number is written as its digits. A `float` or a `double` is written in the shortest form that reads back as
 //     the same value, and always with a fraction: `0.0`, `9.0003`. Not-a-number and infinity are written as `null`.
 //   - A duration is written as a text in ISO 8601: `"PT1M30S"`.
@@ -34,7 +35,8 @@
 //      a control character, a lone surrogate or a byte that is no UTF-8 in a text, a byte order mark, and a second value.
 //      It also refuses the escape `\u0000`, which RFC 8259 allows: no text that it gives holds a NUL.
 //   2. A value may sit inside `JsonLimits::nesting` lists and objects, and one more is refused. The lists of one text
-//      may hold `JsonLimits::list_items` items together, and one more is refused.
+//      may hold `JsonLimits::list_items` items together, and one more is refused. `Json::parse` counts each member of
+//      an object as an item too, because it keeps every member.
 //   3. A member is matched to a field by its name, exactly, after the escapes of the name are read: `"\u0069d"` is
 //      `id`. That decides what comes twice, too. A member that no field has is skipped, and it must still be JSON.
 //      When a member comes twice, the last one counts, as if the earlier ones were not there: an earlier one must be
@@ -88,12 +90,17 @@ namespace jumper {
 struct JsonLimits {
     /// How many lists and objects a value may sit inside. `[[1]]` has two around the 1. One more than this is refused.
     std::size_t nesting = 1000;
-    /// How many items the lists of one text may hold together. `[[1,2],[3]]` has five: two lists and three numbers.
-    /// One more than this is refused, when the reader comes to it. A list that no field has counts too: the limit
-    /// is one of the text, and not of the struct. The members of an object do not count.
+    /// How many items the lists of one text may hold together. `[[1,2],[3]]` has five: two lists and three numbers. One
+    /// more than this is refused, when the reader comes to it. A list that no field has counts too: the limit is one of
+    /// the text, and not of the struct. The members of an object do not count in `from_json`: a struct has a fixed
+    /// number of fields, and a member that no field has is not kept. `Json::parse` keeps every member, so there each
+    /// member counts as an item.
     /// Why it is there: an item is kept with the size of its type, whatever the text gave for it. A `{}` is three bytes
     /// with its comma, and it becomes a whole struct. So a list takes the items of the text times the size of an item,
     /// and a rule such as `size(1, 500)` does not help, because the rules are checked after the reading.
+    /// It holds for every text that is read, also for the answer of another service: `jumper::HttpClient` takes an
+    /// answer of 10MB, and `from_json` refuses a list of more than 10,000 items in it until the caller passes a larger
+    /// number.
     std::size_t list_items = 10000;
 };
 
