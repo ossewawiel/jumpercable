@@ -41,11 +41,10 @@
 //   - 0.1 calls `http://` addresses. An `https://` address throws jumper::Error with JUMPER-HTTP-0002.
 //
 // The server. It reads what anybody sends, so each rule here is a refusal or a limit. What the rules S1 to S7 and the
-// limits L1, L2, L4 and L8 refuse is refused before any code of the application runs. There is one exception: L8 counts
-// the items of a list when the library reads a body for a handler, which is after the middleware. The server answers
-// once, with a problem, as <jumper/web/web.hpp> describes it. Then it closes its sending side, drops what still arrives
-// for at most 2 seconds, and closes the connection: the client can read the refusal, and nothing after the refused
-// request is read as a second one:
+// limits L1, L2, L4 and L8 refuse is refused before any code of the application runs. The server answers once, with a
+// problem, as <jumper/web/web.hpp> describes it. Then it closes its sending side, drops what still arrives for at most
+// 2 seconds, and closes the connection: the client can read the refusal, and nothing after the refused request is read
+// as a second one:
 //   S1. The first line is `METHOD target HTTP/1.1` or `HTTP/1.0`, with one space between the parts, and the target begins
 //       with `/`: an address in full, `GET http://host/path`, and `*` are refused. A line ends with CR LF. A lone CR,
 //       a lone LF and a NUL are refused anywhere before the body. Each of these: 400. Another version: 505. One
@@ -95,20 +94,20 @@
 //       bodies together.
 //   L8. `server.max-total-request-body-size`, 8MB: the bodies of all requests that the server holds at one moment,
 //       together, in bytes after the chunks are joined. A body counts byte by byte as it arrives, with a
-//       `content-length` or in chunks. A chunk counts by the bytes that it carries, and not by its size line. Each item
-//       of a list that the library reads for a handler (L3) counts 64 bytes more: an item is kept with the size of its
-//       type, whatever the body gave for it. All of this counts until the work of the request has ended and the server
-//       has let go of the body. So it still counts after the client hung up, while a plain handler runs on, and it no
-//       longer counts while a client reads the answer. What does not fit in what is left: 503, with `retry-after: 1`.
-//       The server answers before it reads a body whose `content-length` is larger than what is left at that moment. L2
-//       is looked at first, so a body over both limits gets 413. The request is sound and the server is full, so a
-//       client may send it again. The 503 of L5 has no `retry-after`: its work may have been done. A request without a
-//       body always fits. The server logs a warning with JUMPER-HTTP-0005 when it begins to refuse, and then at most
-//       one every 10 seconds. A value smaller than L2 is refused at the start. What the limit does not do: a caller who
-//       sends 8MB, and holds back the last byte of each body, keeps the limit full for `server.body-timeout`. In that
-//       time every other body is refused, also one that was let in and is half read. And the limit counts the bodies,
-//       and not the copies that a program makes of them: a text that goes from a body into a field and on to a database
-//       is held several times while its handler runs.
+//       `content-length` or in chunks. A chunk counts by the bytes that it carries, and not by its size line. A body
+//       counts until the work of the request has ended and the server has let go of the body. So it still counts after
+//       the client hung up, while a plain handler runs on, and it no longer counts while a client reads the answer. A
+//       body that is refused, or that breaks off, stops counting at that moment, and what the server then drops does
+//       not count. What does not fit in what is left: 503, with `retry-after: 1`. The server answers before it reads a
+//       body whose `content-length` is larger than what is left at that moment. L2 is looked at first, so a body over
+//       both limits gets 413. The request is sound and the server is full, so a client may send it again. The 503 of L5
+//       has no `retry-after`: its work may have been done. A request without a body always fits. The server logs a
+//       warning with JUMPER-HTTP-0005 when it begins to refuse, and then at most one every 10 seconds. A value smaller
+//       than L2 is refused at the start. So a body of the size that L2 allows always fits in a server that holds no
+//       other body. What the limit does not do: a caller who sends 8MB, and holds back the last byte of each body,
+//       keeps the limit full for `server.body-timeout`. In that time every other body is refused, also one that was let
+//       in and is half read. And the limit counts the bodies, and not the copies that a program makes of them: a text
+//       that goes from a body into a field and on to a database is held several times while its handler runs.
 //   The time limits run on the clock of the application. A setting of 0 for a limit is refused at the start: no limit
 //   can be switched off, and each can be made larger.
 //
@@ -365,9 +364,9 @@ inline constexpr Code cannot_listen{"JUMPER-HTTP-0003"};
 /// that the library writes itself. Details: `what` (`method`, `url`, `status` or `header`), and `name` for a header.
 /// Never the value.
 inline constexpr Code cannot_be_sent{"JUMPER-HTTP-0004"};
-/// The bodies of the requests together are over `server.max-total-request-body-size`, and the server answers 503 to
-/// what does not fit. It is a warning in the log, and no call throws it. Details: `limit`, `held` (what the server
-/// counted at that moment, in bytes) and `refused` (the requests that it refused since the line before).
+/// The bodies of the requests together are over `server.max-total-request-body-size`, and the server answers 503 to a
+/// body that does not fit. It is a warning in the log, and no call throws it. Details: `limit`, `held` (the bytes of
+/// the bodies that the server held at that moment) and `refused` (the requests that it refused since the line before).
 inline constexpr Code bodies_over_limit{"JUMPER-HTTP-0005"};
 } // namespace codes
 

@@ -46,7 +46,8 @@ void mail_parts(jumper::StarterRegistry& starter) {
     starter.settings<MailSettings>("mail");
     // The function is a lambda that captures nothing. It takes each listed settings struct as const T&.
     // Only SmtpMailer reads these settings, so the check asks for it. When an application or a test brings a Mailer of
-    // its own, the default steps aside and is not present, and nobody is held to settings that nothing reads.
+    // its own, the default steps aside and is not present, and the check does not run. The struct is still bound there,
+    // and the rules of its field list still hold.
     starter.check(jumper::deps<MailSettings>{}, [](const MailSettings& mail) { return mail_faults(mail); }).when(jumper::present<SmtpMailer>());
     starter.add_default<shop::Mailer, SmtpMailer>(jumper::deps<MailSettings>{});
 }
@@ -62,8 +63,8 @@ inline constexpr jumper::Starter mail{"mail", mail_parts};
 // A value that breaks a rule of the field list, such as mail.port=0, comes first for this struct: the report has the
 // fault of the field and not this one, and the check runs after the repair. The checks of other structs still run.
 
-// 3. A test: `check()` builds nothing and opens nothing. A test that brings its own Mailer is not checked for the
-// settings of the default.
+// 3. A test: `check()` builds nothing and opens nothing. The check does not run in a test that replaces the default.
+// The struct is still bound there, and the rules of its field list still hold.
 class QuietMailer : public shop::Mailer {
 public:
     void send(const std::string&, const std::string&) override {}

@@ -486,7 +486,7 @@ constexpr SettingCondition profile(detail::text_in_quotes name) noexcept {
     return SettingCondition{{detail::condition_row::asks_kind::profile, name.get()}};
 }
 /// Holds when another component gives a T. It sees every module and every starter, whatever their order (APP-05).
-/// A default that stepped aside gives nothing, so it is not present.
+/// A default that stepped aside gives nothing. So it does not count, and only another component can make T present.
 template <class T> constexpr Condition present() noexcept {
     static_assert(detail::plain<T>, "jumper: write the plain type in present<...>(), without &, * or const");
     return Condition{{detail::condition_row::asks_kind::present, nullptr, nullptr, false, &detail::identity<T>}};
@@ -852,23 +852,25 @@ public:
     ///
     ///   - It runs at the start, and in `--jumper-check` and `Application::check()`: after the settings are bound, and
     ///     before any component is built (CLI-02). So it opens no port and no connection, and changes nothing. It may
-    ///     look at a file that a setting names. It does not wait.
+    ///     look at a file or a folder that a setting names. It does not wait.
     ///   - It runs only when the starter is on. For one struct, the faults of its field list come first (CFG-05): a
     ///     check that takes a struct whose binding gave a fault does not run, and it runs after the repair. A key under
-    ///     the prefix that the struct does not have is such a fault (CFG-04). The checks that take other structs still
-    ///     run, so one report can hold both kinds. No check reads a struct that is half bound.
+    ///     its prefix that nothing in the program knows counts as such a fault (CFG-04). The checks that take other
+    ///     structs still run, so one report can hold both kinds. No check reads a struct that is half bound.
     ///   - A struct that it lists and that nobody binds with `settings<T>(...)` is a fault of the wiring,
     ///     JUMPER-CTR-0001, as for a constructor that takes it.
     ///   - A check of settings that only a default uses takes `.when(jumper::present<C>())`, with the class C of that
-    ///     default. A default that stepped aside is not present. So a test that replaces the default is not held to
-    ///     settings that nothing reads.
+    ///     default. A default that stepped aside is not present. That needs a class C that only the default gives.
+    ///     Beside `add_default<C>()`, a replacement gives a C too, and the check still runs: write `add_default<I, C>`
+    ///     there. So the check does not run in a test that replaces the default. The struct is still bound there, and
+    ///     the rules of its field list still hold.
     ///   - Its faults stand in the same report as the faults of the wiring (CTR-05), each as the function wrote it. A
     ///     fault names the key in a detail, says what to set, and never holds the value of a secret field (CFG-07).
     ///   - An exception that leaves the function is one fault with JUMPER-CTR-0009, and the other checks still run. The
     ///     fault does not hold the text of the exception, which could hold a secret.
-    ///   - A starter may have several. They run in the order of their lines, and the checks of several starters in the
-    ///     order of the starters in the list in `main`. No check sees what another one found, so the order decides only
-    ///     the order of the faults. `.when(...)` after it gives one a condition of its own.
+    ///   - A starter may have several. The checks of several starters run in the order of the names of the starters,
+    ///     and those of one starter in the order of their lines. No check sees what another one found, so the order
+    ///     decides only the order of the faults. `.when(...)` after it gives one a condition of its own.
     template <class F, class... D, class Seen = detail::lists_of<D...>>
     AddedCheck check(deps<D...> settings, F, std::source_location at = std::source_location::current()) {
         return {to_, detail::add_check<F>(to_, at, Seen{}, settings)};
@@ -942,9 +944,9 @@ template <class... L> inline constexpr bool can_be_listed = (std::is_constructib
 } // namespace detail
 
 namespace codes {
-/// A component needs a type that nothing gives (CTR-02). Details: `wanted` (the type), `wanted_by` (the component, with its
-/// line), `related` (a replaced default, or a component that a condition kept away, with its line) and `starter` (the one
-/// that gives the type, when one is known).
+/// A component needs a type that nothing gives (CTR-02). Details: `wanted` (the type), `wanted_by` (the component, with
+/// its line, or the starter, with the line of its check), `related` (a replaced default, or a component that a
+/// condition kept away, with its line) and `starter` (the one that gives the type, when one is known).
 inline constexpr Code missing_component{"JUMPER-CTR-0001"};
 /// Two components give one needed type, and no tag chooses (CTR-03). Details: `wanted`, `wanted_by` with its line, and one
 /// `candidate` with its line for each.

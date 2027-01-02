@@ -1,8 +1,9 @@
 // Task: leave a field out of JSON when it is empty (WEB-04, D-89). The common case, a failure and a test.
 //
 // The writer writes every field of a list: an empty std::optional as `null`, an empty text as `""`, an empty list as
-// `[]`. An API that leaves such a member out marks the field `omit_empty`. Jackson calls this `NON_EMPTY`.
-// The mark is for writing. Reading needs none: a member that is absent keeps the default of the struct.
+// `[]`. An API that leaves such a member out marks the field `omit_empty`. On a text or a list Jackson calls this
+// `NON_EMPTY`, and on a std::optional `NON_NULL`. Reading does not look at the mark: a std::optional whose member is
+// absent becomes empty, and a text or a list keeps the default of the struct.
 #include <jumper/base/base.hpp>
 #include <jumper/json/json.hpp>
 

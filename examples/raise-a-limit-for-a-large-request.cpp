@@ -56,7 +56,7 @@ private:
 //     400 {"status":400,"title":"Bad Request","detail":"...","instance":"/imports"}
 //
 // All bodies together are over `server.max-total-request-body-size`. The request is sound, and the server is full, so the
-// answer is 503 and the client may send the request again:
+// answer is 503 with the header `retry-after: 1`, and the client may send the request again:
 //     503 {"status":503,"title":"Service Unavailable","instance":"/imports"}
 // The log has one warning when the refusing begins, and then at most one every ten seconds, with the count since the last one:
 //     WARN JUMPER-HTTP-0005: the request bodies together are over server.max-total-request-body-size  limit=8388608 held=8126464 refused=17

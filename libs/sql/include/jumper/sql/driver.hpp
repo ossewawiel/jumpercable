@@ -23,7 +23,8 @@
 //     the pool calls it while another call is in flight, and it may come from another thread, at the same moment. So a
 //     driver guards what `give_up` shares with the call in flight. The connection is such a thing: a client library may
 //     read it to make the object of a cancel request, as PostgreSQL's `PQcancelCreate` does. So a driver makes that
-//     object before the call, or guards the connection. A `give_up` has ended, by itself or cancelled by the pool,
+//     object before the call, or guards the connection, and never holds that guard while it waits for the database:
+//     `give_up` would wait for the call that it must end. A `give_up` has ended, by itself or cancelled by the pool,
 //     before the destructor of its session runs. `usable` is called only between calls.
 //   - It calls every function in work of its own, and never in the work of the caller. So no time limit and no
 //     cancellation of a request reaches a wait of a driver. jumper::Cancelled reaches a driver in two cases: an `open`
@@ -233,8 +234,9 @@ public:
     /// database made for it. Its header states how many it keeps, and what happens to one more. When the database says
     /// that a kept one is gone, or has other columns now, the driver forgets it, also inside a transaction. Outside a
     /// transaction it prepares again and sends the statement once more, and the caller sees nothing. A statement that a
-    /// caller prepared by hand does not reach the next caller, and the header of the driver names each case in which it
-    /// can. An answer with `idle` says that the session is put back. With any other answer the pool closes the session.
+    /// caller prepared by hand on a kept connection does not reach the next caller, and the header of the driver names
+    /// each case in which it can. An answer with `idle` says that the session is put back. With any other answer the
+    /// pool closes the session.
     /// The pool calls it for each kept connection that is given back, and only with no transaction open: where one
     /// is open, it sends `rollback` first. So a reset costs one round trip for each kept connection. It is not given up
     /// with `give_up`: after 5 seconds without an answer the pool cancels the call and destroys the session.

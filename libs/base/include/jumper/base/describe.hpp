@@ -220,8 +220,9 @@ inline constexpr detail::bytes_option bytes{};
 /// `NON_NULL`: one that holds an empty text is written. On a std::string or a std::vector it is Jackson's `NON_EMPTY`.
 /// Only the JSON writer uses it, and <jumper/json/json.hpp> says how such a field reads back. It is for a field that
 /// can be empty. A number, a bool, a time and a struct are always written, and the mark does not compile there. It does
-/// not compile beside `required`. On a std::string or a std::vector it does not compile beside a rule that refuses an
-/// empty value: `not_empty`, `not_blank`, or a `size` that begins above 0.
+/// not compile beside `required`, and not beside `secret`, which is always written. On a std::string or a std::vector
+/// it does not compile beside a rule that refuses an empty value: `not_empty`, `not_blank`, or a `size` that begins
+/// above 0.
 inline constexpr detail::omit_empty_option omit_empty{};
 /// A text or a list has at least one item, and a std::vector<std::byte> at least one byte.
 inline constexpr detail::content_rule not_empty{{detail::field_rule::check_kind::not_empty}};
@@ -466,6 +467,9 @@ template <auto Pointer, class... Options> consteval auto field(Options... option
                   "and a struct are always written. To leave one out, make the field a std::optional");
     static_assert(!omits || !(std::is_same_v<Options, detail::required_option> || ...),
                   "jumper: a field is required or omit_empty, and never both: what the writer leaves out, the reader then refuses");
+    static_assert(!omits || !(std::is_same_v<Options, detail::secret_option> || ...),
+                  "jumper: a secret field is always written, as \"******\", so omit_empty does nothing there: take one of the two away. Left "
+                  "out when it is empty, the field would tell whether a secret is set");
     constexpr bool holds_a_value = detail::is_optional<typename made::value>::value;
     static_assert(!omits || holds_a_value || !((std::is_same_v<Options, detail::content_rule> || std::is_same_v<Options, detail::text_rule>) || ...),
                   "jumper: omit_empty leaves an empty text or list out, and not_empty or not_blank refuses it when it is read back: take one of "

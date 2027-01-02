@@ -16,11 +16,11 @@
 //     gets the text: a struct that carries a secret to another service has a field without that mark.
 //   - A field marked `omit_empty` is left out, with its name, when it is an empty std::optional, an empty std::string
 //     or an empty std::vector, bytes too. A std::optional that holds an empty text or an empty list is written: it
-//     holds something. The mark looks at its own field, and not at the fields of a struct inside. A field that is also
-//     marked `secret` is always written, as `"******"`. The outermost value is always written. Reading does not look at
-//     the mark, and rule 4 below decides. A std::optional whose member is absent becomes empty, so it always reads back
-//     as it was. A text or a list whose member is absent keeps the default of the struct. So it reads back as it was
-//     when that default is empty, and as the default when it is not.
+//     holds something. The mark looks at its own field, and not at the fields of a struct inside. It does not compile
+//     beside `secret`: a secret field is always written, as `"******"`. The outermost value is always written. Reading
+//     does not look at the mark, and rule 4 below decides. A std::optional whose member is absent becomes empty, so it
+//     always reads back as it was. A text or a list whose member is absent keeps the default of the struct. So it reads
+//     back as it was when that default is empty, and as the default when it is not.
 //   - A whole number is written as its digits. A `float` or a `double` is written in the shortest form that reads back as
 //     the same value, and always with a fraction: `0.0`, `9.0003`. Not-a-number and infinity are written as `null`.
 //   - A duration is written as a text in ISO 8601: `"PT1M30S"`.

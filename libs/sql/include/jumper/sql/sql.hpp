@@ -1,7 +1,7 @@
 // jumper-sql: plain SQL on a database, through one bounded pool of connections. One include for a program that uses a
 // database. The author of a driver includes <jumper/sql/driver.hpp> too, and so does a test that puts a driver of its
 // own in the place of the real one. The driver for PostgreSQL is <jumper/postgres/postgres.hpp>.
-// Contracts: DATA-01 to DATA-05, CTX-05, the database half of CLI-02. Records: D-67 to D-71, D-74, D-87.
+// Contracts: DATA-01 to DATA-05, CTX-05, the database half of CLI-02. Records: D-67 to D-71, D-74, D-86, D-87.
 //
 //     struct Owner { long long id = 0; std::string last_name; std::optional<std::string> city; };   // with a field list
 //
@@ -846,9 +846,9 @@ public:
     ///     capital letters before the word do not count.
     ///   - A statement that leaves a transaction open, such as `begin`, throws JUMPER-SQL-0004 (`why` is
     ///     `transaction_left_open`), and the pool undoes that transaction.
-    /// The library cannot see the rest: `select set_config(...)`, a lock of the session and a temporary table stay
-    /// where they were made. All of these belong on a kept connection, which is put back as it was when it is given
-    /// back: `jumper::SqlConnection one = db.connection();`.
+    /// The library cannot see the rest: `select set_config(...)`, a `prepare`, a lock of the session and a temporary
+    /// table stay where they were made. All of these belong on a kept connection, which is put back as it was when it
+    /// is given back: `jumper::SqlConnection one = db.connection();`.
     SqlStatement sql(Sql text) const { return SqlStatement{detail::sql_call{state_, nullptr, text, {}}}; }
     /// Takes one connection out of the pool, and waits for one as a statement does.
     SqlConnection connection() const { return SqlConnection{detail::sql_take(*state_)}; }
