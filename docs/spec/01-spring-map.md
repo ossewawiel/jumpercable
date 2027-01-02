@@ -358,3 +358,21 @@ Nobody ran them: a behaviour that is read from code can differ when it runs. A c
 | A `byte[]` in a setting gets the bytes of the characters of the text (D-83, B-4). So does one in a request parameter † | 3.7 | Change | Base64 in a setting. A query reads no bytes: such a struct does not compile | D-83 |
 | `@Size` and `@NotEmpty` on an array count its elements (D-83, V-1) | 3.7 | Keep | `size(1, 30)` and `not_empty` count the bytes of a `std::vector<std::byte>` | D-83 |
 | `@Past`, `@Future` and their two relatives on an `Instant` (D-83, V-2) | 3.7 | Drop | No rule for a moment in time in 0.1. The handler compares with `jumper::Clock` | D-83 |
+
+Issue #26 proposed these rows with the records D-85 to D-89, on 2027-01-02, with the header changes after the thin slice. Every row is a proposal
+until the owner closes its record. The defaults of Tomcat are from Spring Boot's list of properties
+(<https://docs.spring.io/spring-boot/appendix/application-properties/index.html>, read on 2027-01-02). A claim with † is from memory.
+
+| Spring | Section | Verdict | Jumpercable | Record |
+|---|---|---|---|---|
+| `server.tomcat.threads.max`, 200: the threads that serve requests, on every machine | 3.7 | Change | `jumper.async.plain.threads`, 0: 20 for each processor that the program may use, and 200 at most. From 10 processors on it is Spring's number | D-85 |
+| A request that finds every thread at work waits, and the queue of the pool has no bound: `server.tomcat.threads.max-queue-capacity`, 2147483647 | 3.7 | Change | `jumper.async.plain.queue`, 1000. One more gets 503. A request in the queue ends with `server.request-timeout` | D-85 |
+| HikariCP puts a connection back without `discard all` †. PostgreSQL's JDBC driver keeps a statement prepared for the life of the connection, from its fifth use on † | 3.9 | Change | A connection that was kept goes back with every part of `discard all` but `deallocate all` and `discard plans`. So the settings, locks and temporary tables of a caller are gone, which Spring does not promise, and the prepared statements stay, as in Spring | D-86 |
+| No limit for the bodies of all requests together † | 3.7 | Change | `server.max-total-request-body-size`, 8MB. A body that does not fit gets 503 | D-87 |
+| Jackson does not limit the items of a list by default † | 3.7 | Change | `server.max-json-list-items`, 10000, for the lists of one body together. One more gets 400 | D-87 |
+| No limit for the size of the result of a statement. `spring.jdbc.template.max-rows` counts rows, and is off by default † | 3.9 | Change | `jumper.datasource.max-answer-size`, 10MB. A larger answer fails with JUMPER-SQL-0018 | D-87 |
+| `otel.bsp.max.queue.size`, 2048, counts spans | 3.13 | Change | The same setting, and at most 8MB of texts of attributes in the queue. What is over is dropped and counted | D-87 |
+| A starter checks its properties in a bean: a rule of Bean Validation on a properties class, or code in a constructor, with a `FailureAnalyzer` for the report †. It runs at the start | 3.3 | Change | `starter.check(...)`: a function from bound settings to faults. It runs before anything is built, also in `--jumper-check` | D-88 |
+| `@JsonInclude(JsonInclude.Include.NON_EMPTY)` on a field: null, an absent `Optional`, an empty text and an empty collection are left out (D-89, section 1) | 3.7 | Keep | The mark `omit_empty` in the field list. On a number or a bool it does not compile, where Jackson writes the value | D-89 |
+| `@JsonInclude` on a class, and `spring.jackson.default-property-inclusion` for every field † | 3.7 | Drop | Not in 0.1. Each field carries its own mark | D-89 |
+| `NON_NULL`, `NON_ABSENT` and `NON_DEFAULT` | 3.7 | Drop | Not in 0.1. A field that is null is written as `null`, unless it has `omit_empty` | D-89 |

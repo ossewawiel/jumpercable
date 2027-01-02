@@ -4,7 +4,8 @@ Status: every design question from before the headers is closed. Of the records 
 closed in part, and D-37, D-42, D-46 and D-47 are still proposals. Of those of jumper-async, D-48 to D-52, D-54, D-56 and D-57 are closed in part,
 and D-53 and D-55 are still proposals. Of those of the web modules, D-58 to D-64 and D-66 are closed in part, and D-65 is still a proposal. Those
 of the data modules, D-67, D-68 and D-70 to D-74 are closed in part, and D-69 is still a proposal. Those of the operations and test
-modules, D-75 to D-82, D-83 on a time and bytes, and D-84 on what follows after the thin slice are closed: see section 1. This file is the index.
+modules, D-75 to D-82, D-83 on a time and bytes, and D-84 on what follows after the thin slice are closed: see section 1. D-85 to D-90, on the header changes
+after the thin slice, are proposals. This file is the index.
 Each decision has one record in `docs/adr/`, with the owner's words, the reason, what it rules out and what would reopen it. Only the owner closes or
 reopens a decision.
 
@@ -88,6 +89,18 @@ the two headers of jumper-sql the same day. `docs/research/08-data-access-facts.
 | ID | Question | Recommended |
 |---|---|---|
 | [D-69](../adr/D-69-what-is-a-row-and-what-is-a-value.md) | What is a row, and what is a value? | A struct by the names of its fields, one value, or a row function. Nothing is converted, and a result is checked once. The C++ type of a whole number decides its width. Every session counts in UTC. A field list holds a time and bytes with D-83 |
+
+Issue #26 proposed D-85 to D-90 on 2027-01-02, with the header changes after the thin slice that D-84 allowed it to prepare. Each changes a signed
+header, so the owner sees the exact words in its record before signing (D-09). All six are proposals:
+
+| ID | Question | Recommended |
+|---|---|---|
+| [D-85](../adr/D-85-how-many-threads-does-the-plain-pool-have-by-default.md) | How many threads does the plain pool have by default? | 20 for each processor that the program may use, 200 at most, and a queue of 1000. Measured on one CPU only |
+| [D-86](../adr/D-86-what-may-a-driver-keep-and-which-thread-calls-a-session.md) | What may a driver keep, what is a session reset to, and which thread calls a session? | A reset keeps what the driver prepared. The header no longer promises one event loop for a session, and the pool stays as it is until a complete form is measured |
+| [D-87](../adr/D-87-what-keeps-large-requests-and-answers-out-of-memory.md) | What keeps large requests and answers out of memory? | 8MB for all request bodies together, then 503. 10,000 items in the lists of one body, then 400. 10MB for the answer to a statement. 8MB of texts in the span queue |
+| [D-88](../adr/D-88-how-does-a-starter-check-its-settings-before-anything-is-built.md) | How does a starter check its settings before anything is built? | `starter.check(jumper::deps<Settings>{}, function)`: bound settings in, faults out, also in `--jumper-check` |
+| [D-89](../adr/D-89-how-does-a-field-stay-out-of-json-when-it-is-empty.md) | How does a field stay out of JSON when it is empty? | The mark `omit_empty`, for a `std::optional`, a text and a list. Jackson's `NON_EMPTY`, for one field |
+| [D-90](../adr/D-90-how-does-the-library-reach-the-inside-of-three-public-classes.md) | How does the library reach the inside of three public classes? | A function `state()` "for the library" in `Config` and `TaskScope`, and `jumper::run` as a friend of `Application` |
 
 These records are closed in part. The owner decided these points on 2026-12-28, and those of D-58 to D-74 on
 2026-12-29 and 2026-12-30. The record says what is still a proposal:
