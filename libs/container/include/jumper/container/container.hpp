@@ -486,6 +486,7 @@ constexpr SettingCondition profile(detail::text_in_quotes name) noexcept {
     return SettingCondition{{detail::condition_row::asks_kind::profile, name.get()}};
 }
 /// Holds when another component gives a T. It sees every module and every starter, whatever their order (APP-05).
+/// A default that stepped aside gives nothing, so it is not present.
 template <class T> constexpr Condition present() noexcept {
     static_assert(detail::plain<T>, "jumper: write the plain type in present<...>(), without &, * or const");
     return Condition{{detail::condition_row::asks_kind::present, nullptr, nullptr, false, &detail::identity<T>}};
@@ -850,17 +851,34 @@ public:
     ///     starter.check(jumper::deps<MailSettings>{}, [](const MailSettings& mail) { return mail_faults(mail); });
     ///
     ///   - It runs at the start, and in `--jumper-check` and `Application::check()`: after the settings are bound, and
-    ///     before any component is built (CLI-02). So it opens no port, no file and no connection, and it does not wait.
-    ///   - It runs only when the starter is on, and when each struct that it takes was bound without a fault. The
-    ///     faults of a field list come first and alone (CFG-05), and no check reads a struct that is half bound.
+    ///     before any component is built (CLI-02). So it opens no port and no connection, and changes nothing. It may
+    ///     look at a file that a setting names. It does not wait.
+    ///   - It runs only when the starter is on. For one struct, the faults of its field list come first (CFG-05): a
+    ///     check that takes a struct whose binding gave a fault does not run, and it runs after the repair. A key under
+    ///     the prefix that the struct does not have is such a fault (CFG-04). The checks that take other structs still
+    ///     run, so one report can hold both kinds. No check reads a struct that is half bound.
+    ///   - A struct that it lists and that nobody binds with `settings<T>(...)` is a fault of the wiring,
+    ///     JUMPER-CTR-0001, as for a constructor that takes it.
+    ///   - A check of settings that only a default uses takes `.when(jumper::present<C>())`, with the class C of that
+    ///     default. A default that stepped aside is not present. So a test that replaces the default is not held to
+    ///     settings that nothing reads.
     ///   - Its faults stand in the same report as the faults of the wiring (CTR-05), each as the function wrote it. A
     ///     fault names the key in a detail, says what to set, and never holds the value of a secret field (CFG-07).
-    ///   - An exception that leaves the function is one fault with JUMPER-CTR-0009, and the other checks still run.
-    ///   - A starter may have several. They run in the order of their lines. `.when(...)` after it gives one a
-    ///     condition of its own.
+    ///   - An exception that leaves the function is one fault with JUMPER-CTR-0009, and the other checks still run. The
+    ///     fault does not hold the text of the exception, which could hold a secret.
+    ///   - A starter may have several. They run in the order of their lines, and the checks of several starters in the
+    ///     order of the starters in the list in `main`. No check sees what another one found, so the order decides only
+    ///     the order of the faults. `.when(...)` after it gives one a condition of its own.
     template <class F, class... D, class Seen = detail::lists_of<D...>>
     AddedCheck check(deps<D...> settings, F, std::source_location at = std::source_location::current()) {
         return {to_, detail::add_check<F>(to_, at, Seen{}, settings)};
+    }
+
+    // Not offered: a check that does not name its settings. The list tells the library which structs to bind first.
+    template <class F> AddedCheck check(F, std::source_location = std::source_location::current()) {
+        static_assert(detail::never<F>, "jumper: name the settings that the check reads, before the function: "
+                                        "starter.check(jumper::deps<MailSettings>{}, [](const MailSettings& mail) { return mail_faults(mail); })");
+        return {to_, 0};
     }
 
     /// The whole starter is on only when every condition holds. Without it, a starter is on when it is in the list in `main`.
@@ -945,8 +963,8 @@ inline constexpr Code shared_library{"JUMPER-CTR-0007"};
 /// A constructor, or a function that makes a component, threw or returned no object (CTR-07). Details: `component` with
 /// its line.
 inline constexpr Code constructor_failed{"JUMPER-CTR-0008"};
-/// A check of a starter threw. Details: `starter`, `check` (the line of `starter.check`), and `said` with the text of
-/// the exception.
+/// A check of a starter threw. Details: `starter` and `check` (the line of `starter.check`). The text of the exception
+/// is not among them: it could hold a secret (CFG-07).
 inline constexpr Code check_failed{"JUMPER-CTR-0009"};
 } // namespace codes
 

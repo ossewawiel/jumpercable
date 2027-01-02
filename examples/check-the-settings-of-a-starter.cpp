@@ -45,7 +45,9 @@ public:
 void mail_parts(jumper::StarterRegistry& starter) {
     starter.settings<MailSettings>("mail");
     // The function is a lambda that captures nothing. It takes each listed settings struct as const T&.
-    starter.check(jumper::deps<MailSettings>{}, [](const MailSettings& mail) { return mail_faults(mail); });
+    // Only SmtpMailer reads these settings, so the check asks for it. When an application or a test brings a Mailer of
+    // its own, the default steps aside and is not present, and nobody is held to settings that nothing reads.
+    starter.check(jumper::deps<MailSettings>{}, [](const MailSettings& mail) { return mail_faults(mail); }).when(jumper::present<SmtpMailer>());
     starter.add_default<shop::Mailer, SmtpMailer>(jumper::deps<MailSettings>{});
 }
 inline constexpr jumper::Starter mail{"mail", mail_parts};
@@ -57,10 +59,17 @@ inline constexpr jumper::Starter mail{"mail", mail_parts};
 //     SHOP-MAIL-0001: mail.username is set and mail.password is not
 //       fix: set mail.password, or leave mail.username out
 //       key=mail.password
-// A value that breaks a rule of the field list, such as mail.port=0, is reported first and alone: the check runs only
-// for settings that were bound without a fault.
+// A value that breaks a rule of the field list, such as mail.port=0, comes first for this struct: the report has the
+// fault of the field and not this one, and the check runs after the repair. The checks of other structs still run.
 
-// 3. A test: `check()` builds nothing and opens nothing.
+// 3. A test: `check()` builds nothing and opens nothing. A test that brings its own Mailer is not checked for the
+// settings of the default.
+class QuietMailer : public shop::Mailer {
+public:
+    void send(const std::string&, const std::string&) override {}
+};
+void quiet_parts(jumper::Registry& app) { app.add<QuietMailer>().as<shop::Mailer>(); }
+
 bool a_name_without_a_password_is_found() {
     const jumper::Application app{jumper::Config::of({{"mail.username", "shop"}}), mail};
     const std::vector<jumper::Fault> faults = app.check();
@@ -71,9 +80,15 @@ bool sound_settings_pass() {
     return app.check().empty() && mail_faults(MailSettings{}).empty();
 }
 
+bool a_mailer_of_the_test_is_not_checked() {
+    const jumper::Application app{jumper::Config::of({{"mail.username", "shop"}}), mail, quiet_parts};
+    return app.check().empty();
+}
+
 int main() {
     int failed = 0;
     if (!a_name_without_a_password_is_found()) ++failed, std::puts("a name without a password is not found");
     if (!sound_settings_pass()) ++failed, std::puts("sound settings have a fault");
+    if (!a_mailer_of_the_test_is_not_checked()) ++failed, std::puts("the settings of a default that stepped aside are checked");
     return failed;
 }
