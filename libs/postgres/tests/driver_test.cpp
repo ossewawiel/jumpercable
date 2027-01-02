@@ -391,33 +391,34 @@ void a_request_to_give_up() {
     server.cancel_hangs = true;
     CHECK_THROWS(DeadlineExceeded, with_session(server, [](SqlSession& on) { return with_timeout(50ms, on.give_up()); }));
 }
-// The pool may ask from another thread, while the client library works on the rows. The sanitizer for threads looks at it.
-void a_request_to_give_up_from_another_thread() {
-    std::atomic<fake::server*> itself = nullptr;
-    fake::server server([&](fake::peer& to, const std::string&, const std::vector<std::string>&) {
-        const int before = itself.load()->cancels;
-        to.send(message('2', "") + fake::columns({{"t", 25}}));
-        while (itself.load()->cancels == before) to.send(fake::row({"some text"}));
-        to.send(fake::failure("57014", "canceling statement due to user request") + fake::ready());
-    });
-    itself = &server;
-    Application app(Config::of({{"logging.level.root", "off"}, {"jumper.async.loops", "2"}}), starters::async);
-    app.start();
-    EventLoops& loops = app.component<EventLoops>();
-    TaskScope work(loops);
-    const auto on_loop = [&](std::size_t loop, Task<> task) { CHECK(inner::start_in(work, std::move(task), *loops.state().loops[loop])); };
+// The pool may ask from another thread than the one that runs the statement. The sanitizer for threads looks at both tests.
+struct two_loops {
+    Application app;
+    EventLoops* loops;
+    std::optional<TaskScope> work;
     SqlOpened opened;
-    Completion<> is_open;
-    on_loop(0, [](SqlAddress address, SqlOpened& into, Completion<> done) -> Task<> {
-        inner::postgres_driver driver;
-        into = co_await driver.open(std::move(address));
-        done.complete();
-    }(at(server), opened, is_open));
-    loops.wait([](Completion<> done) -> Task<> { co_await done.wait(); }(is_open));
-    CHECK(opened.session);
-    for (int turn = 0; turn < 20 && opened.session; ++turn) {
-        SqlAnswer answer;
-        bool taken = false;
+    SqlAnswer answer;
+    bool taken = false;
+
+    explicit two_loops(fake::server& server) : app(Config::of({{"logging.level.root", "off"}, {"jumper.async.loops", "2"}}), starters::async), to_(at(server)) {
+        app.start();
+        loops = &app.component<EventLoops>();
+        work.emplace(*loops);
+    }
+    ~two_loops() {
+        opened.session.reset(); // Nothing runs on it any more.
+        work->stop(1s);
+    }
+    void open() {
+        Completion<> done;
+        on_loop(0, [](SqlAddress address, SqlOpened& into, Completion<> is_open) -> Task<> {
+            inner::postgres_driver driver;
+            into = co_await driver.open(std::move(address));
+            is_open.complete();
+        }(to_, opened, done));
+        loops->wait([](Completion<> one) -> Task<> { co_await one.wait(); }(done));
+    }
+    void run_and_give_up() {
         Completion<> ended, asked;
         on_loop(0, [](SqlSession& on, SqlAnswer& into, Completion<> done) -> Task<> {
             into = co_await on.run("select", {});
@@ -428,16 +429,46 @@ void a_request_to_give_up_from_another_thread() {
             into = co_await on.give_up();
             done.complete();
         }(*opened.session, taken, asked));
-        loops.wait([](Completion<> one, Completion<> other) -> Task<> {
+        loops->wait([](Completion<> one, Completion<> other) -> Task<> {
             co_await one.wait();
             co_await other.wait();
         }(ended, asked));
-        CHECK(taken);
-        CHECK(answer.failure && answer.failure->kind == Kind::timeout && answer.after == After::idle);
     }
-    opened.session.reset(); // Nothing runs on it any more.
-    work.stop(1s);
-    app.stop();
+
+private:
+    SqlAddress to_;
+    void on_loop(std::size_t loop, Task<> task) { CHECK(inner::start_in(*work, std::move(task), *loops->state().loops[loop])); }
+};
+void a_request_to_give_up_from_another_thread() {
+    std::atomic<fake::server*> itself = nullptr;
+    fake::server server([&](fake::peer& to, const std::string&, const std::vector<std::string>&) {
+        const int before = itself.load()->cancels;
+        to.send(message('2', "") + fake::columns({{"t", 25}}));
+        while (itself.load()->cancels == before) to.send(fake::row({"some text"}));
+        to.send(fake::failure("57014", "canceling statement due to user request") + fake::ready());
+    });
+    itself = &server;
+    two_loops on(server);
+    on.open();
+    for (int turn = 0; turn < 20; ++turn) {
+        on.run_and_give_up();
+        CHECK(on.taken);
+        CHECK(on.answer.failure && on.answer.failure->kind == Kind::timeout && on.answer.after == After::idle);
+    }
+}
+// The client library then closes its socket and clears what it knows of it. Making the request reads the same place.
+void a_request_to_give_up_while_the_connection_ends() {
+    fake::server server([](fake::peer& to, const std::string&, const std::vector<std::string>&) {
+        to.send(message('2', ""));
+        std::this_thread::sleep_for(2ms);
+        throw std::runtime_error("the server goes away");
+    });
+    two_loops on(server);
+    for (int turn = 0; turn < 20; ++turn) {
+        on.open();
+        on.run_and_give_up();
+        CHECK(on.answer.failure && on.answer.after == After::lost);
+    }
 }
 void a_connection_that_closed_while_idle() {
     std::atomic<int> says = 0;
@@ -570,6 +601,7 @@ int main(int argc, char** argv) {
                        {"a server that hangs in a row", a_server_that_hangs_in_a_row},
                        {"a request to give up", a_request_to_give_up},
                        {"a request to give up from another thread", a_request_to_give_up_from_another_thread},
+                       {"a request to give up while the connection ends", a_request_to_give_up_while_the_connection_ends},
                        {"a connection that closed while idle", a_connection_that_closed_while_idle},
                        {"logins that fail", logins_that_fail},
                        {"the plain password", the_plain_password},
