@@ -1,6 +1,6 @@
 // jumper-postgres: the driver for PostgreSQL. It gives `jumper::starters::sql` its `jumper::SqlDriver`, and it has no
 // call of its own: a program uses the database through <jumper/sql/sql.hpp>.
-// Contracts: DATA-03, DATA-05. Records: D-32, D-72.
+// Contracts: DATA-03, DATA-05. Records: D-32, D-72, D-86, D-87.
 //
 //     int main(int argc, char** argv) {
 //         return jumper::run(argc, argv, jumper::starters::async, jumper::starters::sql, jumper::starters::postgres, orders);
@@ -120,7 +120,13 @@
 //   - A statement that must end early is given up with a cancel request, on a connection of its own, as PostgreSQL
 //     asks. That connection is no connection of the pool, and it carries no statement. The request counts as taken
 //     when the server has closed that connection: from then on it can hit no later statement.
-//   - A session is put back with `discard all`, and then set as "The session" says.
+//   - A session is put back with the parts of `discard all` but two, sent as one text: `close all`, `set session
+//     authorization default`, `reset all`, `unlisten *`, `select pg_advisory_unlock_all()`, `discard temp` and
+//     `discard sequences`. Then it is set as "The session" says. The two parts that are left out are `deallocate all`
+//     and `discard plans`: the driver prepares a text on its first use, under a name that begins with `jumper_`, and
+//     keeps it and its plan for as long as the connection lives. So a statement that a caller prepared with `prepare`
+//     in SQL of his own stays too, for the next caller of that connection: write `deallocate` before the connection
+//     goes back, or prepare nothing by hand.
 //   - A named lock is an advisory lock of the session. It keeps out the sessions of the same database, and no other.
 //     Its number is 77431708279161 plus the hash of the name, as Java's `String.hashCode` counts it. Flyway numbers
 //     its lock in this way, so jumper-migrate and a Flyway that runs at the same moment keep each other out.
