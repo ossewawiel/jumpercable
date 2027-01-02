@@ -39,6 +39,7 @@ struct fake_driver final : SqlDriver {
     std::atomic<bool> throws_after_begin{false}; // The same, from the end of the next `begin` on.
     // What it saw.
     std::atomic<int> opened{0}, open_now{0}, most_open{0}, resets{0}, asked_to_give_up{0}, broken_promises{0};
+    std::atomic<std::size_t> largest_answer{0};
     std::mutex mutex;
     std::vector<std::string> sent;
 
@@ -107,6 +108,10 @@ struct fake_session final : SqlSession {
             lost = true;
             co_return failed(Kind::lost_connection, After::lost, false);
         }
+        if (text == "too much") {
+            lost = true;
+            co_return failed(Kind::answer_too_large, After::lost, false);
+        }
         if (text == "throw") throw std::runtime_error("a driver that throws");
         if (text == "fail") {
             failed_state = open;
@@ -163,6 +168,7 @@ struct fake_session final : SqlSession {
 };
 Task<SqlOpened> fake_driver::open(SqlAddress address) {
     promise(address.password == password && address.url == "fake://here");
+    largest_answer = address.max_answer_size;
     if (hangs) co_await sleep_for(1h);
     if (refuses_late) co_await sleep_for(1ms);
     if (refuses || refuses_late) co_return SqlOpened{nullptr, inner::sql_failure(Kind::cannot_connect, false, "no login with " + address.password, "login")};
@@ -490,6 +496,21 @@ void a_start_that_fails() {
     const auto late = CHECK_THROWS(Error, silent.app.start());
     CHECK(late && late->report().find("no answer within 300ms") != std::string::npos);
 }
+void the_limit_of_an_answer() {
+    {
+        program one;
+        CHECK_EQ(one.driver.largest_answer.load(), std::size_t{10} << 20);
+    }
+    program one({{"jumper.datasource.max-answer-size", "2KB"}});
+    CHECK_EQ(one.driver.largest_answer.load(), 2048u);
+    CHECK_EQ(why([&] { one.db().sql("too much").update(); }, "limit"), "JUMPER-SQL-0018 2048");
+    CHECK_EQ(why([&] { one.db().sql("too much").update(); }, "answered"), "JUMPER-SQL-0018 no");
+    CHECK_EQ(one.db().sql("select 1").update(), 1); // On another connection.
+    CHECK_EQ(one.driver.opened.load(), 3);
+    const Application small(Config::of({{"jumper.datasource.url", "fake://here"}, {"jumper.datasource.max-answer-size", "1023"}}), starters::async, quick_sql, fake);
+    const std::vector<Fault> faults = small.check();
+    CHECK(faults.size() == 1 && faults.front().detail("key")->value == "jumper.datasource.max-answer-size");
+}
 void unused_connections_are_closed() {
     quick_pool::unused = 100ms;
     program one;
@@ -704,6 +725,7 @@ int main(int argc, char** argv) {
                        {"a caller that goes away", a_caller_that_goes_away},
                        {"a database that is gone", a_database_that_is_gone},
                        {"a start that fails", a_start_that_fails},
+                       {"the limit of an answer", the_limit_of_an_answer},
                        {"unused connections are closed", unused_connections_are_closed},
                        {"a waiter that leaves at that moment", a_waiter_that_leaves_at_that_moment},
                        {"a wait that ends when the attempt fails", a_wait_that_ends_when_the_attempt_fails},
