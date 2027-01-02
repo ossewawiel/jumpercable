@@ -34,7 +34,8 @@ constexpr auto describe(jumper::type<Store>) {
 }
 constexpr auto describe(jumper::type<StorePrice>) { return jumper::fields(jumper::field<&StorePrice::store>(), jumper::field<&StorePrice::price>()); }
 constexpr auto describe(jumper::type<Fruit>) {
-    return jumper::fields(jumper::field<&Fruit::id>(), jumper::field<&Fruit::name>(), jumper::field<&Fruit::description>(), jumper::field<&Fruit::store_prices>());
+    return jumper::fields(jumper::field<&Fruit::id>(), jumper::field<&Fruit::name>(), jumper::field<&Fruit::description>(jumper::omit_empty),
+                          jumper::field<&Fruit::store_prices>(jumper::omit_empty));
 }
 
 struct NewFruit {
@@ -67,8 +68,7 @@ constexpr auto describe(jumper::type<FruitRow>) {
 // The rows of one fruit stand together.
 std::vector<Fruit> fruits_of(std::vector<FruitRow> rows);
 
-// An empty description and an empty list of prices are left out.
-jumper::Response json_of(Fruit fruit);
-jumper::Response json_of(std::vector<Fruit> fruits);
+jumper::Response json_of(const Fruit& fruit);
+jumper::Response json_of(const std::vector<Fruit>& fruits);
 
 } // namespace fruits
