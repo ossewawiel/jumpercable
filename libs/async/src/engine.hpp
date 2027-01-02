@@ -172,7 +172,7 @@ void log_failure(Logger& log, const std::exception_ptr& failure, const std::stri
 // As TaskScope::start, on the loop that the caller names: a connection lives on the loop of its socket.
 bool start_in(TaskScope& scope, Task<> task, loop& home);
 
-int processors_for_this_program() noexcept; // By the affinity of the process, and by the limit of its container.
+int processors_for_this_program(const char* cpu_max = "/sys/fs/cgroup/cpu.max") noexcept; // By the affinity of the process, and by the limit of its container.
 // The same, for a machine with so many, and with what the system says in `cpu.max`: `150000 100000`, or `max 100000`.
 int processors_within(int machine, std::istream& cpu_max);
 int plain_threads_for(int processors) noexcept; // What `jumper.async.plain.threads=0` means (D-85).

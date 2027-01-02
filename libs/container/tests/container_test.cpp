@@ -178,6 +178,10 @@ void checks_of_starters() {
     for (const inner::plan::check& one : plan.checks) order += std::to_string(one.number) + " ";
     CHECK_EQ(order, "3 5 0 2 ");
     CHECK(plan.checks.front().settings == std::vector<std::size_t>{0});
+
+    list.checks.front().row.image = nullptr; // As a check in a shared library has it.
+    const std::vector<Fault> faults = inner::make_plan(list, {}, [](const inner::condition_row& one) { return one.negated; }).faults;
+    CHECK(faults.size() == 1 && faults.front().code == codes::shared_library && faults.front().detail("component")->value == "the starter b");
 }
 
 void settings() {

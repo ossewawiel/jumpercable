@@ -154,6 +154,10 @@ void mail_parts(StarterRegistry& starter) {
         tell("both");
         return std::vector<Fault>{{both_refused, disk.folder + std::to_string(mail.port), {}, {}, {}}};
     }).when(property("check.both"), jumper::starter("another"));
+    starter.check(deps<Disk>{}, [](const Disk&) {
+        tell("strict");
+        return std::vector<Fault>{};
+    }).when(property("mail.strict"));
     starter.add<Mailer>(deps<Mail>{});
 }
 constexpr Starter mail{"mail", mail_parts};
@@ -173,6 +177,10 @@ void checks_of_a_starter() {
     told();
     CHECK_EQ(codes_of(Application(silent({{"mail.user", "me"}, {"mail.password", "x"}}), mail).check()), "");
     CHECK_EQ(told(), "mail disk");
+
+    // No struct has this key. The condition of the check makes it known.
+    CHECK_EQ(codes_of(Application(silent({{"mail.strict", "true"}}), mail).check()), "");
+    CHECK_EQ(told(), "mail disk strict");
 
     // A check finds them without building a component, and a start stops for the same ones.
     Application wrong(silent({{"mail.user", "me"}, {"mail.disk.folder", "there"}}), mail);

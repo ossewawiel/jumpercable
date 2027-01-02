@@ -109,11 +109,11 @@ int processors_within(int machine, std::istream& cpu_max) {
     return whole < machine ? std::max(1, static_cast<int>(whole)) : machine;
 }
 int plain_threads_for(int processors) noexcept { return processors < 10 ? 20 * std::max(processors, 1) : 200; }
-int processors_for_this_program() noexcept {
+int processors_for_this_program([[maybe_unused]] const char* cpu_max) noexcept {
     int count = std::max(1, static_cast<int>(std::thread::hardware_concurrency())); // It knows the affinity.
 #if defined(__linux__)
     try {
-        std::ifstream limit("/sys/fs/cgroup/cpu.max");
+        std::ifstream limit(cpu_max);
         count = processors_within(count, limit);
     } catch (...) { static_cast<void>(0); } // No such file: no limit is known.
 #endif

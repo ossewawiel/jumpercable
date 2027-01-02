@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <latch>
 #include <memory>
@@ -19,6 +21,10 @@
 #include <thread>
 #include <variant>
 #include <vector>
+
+#if defined(__linux__)
+#include <unistd.h>
+#endif
 
 using namespace std::chrono_literals;
 using jumper::Cancelled;
@@ -384,6 +390,13 @@ void how_many_plain_threads() {
     CHECK_EQ(within(8, "9000000000000 1"), 8);
     CHECK_EQ(within(8, "0 100000"), 8);
     for (const auto& [processors, threads] : {std::pair{0, 20}, {1, 20}, {2, 40}, {4, 80}, {9, 180}, {10, 200}, {11, 200}, {1024, 200}}) CHECK_EQ(inner::plain_threads_for(processors), threads);
+
+#if defined(__linux__)
+    const std::string file = (std::filesystem::temp_directory_path() / ("jumper-cpu-max-" + std::to_string(getpid()))).string();
+    std::ofstream(file) << "50000 100000\n";
+    CHECK_EQ(inner::processors_for_this_program(file.c_str()), 1); // With one processor this proves nothing.
+    std::filesystem::remove(file);
+#endif
 
     const auto limits = [](inner::plain_settings plain) {
         const machine m({.loops = 1, .blocking = {}, .plain = plain, .blocked_after = 10s});
