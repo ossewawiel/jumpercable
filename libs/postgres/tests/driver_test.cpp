@@ -442,9 +442,9 @@ private:
 void a_request_to_give_up_from_another_thread() {
     std::atomic<fake::server*> itself = nullptr;
     fake::server server([&](fake::peer& to, const std::string&, const std::vector<std::string>&) {
-        const int before = itself.load()->cancels;
+        // One request for each run. It may come before this thread gets its turn. The pause keeps the answer far from the limit.
         to.send(message('2', "") + fake::columns({{"t", 25}}));
-        while (itself.load()->cancels == before) to.send(fake::row({"some text"}));
+        for (const fake::server& all = *itself.load(); all.cancels < all.runs; std::this_thread::sleep_for(50us)) to.send(fake::row({"some text"}));
         to.send(fake::failure("57014", "canceling statement due to user request") + fake::ready());
     });
     itself = &server;
