@@ -49,6 +49,29 @@ void operator delete(void* of, std::size_t) noexcept { operator delete(of); }
 #endif
 
 namespace shop {
+struct Rest {
+    std::string name;
+};
+constexpr auto describe(jumper::type<Rest>) { return jumper::fields(jumper::field<&Rest::name>(jumper::omit_empty)); }
+struct Card {
+    int id = 0;
+    std::optional<std::string> note;
+    std::optional<std::vector<std::string>> tags;
+    std::vector<int> sizes;
+    std::vector<std::byte> scan;
+    std::string plain;
+    Rest rest;
+};
+constexpr auto describe(jumper::type<Card>) {
+    using namespace jumper;
+    return fields(field<&Card::id>(), field<&Card::note>(omit_empty), field<&Card::tags>(omit_empty), field<&Card::sizes>(omit_empty), field<&Card::scan>(omit_empty), field<&Card::plain>(),
+                  field<&Card::rest>());
+}
+struct Labels { // Its defaults are not empty.
+    std::vector<std::string> all{"new"};
+    std::optional<std::string> one{"x"};
+};
+constexpr auto describe(jumper::type<Labels>) { return jumper::fields(jumper::field<&Labels::all>(jumper::omit_empty), jumper::field<&Labels::one>(jumper::omit_empty)); }
 struct Line {
     std::string sku;
     int quantity = 1;
@@ -374,6 +397,28 @@ void damaged_text() {
     std::printf("     %zu of %zu damaged texts were still an order\n", accepted, good.size() * 256);
 }
 
+void fields_that_are_left_out() {
+    shop::Card card;
+    CHECK_EQ(to_json(card), R"({"id":0,"plain":"","rest":{}})");
+    CHECK_EQ(to_json(shop::Rest{}), "{}"); // The outermost value is always written.
+    CHECK_EQ(to_json(std::vector<shop::Rest>(2)), "[{},{}]");
+    card.note = ""; // It holds something.
+    card.tags = std::vector<std::string>{};
+    card.rest.name = "x";
+    CHECK_EQ(to_json(card), R"({"id":0,"note":"","tags":[],"plain":"","rest":{"name":"x"}})");
+    card.note = "n";
+    card.sizes = {0};
+    card.scan = {};
+    CHECK_EQ(to_json(card), R"({"id":0,"note":"n","tags":[],"sizes":[0],"plain":"","rest":{"name":"x"}})");
+
+    // What was left out reads back as the default of the struct says, and an optional is always empty again.
+    const auto back = from_json<shop::Card>(to_json(shop::Card{}));
+    CHECK(back && !back->note && !back->tags && back->sizes.empty());
+    CHECK_EQ(to_json(shop::Labels{{}, {}}), "{}");
+    const auto labels = from_json<shop::Labels>("{}");
+    CHECK(labels && labels->all.size() == 1 && !labels->one);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -383,6 +428,6 @@ int main(int argc, char** argv) {
                                    {"what_a_text_costs", what_a_text_costs},
 #endif
                                    {"members_that_no_field_has", members_that_no_field_has}, {"members_that_come_again", members_that_come_again},
-                                   {"a_list_with_many_nulls", a_list_with_many_nulls},
+                                   {"a_list_with_many_nulls", a_list_with_many_nulls}, {"fields_that_are_left_out", fields_that_are_left_out},
                                    {"how_many_items", how_many_items}, {"a_value_of_any_form", a_value_of_any_form}});
 }

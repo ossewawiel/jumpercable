@@ -3,6 +3,10 @@
 #include "base/src/fields.hpp"
 #include "base/src/text.hpp"
 
+#include <cstddef>
+#include <string>
+#include <vector>
+
 namespace jumper::detail {
 namespace {
 
@@ -16,9 +20,17 @@ void write_name(std::string& out, const member& of) {
     out += '"';
 }
 
+// Only for a field that `omit_empty` takes: an optional, a text, a list or bytes.
+bool is_empty(const shape& type, const void* value) {
+    if (type.kind == field_kind::text) return static_cast<const std::string*>(value)->empty();
+    if (type.kind == field_kind::bytes) return static_cast<const std::vector<std::byte>*>(value)->empty();
+    return type.size(value) == 0;
+}
+
 void write_object(std::string& out, const shape& type, const void* object) {
     char before = '{';
     for (const member& field : type.members) {
+        if (field.omit_empty && is_empty(*field.type, inside_of(field, object))) continue;
         out += before;
         before = ',';
         write_name(out, field);
