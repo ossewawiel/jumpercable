@@ -3,7 +3,6 @@
 #include "base/src/fields.hpp"
 #include "base/src/text.hpp"
 
-
 namespace jumper {
 namespace detail {
 namespace {
@@ -152,7 +151,7 @@ std::unique_ptr<Error> read_json(std::string_view text, const JsonLimits& limits
     check_mark(fields, mark, fields.name);
     parsed_json parsed;
     std::vector<Fault> faults;
-    if (auto fault = parse_json(text, limits, fields, parsed)) faults.push_back(std::move(*fault));
+    if (auto fault = parse_json(text, limits, &fields, parsed)) faults.push_back(std::move(*fault));
     else walker(parsed, faults).value(fields, 0, object, nullptr);
     if (faults.empty()) return nullptr;
     return std::make_unique<Error>(codes::json_refused, "the JSON text was refused.", std::move(faults));
