@@ -30,8 +30,8 @@ inline std::string number(std::uint32_t value, int bytes = 4) {
 inline std::string message(char type, const std::string& body) { return type + number(static_cast<std::uint32_t>(body.size() + 4)) + body; }
 inline std::string text(std::string_view value) { return std::string(value) + '\0'; }
 inline std::string setting(std::string_view name, std::string_view value) { return message('S', text(name) + text(value)); }
-inline std::string failure(std::string_view code, std::string_view said, std::string_view severity = "ERROR") {
-    return message('E', "S" + text(severity) + "V" + text(severity) + "C" + text(code) + "M" + text(said) + '\0');
+inline std::string failure(std::string_view code, std::string_view said, std::string_view severity = "ERROR", const std::string& more = {}) {
+    return message('E', "S" + text(severity) + "V" + text(severity) + "C" + text(code) + "M" + text(said) + more + '\0');
 }
 inline std::string ready(char state = 'I') { return message('Z', std::string(1, state)); }
 inline std::string columns(const std::vector<std::pair<std::string, std::uint32_t>>& all) {
@@ -119,7 +119,7 @@ public:
     int port() const { return acceptor_.local_endpoint().port(); }
 
     std::atomic<int> logins{0}, cancels{0}, prepares{0}, runs{0}, passwords{0};
-    std::atomic<bool> cancel_hangs{false};
+    std::atomic<bool> cancel_hangs{false}, next_prepare_times_out{false};
     std::string startup() {
         const std::lock_guard lock(mutex_);
         return startup_;
@@ -165,7 +165,8 @@ private:
                     names[name] = what.c_str() + name.size() + 1;
                     ++prepares;
                     auto [then, more] = one.next();
-                    if (then == 'S') one.send(message('1', "") + ready());
+                    if (then == 'S' && next_prepare_times_out.exchange(false)) one.send(failure("57014", "canceling statement due to user request") + ready());
+                    else if (then == 'S') one.send(message('1', "") + ready());
                     else run(one, more, names); // Without a name: all in one.
                 } else if (type == 'C') {
                     {

@@ -18,7 +18,7 @@
     {
       "name": "tsan",
       "inherits": "dev",
-      "cacheVariables": { "CMAKE_CXX_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer" }
+      "cacheVariables": { "CMAKE_C_FLAGS": "-fsanitize=thread", "CMAKE_CXX_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer" }
     },
     { "name": "windows", "inherits": "base", "generator": "Visual Studio 18 2026", "architecture": "x64" }
   ],

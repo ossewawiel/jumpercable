@@ -156,11 +156,13 @@ the driver, for as long as the connection lives and within 256, and it forgets w
 
 - The reset that keeps the prepared statements, and the whole `discard all` after a `prepare`, `deallocate` or `discard` of a caller.
 - The 256 statements of a connection. One more closes the one that was unused longest.
-- A statement that the database refused is forgotten, also inside a transaction. The driver acts only on a refusal of its own statement. The same
-  code from inside a function goes to the caller, and nothing is sent twice.
+- A statement that the database refused is forgotten, also inside a transaction. The same code from inside a function goes to the caller, and
+  nothing is sent twice. The driver tells the two apart by the context of the error. A server that names the values of a statement there
+  (`log_parameter_max_length_on_error`) and speaks another language than English cannot be read: the caller then gets one failure, and the next
+  use of the text prepares it again.
 - `give_up` uses a request that the driver makes at the login, so it reads nothing of the connection. ThreadSanitizer found a race in the driver
-  of before, when the server ends the connection during the request. The preset `tsan` does not build the client library for it. That run
-  needs `-DCMAKE_C_FLAGS=-fsanitize=thread` as well.
+  of before, when the server ends the connection during the request. The preset `tsan` now builds the client library with the sanitizer too,
+  because the race is inside it.
 
 Still open:
 

@@ -144,14 +144,20 @@ SqlAddress at(const fake::server& server) {
 }
 
 // Opens one, and hands it to the function, all on one loop.
-template <class F> auto with_session(const fake::server& server, F function) {
+template <class F> auto with_session(const fake::server& server, F function, std::size_t largest_answer = std::size_t{64} << 20) {
     loops_only on;
     return on.wait([](SqlAddress address, F call) -> std::invoke_result_t<F, SqlSession&> {
         inner::postgres_driver driver;
         const SqlOpened opened = co_await driver.open(std::move(address));
         if (!opened.session) throw std::runtime_error(opened.failure->said);
         co_return co_await call(*opened.session);
-    }(at(server), std::move(function)));
+    }(
+        [&] {
+            SqlAddress to = at(server);
+            to.max_answer_size = largest_answer;
+            return to;
+        }(),
+        std::move(function)));
 }
 SqlAnswer one_statement(const fake::server& server, std::string text, std::vector<SqlValue> with = {}) {
     return with_session(server, [text = std::move(text), with = std::move(with)](SqlSession& on) { return on.run(text, with); });
@@ -244,6 +250,42 @@ void a_plan_that_the_server_lost() {
     CHECK(second.after == After::failed_transaction);
     CHECK_EQ(server.prepares.load(), 6);
 }
+// The server says where a failure came from in words of its own, and in its language. Only what is surely not from inside is sent again.
+void where_a_refusal_came_from() {
+    struct one_place {
+        const char* context;
+        int runs; // Of the two calls.
+    };
+    for (const one_place& place : {one_place{"", 3}, {"unnamed portal with parameters: $1 = '7'", 3}, {"unbenanntes Portal mit Parametern: $1 = '7'", 2},
+                                   {"SQL statement \"execute x\"\nunnamed portal with parameters: $1 = '7'", 2}}) {
+        fake::server* itself = nullptr;
+        fake::server server([&](fake::peer& to, const std::string& text, const std::vector<std::string>& given) {
+            if (itself->runs > 1) return an_answer(to, text, given);
+            const std::string context = *place.context == 0 ? std::string{} : "W" + fake::text(place.context);
+            to.send(fake::failure("0A000", "cached plan must not change result type", "ERROR", context + "R" + fake::text("RevalidateCachedQuery")) + fake::ready());
+        });
+        itself = &server;
+        with_session(server, [](SqlSession& on) -> Task<int> {
+            co_await on.run("select $1", {inner::sql_of(7)});
+            CHECK(!(co_await on.run("select $1", {inner::sql_of(7)})).failure);
+            co_return 0;
+        });
+        CHECK_EQ(server.runs.load(), place.runs);
+        CHECK_EQ(server.prepares.load(), 2); // It is forgotten each time.
+    }
+}
+// The server may have made the statement in the moment before the request to give up came.
+void a_statement_that_timed_out_while_it_was_prepared() {
+    fake::server server(an_answer);
+    server.next_prepare_times_out = true;
+    const SqlAnswer first = with_session(server, [](SqlSession& on) -> Task<SqlAnswer> {
+        SqlAnswer refused = co_await on.run("select", {});
+        CHECK(!(co_await on.run("select", {})).failure);
+        co_return refused;
+    });
+    CHECK(first.failure && first.failure->kind == Kind::timeout);
+    CHECK((server.closed() == std::vector<std::string>{"jumper_1"}));
+}
 void more_texts_than_a_connection_keeps() {
     fake::server server(an_answer);
     with_session(server, [](SqlSession& on) -> Task<int> {
@@ -327,6 +369,17 @@ void large_rows_stop_at_the_limit() {
     const SqlAnswer answer = one_statement(server, "select");
     CHECK(answer.failure && answer.failure->kind == Kind::answer_too_large && answer.after == After::lost);
     CHECK(sent < 75); // 32 rows are 64 MB. The rest is in one piece of the client library, and in the system.
+}
+// The driver looks after each 16 rows (postgres.hpp). This server sends no row more, and waits.
+void sixteen_rows_are_counted_at_once() {
+    fake::server server([](fake::peer& to, const std::string&, const std::vector<std::string>&) {
+        std::string rows;
+        for (int at = 0; at < 16; ++at) rows += fake::row({std::string(1000, 'x')});
+        to.send(message('2', "") + fake::columns({{"t", 25}}) + rows);
+        to.wait_until_gone();
+    });
+    const SqlAnswer answer = with_session(server, [](SqlSession& on) { return with_timeout(5s, on.run("select", {})); }, 10'000);
+    CHECK(answer.failure && answer.failure->kind == Kind::answer_too_large);
 }
 // A row costs memory of its own, also when it has no column.
 void rows_without_a_column_stop_at_the_limit() {
@@ -591,6 +644,9 @@ int main(int argc, char** argv) {
                        {"the session is set whatever the server says", the_session_is_set_whatever_the_server_says},
                        {"each text is prepared once", each_text_is_prepared_once},
                        {"a plan that the server lost", a_plan_that_the_server_lost},
+                       {"where a refusal came from", where_a_refusal_came_from},
+                       {"a statement that timed out while it was prepared", a_statement_that_timed_out_while_it_was_prepared},
+                       {"sixteen rows are counted at once", sixteen_rows_are_counted_at_once},
                        {"more texts than a connection keeps", more_texts_than_a_connection_keeps},
                        {"a server that lies", a_server_that_lies},
                        {"an answer without end", an_answer_without_end},

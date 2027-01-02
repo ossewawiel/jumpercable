@@ -5,7 +5,6 @@
 #include "values.hpp"
 
 #include "sql/src/pool.hpp"
-#include "sql/src/statement.hpp"
 
 #ifndef _WIN32
 #include <cerrno>
@@ -150,10 +149,10 @@ public:
                 to_close_.clear();
                 co_return answer;
             }
-            if (!answer.failure || !is_refused(known->second.name, *answer.failure, text)) co_return answer;
-            forget(known);
+            if (!answer.failure || !is_refused(known->second.name, *answer.failure)) co_return answer;
+            forget(known); // Also when the refusal came from inside. At worst the text is prepared once more.
             // The statement did not run. Inside a transaction the failure has ended that too, so there the caller hears of it.
-            if (again || in_transaction) co_return answer;
+            if (again || in_transaction || is_from_inside_) co_return answer;
         }
     }
 
@@ -233,17 +232,12 @@ private:
         to_close_.push_back(std::move(one->second.name));
         prepared_.erase(one);
     }
-    // Whether the server refused the kept statement itself, before it began. The same codes also come from what a statement
-    // runs, and sending that again would do its work twice.
-    bool is_refused(std::string_view name, const SqlFailure& why, const std::string& text) const {
-        if (is_from_inside_) return false;
-        if (why.sqlstate == "26000") { // `execute` of a caller names another one.
-            const std::size_t at = why.said.find(name);
-            const std::size_t end = at + name.size();
-            return at != std::string::npos && (end == why.said.size() || why.said[end] < '0' || why.said[end] > '9');
-        }
-        // `execute` of a caller's own statement fails with the same words.
-        return has_other_columns_ && sql_first_word(postgres_driver{}.dialect(), text) != "execute";
+    // Whether the kept statement may be the one that the server refused.
+    bool is_refused(std::string_view name, const SqlFailure& why) const {
+        if (why.sqlstate != "26000") return has_other_columns_;
+        const std::size_t at = why.said.find(name); // The name stands in every language. `execute` of a caller names another one.
+        const std::size_t end = at + name.size();
+        return at != std::string::npos && (end == why.said.size() || why.said[end] < '0' || why.said[end] > '9');
     }
 
     After state() const noexcept {
@@ -352,7 +346,11 @@ private:
         made.kind = postgres_failure_kind(made.sqlstate);
         made.answered = made.sqlstate != "08007" && made.sqlstate != "40003";
         has_other_columns_ = made.sqlstate == "0A000" && field_of(from, PG_DIAG_SOURCE_FUNCTION) == "RevalidateCachedQuery";
-        is_from_inside_ = !field_of(from, PG_DIAG_CONTEXT).empty(); // A function, a procedure and a `do` block say where they were.
+        // The same codes come from what a statement runs, and sending that again would do its work twice. A function, a procedure
+        // and a `do` block say where they were, the innermost first. With `log_parameter_max_length_on_error` the server also names
+        // the values of a statement that never began. In another language this is not known, and the caller hears of it once.
+        const std::string context = field_of(from, PG_DIAG_CONTEXT);
+        is_from_inside_ = !context.empty() && !context.starts_with("unnamed portal with parameters: ");
         return made;
     }
 

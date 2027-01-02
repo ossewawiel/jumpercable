@@ -239,6 +239,32 @@ void a_table_that_changes() {
     kept.sql("commit").update();
     CHECK_EQ(times_prepared(kept, read.text()), 1);
 }
+// Then the server names the values, also for a statement that never began.
+void a_table_that_changes_where_errors_show_the_values() {
+    program one;
+    one.db().sql("create sequence jumper_test.runs").update();
+    one.db().sql("create function jumper_test.runs_text(what text) returns int language plpgsql as $$ begin perform nextval('jumper_test.runs'); execute what; return 1; end $$").update();
+    const SqlConnection kept = one.db().connection();
+    kept.sql("set log_parameter_max_length_on_error = -1").update();
+    static constexpr Sql read{"select * from jumper_test.lines where store > :store"};
+    const auto reads = [&] { kept.sql(read).param("store", 1).update(); };
+    reads();
+    one.db().sql("alter table jumper_test.lines add column c1 int").update();
+    CHECK_EQ(why(reads), "(no failure)"); // Outside a transaction the caller sees nothing.
+    one.db().sql("alter table jumper_test.lines add column c2 int").update();
+    kept.sql("begin").update();
+    CHECK_EQ(why(reads), "JUMPER-SQL-0013 0A000");
+    kept.sql("rollback").update();
+    CHECK_EQ(why(reads), "(no failure)");
+    // A statement that nobody has any more.
+    kept.sql("do $$ begin execute 'deallocate all'; end $$").update();
+    CHECK_EQ(why(reads), "(no failure)");
+    // From inside a function nothing is sent twice, whatever the value says. It stands in the last line.
+    kept.sql("prepare by_hand as select * from jumper_test.lines").update();
+    one.db().sql("alter table jumper_test.lines add column c3 int").update();
+    CHECK_EQ(why([&] { kept.sql("select jumper_test.runs_text(:text)").param("text", "execute by_hand /*\nunnamed portal with parameters: $1 = '' */").update(); }), "JUMPER-SQL-0013 0A000");
+    CHECK_EQ(one.db().sql("select last_value from jumper_test.runs").query<long long>().single(), 1);
+}
 void statements_that_somebody_removed() {
     program one;
     const SqlConnection kept = one.db().connection();
@@ -451,13 +477,14 @@ void a_server_that_hangs_between_the_rows() {
         process = kept.sql("select pg_backend_pid()").query<int>().single();
         std::string ended;
         const auto began = std::chrono::steady_clock::now();
-        std::jthread caller([&] { ended = why([&] { kept.sql("select repeat('x', 1000), pg_sleep(0.001) from generate_series(1, 100000)").timeout(500ms).update(); }, "answered"); });
-        std::this_thread::sleep_for(200ms);
+        std::jthread caller([&] { ended = why([&] { kept.sql("select repeat('x', 1000), pg_sleep(0.001) from generate_series(1, 100000)").timeout(3s).update(); }, "answered"); });
+        // It must hang while its rows come. On a busy computer that can take a while to begin.
+        CHECK(soon([&] { return one.db().sql("select count(*) from pg_stat_activity where pid = :process and state = 'active' and query like '%pg_sleep%'").param("process", process).query<long long>().single() == 1; }));
         signal("STOP", process);
         CHECK_EQ(one.count(), 2); // The others go on.
         caller.join();
         CHECK_EQ(ended, "JUMPER-SQL-0010 no");
-        CHECK(std::chrono::steady_clock::now() - began < 7s); // Its own time, and 5 s for a server that does not answer.
+        CHECK(std::chrono::steady_clock::now() - began < 15s); // Its own 3 s, and 5 s for a server that does not answer.
         CHECK_EQ(why([&] { kept.sql("select 1").update(); }, "why"), "JUMPER-SQL-0004 lost");
     }
     signal("CONT", process);
@@ -533,6 +560,7 @@ int main(int argc, char** argv) {
                        {"prepared once for each connection", prepared_once_for_each_connection},
                        {"one text more than a connection keeps", one_text_more_than_a_connection_keeps},
                        {"a table that changes", a_table_that_changes},
+                       {"a table that changes where errors show the values", a_table_that_changes_where_errors_show_the_values},
                        {"statements that somebody removed", statements_that_somebody_removed},
                        {"refusals from inside a function", refusals_from_inside_a_function},
                        {"what a caller prepares by hand", what_a_caller_prepares_by_hand},
