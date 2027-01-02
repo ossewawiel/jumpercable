@@ -9,33 +9,38 @@ fact in each sentence. A sentence with **not measured** says that nobody took th
 | 2. The database | The pool, the driver, a read, an insert, a transaction, the readiness probe | Done on 2026-12-30 |
 | 3. The token, the traces, the image | The acceptance tests of `bench/`, and the planted faults | Done on 2026-12-30 |
 | 4. The numbers | A quick run against `axum` and `userver`, one other setting, two experiments | Done on 2026-12-31 |
+| The full run | `measure.py --full` on a quiet PC, userver with three batch delays, and a pause of the database, section 8 | Done on 2027-01-02 |
 | The first review | The repairs of what three reviewers found, section 9 | Done on 2027-01-01 |
 | The second review | The repairs of what it found in the first ones, section 9 | Done on 2027-01-01 |
 
 ## For the decision in step 6
 
-These figures are a first look. The full run on a quiet PC comes later, and the owner decides.
+The full run of 2027-01-02 on a quiet PC counts (section 8, "The full run"). The earlier figures come from a busier PC of another kind. The
+owner decides.
 
-| Rule | What was measured, as a ratio to Axum | Under the rule |
-|---|---|---|
-| STOP-1, `memory_peak`, limit 1.5 | 2.21 in the quick run. 1.68 to 2.24 in five sessions | Over the limit |
-| STOP-1, `memory_pss`, limit 1.5 | 1.82 in the quick run. 1.56 to 1.88 in five sessions | Over the limit |
-| STOP-1, CPU for each request, limit 1.5 | 1.35 in the quick run. 1.35 to 1.49 in four sessions | Under the limit, and in one session with almost nothing to spare. Single rounds are over it |
-| STOP-2, footprint | userver has 4.5 times the peak of Axum, 4.9 times the share and 1.43 times the CPU | userver does not match the slice in memory. It is within 6 percent in CPU |
-| STOP-2, agents build on it equally well | **Not measured** | Open |
+| Rule | The full run, as a ratio to Axum | The earlier first look | Under the rule |
+|---|---|---|---|
+| STOP-1, `memory_peak`, limit 1.5 | **1.34**. Single rounds 0.79 to 3.76, and 2 of 10 over the limit | 2.21 in the quick run. 1.68 to 2.24 in five sessions | Under the limit, and not in each round |
+| STOP-1, `memory_pss`, limit 1.5 | **1.39**. Single rounds 1.12 to 2.43, and 1 of 10 over the limit | 1.82 in the quick run. 1.56 to 1.88 in five sessions | Under the limit, and not in each round |
+| STOP-1, CPU for each request, limit 1.5 | **1.40**. Single rounds 1.36 to 1.55, and 1 of 10 over the limit | 1.35 in the quick run. 1.35 to 1.49 in four sessions | Under the limit, and not in each round |
+| STOP-2, footprint | userver has 3.85 times the peak of Axum, 4.73 times the share and 1.54 times the CPU | 4.5, 4.9 and 1.43 times | userver does not match the slice in memory. It uses 10 percent more CPU than the slice |
+| STOP-2, agents build on it equally well | **Not measured** | **Not measured** | Open |
 
-- One memory figure over 1.5 is enough for STOP-1, and both are. So the rule makes the decision due: take "footprint" out of the headline, or
-  repair it before more modules start.
-- What is over the limit is the signed default of 200 plain threads (row 21). Each thread that a burst makes costs about 100 kB of the peak
-  and 72 kB of the share, and stays. Section 8 shows where that goes.
-- A variant with 20 plain threads and a queue of 1000 had 1.10 times the peak and 1.26 times the share of Axum. It is not the default, and no
-  figure of it stands for the default.
+- **By the medians of the full run, STOP-1 does not strike.** In the first look both memory figures were over the limit.
+- **One of the ten runs of the slice refused 1,397 of its 60,000 requests with 503.** No run of Axum or userver failed a request. The script counts a
+  failed request as a problem, so the full run ended with code 1. A pause of the database gives the same picture at will: section 8, "When the
+  database stops for a moment".
+- What moves the memory, and what refuses, is the signed default of 200 plain threads and 100 places (row 21). Each thread that a burst makes
+  costs about 100 kB of the peak and 72 kB of the share, and stays. The end of section 8 shows where that goes.
+- A variant with 20 plain threads and a queue of 1000 had 1.10 times the peak and 1.26 times the share of Axum in the first look. It lost no request in a
+  pause of 500 ms, where the default refused about 235 of 12,000. It is not the default, and no figure of it stands for the default. It did not
+  take part in the full run.
 - Two changes would each save about 16 percent of the CPU: rows 12 and 27. Together they were not measured.
 - The design held. No public header was changed in four stages. The slice went around a header in three places (rows 2, 3 and 4).
-- The figures belong to the images before the first review. The review found 17 faults in the behaviour, and our tests had found none of them
+- The figures of the first look belong to the images before the first review. The review found 17 faults in the behaviour, and our tests had found none of them
   (section 9). They are repaired, and those repairs moved no figure. On a quieter PC the repaired service had 1.74 times the peak, 1.61 times
   the share and 1.34 times the CPU of Axum (end of section 8).
-- A second review found more, in the repairs too. What it changed was not measured at the load of `bench/`.
+- A second review found more, in the repairs too. The full run measured the slice with all repairs, at 370001a.
 - **25 requests with a name of 1 MB, sent at once and without a token, still end the process in its container of 128 MiB.** "What stays open"
   in section 9 has the figures.
 
@@ -497,8 +502,62 @@ run. The tests with a real slow network were not run: every test uses the loopba
 
 ## 8. The numbers of stage 4
 
-These figures are a first look. The full run on a quiet PC comes later. All of them but the last table belong to the images before the repairs of
-section 9.
+The full run comes first. The rest of this section is the first look, from another PC and before the full run. All of its tables but the last belong
+to the images before the repairs of section 9. No figure of the one PC may stand beside a figure of the other.
+
+### The full run
+
+`python bench/measure.py --full` on 2027-01-02, at 370001a, with no changed file. A laptop with an Intel i7-8550U, 4 cores and 8 threads, Linux with
+Docker 29.10 and no virtual machine, on mains power. Each of the three groups had its own cores. Ten rounds, and in each run 60 s without
+traffic, 15 s of warm-up and 60 s of load. The desktop and one small network test ran beside it. The processor did not slow itself down for its
+heat: the counter of the kernel stood still. The ratio is the one of the medians. Behind it stand the lowest and the highest ratio of a single round.
+
+| | Axum | The slice, as signed | Ratio to Axum | userver | Ratio to Axum |
+|---|---|---|---|---|---|
+| `memory_peak`, MiB | 7.4 (7.2 to 7.6) | 9.9 (5.7 to 27.6) | **1.34** (0.79 to 3.76) | 28.5 (28.3 to 28.8) | 3.85 (3.74 to 3.93) |
+| `memory_pss`, MiB | 11.5 (11.4 to 11.8) | 16.0 (12.9 to 28.0) | **1.39** (1.12 to 2.43) | 54.5 (54.3 to 54.7) | 4.73 (4.63 to 4.78) |
+| CPU for each request, µs | 116 (109 to 120) | 162 (159 to 168) | **1.40** (1.36 to 1.55) | 178 (177 to 180) | 1.54 (1.50 to 1.64) |
+| Latency, median, ms | 0.41 (0.40 to 0.42) | 0.52 (0.51 to 0.52) | 1.27 (1.25 to 1.30) | 0.45 (0.44 to 0.45) | 1.10 (1.07 to 1.12) |
+| Latency, 99th percentile, ms | 3.6 (3.6 to 3.7) | 4.7 (4.6 to 547) | 1.30 (1.27 to 153) | 3.7 (3.7 to 3.7) | 1.02 (1.01 to 1.03) |
+| 99th percentile of the warm-up, ms | 3.7 (3.5 to 3.8) | 4.7 (4.5 to 4.9) | 1.27 (1.18 to 1.34) | 3.6 (3.5 to 3.6) | 0.96 (0.94 to 1.01) |
+| Refused or failed requests | 0 of 600,000 | 1,397 of 600,000, all in round 4 | | 0 of 600,000 | |
+| First answer, ms | 112 (105 to 117) | 114 (112 to 124) | 1.02 (0.98 to 1.10) | 196 (193 to 206) | 1.74 (1.70 to 1.87) |
+| Image, packed, MB | 13.8 | 11.5 | 0.83 | 41.7 | 3.02 |
+
+- Without round 4 the ratios are 1.26, 1.36 and 1.40. The table keeps the round.
+- The peak of the slice moves from round to round, and those of the rivals do not. Each small wait makes more plain threads, and they stay.
+- In round 4 the slowest answer took 1,056 ms. What held it up is **not known**: the log of the system names nothing. userver met a wait of the same
+  length in the warm-up of one run with a batch delay of 5 s. It refused nothing, and its peak was 106 MiB.
+
+**The batch delay of userver** moves its peak. Three runs each, with the times of the full run, just before it:
+
+| `max-batch-delay` | `memory_peak`, MiB | `memory_pss`, MiB |
+|---|---|---|
+| 100 ms, the default of userver | 25.3 (25.2 to 25.4) | 51.7 (51.6 to 51.8) |
+| 1.5 s, as in `bench/` | 28.6 (28.5 to 28.8) | 54.5 (54.5 to 55.0) |
+| 5 s | 37.7 (36.9 to 106.0) | 61.2 (61.1 to 76.3) |
+
+The comparison does not turn on it: with 100 ms userver still has more than twice the peak of the slice.
+
+**The planted faults on userver**, run again with the delay of 1.5 s: 85 of 85 caught, and 4 of 4 with the database paused.
+
+### When the database stops for a moment
+
+A script outside the repository used the classes of `measure.py`. It paused the container of the database once, in the middle of 12 s of load. Three
+rounds, on the same PC and day. The variant is the one with 20 plain threads and a queue of 1000. Each cell holds the medians of the peak in MiB, and the
+requests with 503 in each round, of 12,000.
+
+| The pause | Axum | userver | The slice, as signed | The variant |
+|---|---|---|---|---|
+| None | 7.2. None refused | 28.4. None refused | 8.5. None refused | 7.2. None refused |
+| 500 ms | 18.5. None refused | 60.9. None refused | 23.6. **235, 240 and 229** | 15.1. None refused |
+| 1,000 ms | 30.4. None refused | 99.1. None refused | 24.1. **730, 741 and 732** | 23.4. 20, 0 and 10 |
+
+- 1,000 requests come each second. So 200 threads and 100 places are full after about 300 ms, and the slice refuses the rest. Axum and userver
+  let them wait.
+- A limit on what waits also limits the memory: after a full second the slice has the lower peak. The question is how many may wait, and not
+  whether there is a limit.
+- A pause of 200 ms, tried once, refused nothing. It took the slice to 22.6 MiB and Axum to 12.0 MiB.
 
 ### The quick run
 
@@ -718,7 +777,7 @@ under 1 core, which is less than on the days before, so these figures do not sta
   took 49.2, 52.4, 56.1 and 78.1 µs of CPU, against 49.4, 50.7, 55.3 and 77.2 µs before. These are the medians of 8 runs of each, in turn,
   with a program that is not in the repository. The runs differ among themselves by more than that.
 - These repairs are not in that image: da92401, an own failure for each who waits for an attempt to connect, and every repair after the second
-  review. **Not measured** at this load.
+  review. The full run above has them all.
 
 ### What a proper library would do differently
 
