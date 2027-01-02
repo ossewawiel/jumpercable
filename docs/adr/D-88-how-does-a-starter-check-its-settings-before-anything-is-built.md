@@ -83,7 +83,13 @@ keeps it, and the template that tests the three sentences. The header also inclu
 - The starters `sql`, `postgres`, `ops`, `telemetry` and `migrate` still check in a start function. Their five promises hold when each moves
   its check to this line.
 - `sql.hpp`, rule 6, and `driver.hpp`, at `SqlDriver::check`, promised `--jumper-check` for every driver. A driver from outside cannot have it:
-  section 3. Both now say so: "`--jumper-check` and `Application::check()` read the settings, and the starter of the driver checks the address. They open no connection (CLI-02). A fault there has JUMPER-SQL-0016. In 0.1 that holds for the driver of jumper-postgres. The address of a driver from outside is checked at the start, by `SqlDriver::check`, and `--jumper-check` does not see its faults." and "Every fault in the address, found without a connection: a form that this driver does not read, a part that is missing, a password inside the address. Each fault has JUMPER-SQL-0016, and never holds the password. The pool calls it at the start, before it opens a connection. `--jumper-check` builds no component, so it cannot call this function. In 0.1 it finds these faults for the driver of jumper-postgres only, whose starter checks the address itself (CLI-02, D-88). For a driver from outside they show at the start."
+  section 3. Both now say so: "`--jumper-check` and `Application::check()` read the settings, and the starter of the driver checks the address.
+  They open no connection (CLI-02). A fault there has JUMPER-SQL-0016. In 0.1 that holds for the driver of jumper-postgres. The address of a
+  driver from outside is checked at the start, by `SqlDriver::check`, and `--jumper-check` does not see its faults." and "Every fault in the
+  address, found without a connection: a form that this driver does not read, a part that is missing, a password inside the address. Each fault
+  has JUMPER-SQL-0016, and never holds the password. The pool calls it at the start, before it opens a connection. `--jumper-check` builds no
+  component, so it cannot call this function. In 0.1 it finds these faults for the driver of jumper-postgres only, whose starter checks the
+  address itself (CLI-02, D-88). For a driver from outside they show at the start."
 
 
 ## 6. The rest

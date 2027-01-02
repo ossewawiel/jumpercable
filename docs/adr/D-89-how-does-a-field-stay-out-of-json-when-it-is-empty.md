@@ -77,7 +77,8 @@ Reading does not look at the mark. Rule 4 of `json.hpp`, which is signed, decide
 | | | | For a `size` that begins above 0 the compiler names a function: `omit_empty_needs_a_size_that_begins_at_0`. A sentence needs the number at the time of the check, and a rule hands its number over as a value. The header has three such names already | | A name, and no sentence |
 | 4 | `json.hpp`, "What is written", a new line | | "A field marked `omit_empty` is left out, with its name, when it is an empty std::optional, an empty std::string or an empty std::vector, bytes too. A std::optional that holds an empty text or an empty list is written: it holds something. The mark looks at its own field, and not at the fields of a struct inside. A field that is also marked `secret` is always written, as `"******"`. The outermost value is always written. Reading does not look at the mark, and rule 4 below decides. A std::optional whose member is absent becomes empty, so it always reads back as it was. A text or a list whose member is absent keeps the default of the struct. So it reads back as it was when that default is empty, and as the default when it is not." | Row 1 | Section 3 |
 
-In `namespace detail` of `describe.hpp`, the tables of a field list get one more flag, at the end, and the mark of a list counts it. So two files with two lists for one struct, one with the mark
+In `namespace detail` of `describe.hpp`, the tables of a field list get one more flag, at the end, and the mark of a list counts it. So two files
+with two lists for one struct, one with the mark
 and one without, are found at the start as before (JUMPER-BASE-0003).
 
 ## 5. Not built yet

@@ -175,7 +175,8 @@ What does not add up, and the owner should know it:
 3. **Ten large answers at once:** section 4.
 4. **A batch of spans on its way.** The 8 MB of section 5 are for the spans that wait. A batch that was taken from the queue is held until it
    is sent, and once more in the form that goes over the wire. So telemetry can hold the waiting 8 MB, a batch of up to 8 MB and its copy:
-   about 24 MB at the worst moment. A calculation: the exporter takes a batch out of the queue and then writes it into its wire form (`libs/telemetry/src/exporter.cpp`). Nobody measured it.
+   about 24 MB at the worst moment. A calculation: the exporter takes a batch out of the queue and then writes it into its wire form
+   (`libs/telemetry/src/exporter.cpp`). Nobody measured it.
 5. **All at once.** Each limit stands for itself. The worst of each at the same moment does not fit 128 MiB, and nobody measured a mix.
 
 A bound that holds for every mix counts what the process really holds, and refuses before the container ends it. That is rule CN-09, at gate
@@ -210,12 +211,19 @@ Smaller words that follow from the rows above, so that no sentence of these head
 - `driver.hpp` includes `<cstddef>`, for the type of the new field.
 - `http.hpp`, S7: "when the header lines pass these rules and L2" is now "when the header lines pass these rules, and a `content-length`
   passes L2 and fits in what L8 has left at that moment". Without it the server would invite a body that it then refuses.
-- `web.hpp`, the 400s that have no entry in `errors`: "A body that is no JSON, a body over a limit of the reader (JUMPER-JSON-0005 for its nesting, JUMPER-JSON-0007 for the items of its lists), and a body whose outermost value is of the wrong kind give 400 too, and have no entry." The sentence named the text that is no JSON and the wrong outermost value. With
+- `web.hpp`, the 400s that have no entry in `errors`: "A body that is no JSON, a body over a limit of the reader (JUMPER-JSON-0005 for its
+  nesting, JUMPER-JSON-0007 for the items of its lists), and a body whose outermost value is of the wrong kind give 400 too, and have no entry."
+  The sentence named the text that is no JSON and the wrong outermost value. With
   JUMPER-JSON-0007 it was incomplete, and JUMPER-JSON-0005 was missing before.
 - `json.hpp`, rule 2, goes on: "`Json::parse` counts each member of an object as an item too, because it keeps every member." And at
   `JsonLimits::list_items`: "The members of an object do not count in `from_json`: a struct has a fixed number of fields, and a member that no
-  field has is not kept. `Json::parse` keeps every member, so there each member counts as an item." And after the reason: "It holds for every text that is read, also for the answer of another service: `jumper::HttpClient` takes an answer of 10MB, and `from_json` refuses a list of more than 10,000 items in it until the caller passes a larger number."
-- `sql.hpp`, "A connection that broke": "A connection that broke. After JUMPER-SQL-0011, after JUMPER-SQL-0018, and after JUMPER-SQL-0010 with `answered` as `no`, a kept connection is of no more use. Every later statement on it throws JUMPER-SQL-0004 (`why` is `lost`), and nothing is sent: take a new connection. A transaction that was open on it is not committed: the database undoes it when the connection closes. The one exception is the `commit` of "Giving it back"." JUMPER-SQL-0018 was missing, and nothing said what becomes of the transaction.
+  field has is not kept. `Json::parse` keeps every member, so there each member counts as an item." And after the reason: "It holds for every
+  text that is read, also for the answer of another service: `jumper::HttpClient` takes an answer of 10MB, and `from_json` refuses a list of more
+  than 10,000 items in it until the caller passes a larger number."
+- `sql.hpp`, "A connection that broke": "A connection that broke. After JUMPER-SQL-0011, after JUMPER-SQL-0018, and after JUMPER-SQL-0010 with
+  `answered` as `no`, a kept connection is of no more use. Every later statement on it throws JUMPER-SQL-0004 (`why` is `lost`), and nothing is
+  sent: take a new connection. A transaction that was open on it is not committed: the database undoes it when the connection closes. The one
+  exception is the `commit` of "Giving it back"." JUMPER-SQL-0018 was missing, and nothing said what becomes of the transaction.
 
 ## 8. A contract that may be needed
 
@@ -248,7 +256,8 @@ failure of the database, which this is not.
 
 - **The cost if we are wrong.** A default that is too small shows as 503, 400 or a failed statement with a code that names its setting. A
   default that is too large shows as the end of the process, which is today's state.
-- **What would reopen it.** A run of the check of #24 that does not pass with these numbers. The loads of section 6, points 1 and 2. A measurement of the 64 bytes for an item, or of `retry-after: 1`. CN-09, when it is
+- **What would reopen it.** A run of the check of #24 that does not pass with these numbers. The loads of section 6, points 1 and 2. A
+  measurement of the 64 bytes for an item, or of `retry-after: 1`. CN-09, when it is
   built: the fixed 8MB can then follow the memory.
 - **Rows for the map.** Section 7 of `01-spring-map.md`: four rows.
 - **Where it shows.** `libs/http/include/jumper/http/http.hpp`, `libs/json/include/jumper/json/json.hpp`,

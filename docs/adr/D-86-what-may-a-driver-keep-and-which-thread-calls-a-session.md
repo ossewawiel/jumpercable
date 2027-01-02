@@ -142,7 +142,8 @@ the driver, for as long as the connection lives and within 256, and it forgets w
 - **The cost if we are wrong.** For row 12: a failure that depends on the connection, for a program that prepares by hand. For row 27 with
   option C: nothing at run time, because the pool does not change. A driver from outside that was written to the old words would have to be
   read again, and there is none.
-- **What would reopen it.** A measurement of both together. A measurement of option D that costs more than it saves. A database whose client library is bound to one thread. A complete form of
+- **What would reopen it.** A measurement of both together. A measurement of option D that costs more than it saves. A database whose client
+  library is bound to one thread. A complete form of
   experiment A that saves too little to be worth point 2.
 - **D-72.** Its line "one session, one event loop" becomes what row 1 says. Nothing else of D-72 changes.
 - **Rows for the map.** Section 7 of `01-spring-map.md`: what the pool does when a connection goes back.
