@@ -20,7 +20,7 @@ public:
 
 private:
     // A fruit that is not there: 404 without a body.
-    static jumper::Response found(std::optional<Fruit> fruit) { return fruit ? json_of(std::move(*fruit)) : jumper::Response{404}; }
+    static jumper::Response found(const std::optional<Fruit>& fruit) { return fruit ? json_of(*fruit) : jumper::Response{404}; }
     FruitService& fruits_;
 };
 
