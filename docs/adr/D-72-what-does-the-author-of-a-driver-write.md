@@ -95,6 +95,7 @@ D-32 wants PostgreSQL now and MariaDB next. D-55 says how something outside the 
   the whole server in MariaDB. Each driver's header says it, and says how a name becomes a lock of its database.
 - **One session, one event loop.** The pool calls every function of one session on one loop, also `give_up` and the destructor. So a
   driver needs no lock between `run` and `give_up`. The pool destroys every session before the driver.
+  D-86 replaced the first two sentences: the header no longer promises one loop, and a driver guards what `give_up` shares with the call in flight.
 - **A wait of a driver ends through `jumper::Completion`.** A completion copies its value, and a `SqlOpened` holds a session that cannot
   be copied. The header says to complete with what the callback gave, and to build the `SqlOpened` in the task: the first newcomer's one
   compile error was this. A client library with callbacks or threads of its own completes it from any thread: sketch 10 is such a

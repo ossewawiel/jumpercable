@@ -42,7 +42,7 @@ at run time, and JSON log lines. It uses no transactions, no login and no schedu
 | Configuration | CFG-01, CFG-02, CFG-03, CFG-04, CFG-05, CFG-06, CFG-07, CFG-10 |
 | Application | APP-01, APP-02, APP-03, APP-04, APP-05, APP-06, APP-07 |
 | Request context | CTX-01, CTX-02, CTX-03, CTX-04, CTX-05, CTX-06 |
-| Web | WEB-01, WEB-02, WEB-03, WEB-04, WEB-05, WEB-06, WEB-07, WEB-10, WEB-11, and the request-smuggling half of WEB-08 |
+| Web | WEB-01, WEB-02, WEB-03, WEB-04, WEB-05, WEB-06, WEB-07, WEB-10, WEB-11, WEB-12, and the request-smuggling half of WEB-08 |
 | Data | DATA-01, DATA-02, DATA-03, DATA-04, DATA-05, DATA-06, DATA-07 |
 | Operations | OPS-01, OPS-02, OPS-03, OPS-04, OPS-05 |
 | Tests, commands, errors | TST-01, TST-02, TST-03, TST-04, CLI-01, CLI-02, CLI-03, ERR-01, ERR-02, ERR-03 |

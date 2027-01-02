@@ -243,7 +243,7 @@ Smaller words that follow from the rows above, so that no sentence of these head
   sent: take a new connection. A transaction that was open on it is not committed: the database undoes it when the connection closes. The one
   exception is the `commit` of "Giving it back"." JUMPER-SQL-0018 was missing, and nothing said what becomes of the transaction.
 
-## 8. A contract that may be needed
+## 8. The new contract, WEB-12
 
 WEB-07 says: "Header, body, stream, nesting and time limits are on by default. One unit over the limit is refused." It is about one request.
 Nothing says that the service lives. There were two ways to close that. The owner took the first, and it is in `docs/spec/03-contracts.md`:

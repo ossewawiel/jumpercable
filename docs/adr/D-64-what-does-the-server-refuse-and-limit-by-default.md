@@ -119,6 +119,7 @@ The rest of this record is the proposal. Only the points above are decided.
 - **Decided: the defaults above.** *The cost if we are wrong:* a ported service refuses large posts with 413 until one setting is raised. A ported
   report that needs 45 seconds gets 503 until the limit is raised for all routes. A large download over a slow line is cut off until the limit is
   raised. The other side of it: each connection may hold one body before any login runs, so strangers can fill 8 GB by default.
+  Since D-87 all bodies together have a limit, `server.max-total-request-body-size`, 8MB.
 - **Decided with D-66, section 4:** the refusal of `;` in a path.
 - **Decided here as a proposal, with no question.** The probe port waits for jumper-ops. A forwarded address may carry a port. A line break in a query is refused: a form with a text area that is sent with
   GET fails, and the map has the row.

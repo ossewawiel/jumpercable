@@ -7,6 +7,7 @@ Closed 2027-01-02.
 pull request #28 can merge. Each part had a recommendation, its price, what speaks against it and the exact words.
 
 - A starter checks its settings with `starter.check`, in the words of section 4.
+- What is not built comes back to the owner when the build or the second measurement shows that it is wrong.
 
 Where the text below says "proposal" or "recommended", that is what the owner decided. A claim with † is still from memory: check it before
 somebody builds on it.

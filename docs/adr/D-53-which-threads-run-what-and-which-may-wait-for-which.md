@@ -51,8 +51,8 @@ Proposed 2026-12-28 by the designer of issue #14, stage 1. Changed in round 2 th
 | `jumper.async.loops` | 0 | The event loops. 0: one for each processor that the program may use (CN-08) |
 | `jumper.async.blocking.threads` | 16 | Threads of the blocking pool |
 | `jumper.async.blocking.queue` | 1000 | Calls that may wait for a thread |
-| `jumper.async.plain.threads` | 200 | Threads of the plain pool: the plain requests that run at the same time |
-| `jumper.async.plain.queue` | 100 | Plain requests that may wait for a thread |
+| `jumper.async.plain.threads` | 0, which D-85 decided: 20 for each processor, 200 at most. It was 200 | Threads of the plain pool: the plain requests that run at the same time |
+| `jumper.async.plain.queue` | 1000, which D-85 decided. It was 100 | Plain requests that may wait for a thread |
 | `jumper.async.blocked-after` | 100ms | How long one step may hold its loop before the report |
 
 Spring names its keys `spring.task.execution.*`. D-39 keeps a Spring key with `jumper.` as its first word. These keys differ, because the pools
