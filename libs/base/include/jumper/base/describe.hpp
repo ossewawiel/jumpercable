@@ -137,6 +137,7 @@ struct member {
     bool required; // The source must give the value. The default in the code does not count.
     bool bytes;    // A number of bytes that accepts "10MB" (CFG-06).
     std::string_view json{}; // What `json_name` gives. Empty: the JSON reader spells `name` in its own way.
+    bool omit_empty = false; // The JSON writer leaves the field out when it is empty. No reader looks at it.
 };
 
 struct shape {
@@ -186,6 +187,7 @@ struct size_rule {
 struct secret_option {};
 struct required_option {};
 struct bytes_option {};
+struct omit_empty_option {};
 
 } // namespace detail
 
@@ -207,6 +209,11 @@ inline constexpr detail::secret_option secret{};
 inline constexpr detail::required_option required{};
 /// The number is a count of bytes. It also reads `512KB` and `10MB`, in steps of 1024 (CFG-06).
 inline constexpr detail::bytes_option bytes{};
+/// The JSON writer leaves the field out, with its name, when it is empty: a std::optional without a value, a std::string
+/// without a character, a std::vector without an item. Jackson calls this `NON_EMPTY`. Only the JSON writer uses it, and
+/// <jumper/json/json.hpp> says how such a field reads back. It is for a field that can be empty. A number, a bool, a
+/// time and a struct are always written, and the mark does not compile there. It does not compile beside `required`.
+inline constexpr detail::omit_empty_option omit_empty{};
 /// A text or a list has at least one item, and a std::vector<std::byte> at least one byte.
 inline constexpr detail::content_rule not_empty{{detail::field_rule::check_kind::not_empty}};
 /// A text has at least one character that is no white space.
@@ -288,6 +295,7 @@ struct written {
     bool required = false;
     bool bytes = false;
     std::string_view json{};
+    bool omit_empty = false;
 };
 template <auto Pointer, bool Skipped> struct entry : written {
     static constexpr auto pointer = Pointer;
@@ -338,7 +346,8 @@ inline constexpr no_field why_no_field<std::vector<T>> =
 template <class Option>
 inline constexpr bool is_option = std::is_convertible_v<Option, std::string_view> || std::is_same_v<Option, named> || std::is_same_v<Option, json_name> ||
                                   std::is_same_v<Option, secret_option> ||
-                                  std::is_same_v<Option, required_option> || std::is_same_v<Option, bytes_option> || std::is_same_v<Option, number_rule> ||
+                                  std::is_same_v<Option, required_option> || std::is_same_v<Option, bytes_option> || std::is_same_v<Option, omit_empty_option> ||
+                                  std::is_same_v<Option, number_rule> ||
                                   std::is_same_v<Option, real_rule> ||
                                   std::is_same_v<Option, time_rule> || std::is_same_v<Option, content_rule> || std::is_same_v<Option, text_rule> ||
                                   std::is_same_v<Option, size_rule>;
@@ -386,6 +395,7 @@ constexpr void apply(written& to, json_name exact) {
 constexpr void apply(written& to, secret_option) noexcept { to.secret = true; }
 constexpr void apply(written& to, required_option) noexcept { to.required = true; }
 constexpr void apply(written& to, bytes_option) noexcept { to.bytes = true; }
+constexpr void apply(written& to, omit_empty_option) noexcept { to.omit_empty = true; }
 constexpr void apply(written& to, number_rule one) { to.rules.add(one.rule); }
 constexpr void apply(written& to, real_rule one) { to.rules.add(one.rule); }
 constexpr void apply(written& to, time_rule one) { to.rules.add(one.rule); }
@@ -415,7 +425,7 @@ template <std::size_t N> constexpr bool repeats(const std::array<std::string_vie
 } // namespace detail
 
 /// One field of the list. After the address of the field come, in any order: a description in quotes, `named{...}`,
-/// `json_name{...}`, `secret`, `required`, `bytes`, and rules: `at_least`, `at_most`, `not_empty`, `not_blank`, `size`.
+/// `json_name{...}`, `secret`, `required`, `bytes`, `omit_empty`, and rules: `at_least`, `at_most`, `not_empty`, `not_blank`, `size`.
 /// A moment in time takes no rule in 0.1, and `bytes` is no mark for a std::vector<std::byte>: it marks a number.
 template <auto Pointer, class... Options> consteval auto field(Options... options) {
     using made = detail::entry<Pointer, false>;
@@ -423,6 +433,8 @@ template <auto Pointer, class... Options> consteval auto field(Options... option
     constexpr bool known = (detail::is_option<Options> && ...);
     constexpr detail::no_field refused = detail::why_no_field<typename made::value>;
     constexpr bool fitting = !is_field || !known || refused != detail::no_field::none || (detail::fits<typename made::value, Options>() && ...);
+    constexpr bool omits = (std::is_same_v<Options, detail::omit_empty_option> || ...);
+    constexpr bool can_be_empty = detail::is_optional<typename made::value>::value || detail::is_list<typename made::value>::value || std::is_same_v<typename made::value, std::string>;
     static_assert(is_field, "jumper: write field<&T::name>(), with the address of a field of the struct");
     static_assert(refused != detail::no_field::date, "jumper: a date without a time is no field in 0.1. Make the field a std::string that holds 2010-09-07, and cast "
                                                      "it in a statement: :birth_date::date on the way in, and birth_date::text on the way out. A moment in "
@@ -434,12 +446,17 @@ template <auto Pointer, class... Options> consteval auto field(Options... option
     static_assert(refused != detail::no_field::small_numbers,
                   "jumper: bytes are a std::vector<std::byte>. A std::vector of char, of signed char, of unsigned char or of char8_t is neither "
                   "bytes nor a list of numbers: for a list of small numbers, write std::vector<int>");
-    static_assert(!is_field || known, "jumper: after field<&T::name> come a description in quotes, named{...}, json_name{...}, secret, required, bytes, or a rule: "
+    static_assert(!is_field || known, "jumper: after field<&T::name> come a description in quotes, named{...}, json_name{...}, secret, required, bytes, omit_empty, or a rule: "
                                       "at_least(1), at_most(99), not_empty, not_blank, size(1, 30)");
     static_assert(fitting, "jumper: this rule does not fit the type of the field. A number takes at_least(1) and at_most(99), a float or a double also "
                            "at_least(0.5), a duration at_least(1s), a std::string or a std::vector takes not_empty and size(1, 30), a std::string takes "
                            "not_blank, and bytes needs a whole number. A std::vector<std::byte> takes not_empty and size(1, 30) for its bytes, and "
                            "needs no mark: the word bytes marks a number that counts bytes. A moment in time takes none of these");
+    static_assert(!is_field || !omits || refused != detail::no_field::none || can_be_empty,
+                  "jumper: omit_empty is for a field that can be empty: a std::string, a std::vector or a std::optional. A number, a bool, a time "
+                  "and a struct are always written. To leave one out, make the field a std::optional");
+    static_assert(!omits || !(std::is_same_v<Options, detail::required_option> || ...),
+                  "jumper: a field is required or omit_empty, and never both: what the writer leaves out, the reader then refuses");
     made one{{is_field ? detail::member_name<Pointer> : std::string_view{}}};
     if constexpr (is_field && known && fitting) (detail::apply(one, options), ...);
     return one;
@@ -492,7 +509,8 @@ constexpr std::uint64_t mixed(std::uint64_t mark, std::string_view more) noexcep
 }
 constexpr std::uint64_t mixed(std::uint64_t mark, const written& one, std::string_view type, bool skipped) noexcept {
     mark = mixed(mixed(mixed(mixed(mark, one.name), one.text), type), one.json);
-    mark = mixed(mark, std::uint64_t{skipped} | std::uint64_t{one.secret} << 1 | std::uint64_t{one.required} << 2 | std::uint64_t{one.bytes} << 3);
+    mark = mixed(mark, std::uint64_t{skipped} | std::uint64_t{one.secret} << 1 | std::uint64_t{one.required} << 2 | std::uint64_t{one.bytes} << 3 |
+                           std::uint64_t{one.omit_empty} << 4);
     for (const field_rule& each : one.rules)
         mark = mixed(mixed(mixed(mark, static_cast<std::uint64_t>(each.check)), static_cast<std::uint64_t>(each.bound)), std::bit_cast<std::uint64_t>(each.real));
     return mark;
@@ -557,7 +575,7 @@ template <class S> struct table_for {
             out[filled++] = {from.name,    from.text,     &shape_for<typename E::value>::value,
                              [](void* object) -> void* { return &(static_cast<S*>(object)->*E::pointer); },
                              from.rules,   from.secret,   from.required, from.bytes,
-                             from.json};
+                             from.json,    from.omit_empty};
     }
     static const std::array<member, size> members;
 };
