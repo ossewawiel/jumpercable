@@ -1,5 +1,5 @@
 jumper_add_library(http SOURCES src/message.cpp src/reader.cpp src/server.cpp DEPENDS base container async json
-                   PRIVATE_DEPENDS jumper-net jumper-log jumper_asio_headers)
+                   PRIVATE_DEPENDS jumper-config jumper-net jumper-log jumper_asio_headers)
 
 if(JUMPER_BUILD_TESTS)
     jumper_add_test(http-reader-test SOURCES tests/reader_test.cpp LIBRARIES jumper::http INSIDE)

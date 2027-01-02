@@ -2,6 +2,8 @@
 
 #include "base/src/text.hpp"
 
+#include <jumper/config/config.hpp>
+
 #include <algorithm>
 #include <cstdio>
 #include <optional>
@@ -114,7 +116,8 @@ private:
 
     // False: the connection ends.
     Task<bool> one_request() {
-        request_reader reader({static_cast<std::size_t>(server_.settings.max_http_request_header_size), static_cast<std::size_t>(server_.settings.max_request_body_size)});
+        body_share counted(server_.bodies); // Before the reader, so that the body goes first, whatever ends this function.
+        request_reader reader({static_cast<std::size_t>(server_.settings.max_http_request_header_size), static_cast<std::size_t>(server_.settings.max_request_body_size)}, &counted);
         phase_ = phase::reading;
         line_->limit(server_.settings.idle_timeout);
         for (bool in_head = false, in_body = false; !reader.done();) {
@@ -138,7 +141,11 @@ private:
         }
         if (reader.refused()) {
             const refusal why = reader.why();
-            const Response answer = problem_answer(why.status, why.detail);
+            if (why.is_full) tell_that_it_is_full();
+            reader.drop_body();
+            counted.give_back();
+            Response answer = problem_answer(why.status, why.detail);
+            if (why.is_full) answer = answer.with_header("retry-after", "1");
             begin_answer(*answer.state(), reader.instance(), false, reader.is_head());
             if (co_await send_rest()) co_await linger();
             co_return false;
@@ -146,10 +153,11 @@ private:
 
         const std::string instance(reader.instance());
         bool keep = reader.keeps_open();
-        const std::shared_ptr<request_state> request = reader.take();
+        std::shared_ptr<request_state> request = reader.take();
         const bool is_head = request->text(request->method) == "HEAD";
         std::optional<Response> answer;
-        co_await work_on(request, &answer);
+        co_await work_on(std::move(request), &answer); // Nothing here keeps the body while the answer is sent.
+        counted.give_back();
         if (gone_) co_return false;
         if (!answer) answer = problem_answer(503); // The work ended without an answer: its time was over, or the server stops.
         keep = keep && !server_.stopping;
@@ -158,6 +166,13 @@ private:
         if (!co_await send_rest()) co_return false;
         if (!keep) co_await linger();
         co_return keep;
+    }
+
+    void tell_that_it_is_full() {
+        const std::size_t held = server_.bodies.held();
+        if (const auto refused = server_.refusals.refused(server_.clock.now()))
+            server_.log.warn("{code}: the request bodies together are over server.max-total-request-body-size {limit} {held} {refused}", codes::bodies_over_limit.text(),
+                             server_.bodies.limit(), held, *refused);
     }
 
     Task<> work_on(std::shared_ptr<request_state> request, std::optional<Response>* answer) {
@@ -259,8 +274,21 @@ private:
     std::size_t sent_ = 0;
 };
 
-server_state::server_state(const server_settings& wanted, EventLoops& loops, request_handler& behind, All<request_observer> all, Logs& logs)
-    : settings(wanted), engine(loops.state()), handler(behind), observers(all), log(logs.logger("jumper.http")),
+namespace {
+// A body of the size that L2 allows must fit in a server that holds no other one.
+const server_settings& checked(const server_settings& wanted) {
+    if (wanted.max_total_request_body_size >= wanted.max_request_body_size) return wanted;
+    const std::string total = std::to_string(wanted.max_total_request_body_size), one = std::to_string(wanted.max_request_body_size);
+    const std::string reason = "server.max-total-request-body-size is " + total + " bytes, and server.max-request-body-size is " + one + " bytes: no body of that size would ever fit.";
+    throw Error(codes::broken_rule, reason,
+                {{codes::broken_rule, reason, "set server.max-total-request-body-size to " + one + "B or more, or make server.max-request-body-size smaller.", {},
+                  {{"key", "server.max-total-request-body-size", {}}, {"value", total, {}}, {"rule", "at_least(" + one + ")", {}}}}});
+}
+} // namespace
+
+server_state::server_state(const server_settings& wanted, EventLoops& loops, request_handler& behind, All<request_observer> all, Logs& logs, Clock& time)
+    : settings(checked(wanted)), engine(loops.state()), handler(behind), observers(all), log(logs.logger("jumper.http")), clock(time),
+      bodies(static_cast<std::size_t>(wanted.max_total_request_body_size)),
       shortest(std::min({wanted.header_timeout, wanted.body_timeout, wanted.request_timeout, wanted.idle_timeout, wanted.answer_timeout})), connections_(loops) {
     for (const std::unique_ptr<loop>& one : engine.loops) shares_.push_back(std::make_shared<loop_share>(*one));
 }
@@ -326,7 +354,7 @@ void server_state::stop(std::chrono::milliseconds limit) {
 
 void server_parts(StarterRegistry& starter) {
     starter.settings<server_settings>("server");
-    starter.add<server_state>(deps<server_settings, EventLoops, request_handler, All<request_observer>, Logs>{}).phase(Phase::serving).on_start(&server_state::start).on_stop(&server_state::stop);
+    starter.add<server_state>(deps<server_settings, EventLoops, request_handler, All<request_observer>, Logs, Clock>{}).phase(Phase::serving).on_start(&server_state::start).on_stop(&server_state::stop);
     starter.add<HttpServer>(deps<server_state>{}).phase(Phase::serving);
 }
 

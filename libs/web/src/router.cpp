@@ -101,7 +101,7 @@ bool admits_json(const std::optional<std::string>& accept) {
 } // namespace
 
 router::router(All<route_set> sets, All<Middleware> middlewares, const collected_objects& objects, const server_settings& settings, Logs& logs)
-    : objects_(objects), limits_{static_cast<std::size_t>(settings.max_json_nesting)}, log_(logs.logger("jumper.web")) {
+    : objects_(objects), limits_{static_cast<std::size_t>(settings.max_json_nesting), static_cast<std::size_t>(settings.max_json_list_items)}, log_(logs.logger("jumper.web")) {
     for (const route_set& set : sets)
         for (const route& one : set.routes()) routes_.push_back(read_line(one));
     refuse_rivals(routes_);
