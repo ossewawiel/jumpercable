@@ -22,6 +22,9 @@ public:
         out_.needs.resize(list_.items.size());
         for (std::size_t row = 0; row < list_.items.size(); ++row)
             if (out_.used[row]) resolve(row);
+        for (std::size_t number = 0; number < list_.checks.size(); ++number) plan_check(number);
+        // By the names, so the order of the list in `main` never changes a report.
+        std::stable_sort(out_.checks.begin(), out_.checks.end(), [this](const plan::check& one, const plan::check& other) { return starter_of(one).name < starter_of(other).name; });
         order();
         return std::move(out_);
     }
@@ -70,6 +73,25 @@ private:
         return std::nullopt;
     }
 
+    const rows::starter& starter_of(const plan::check& one) const { return list_.starters[list_.checks[one.number].starter]; }
+    void plan_check(std::size_t number) {
+        const rows::check& one = list_.checks[number];
+        const std::string by = "the starter " + list_.starters[one.starter].name, where = place_of(one.row.at);
+        if (one.row.image != &image_mark) add(codes::shared_library, "a check of " + by + " is listed in a shared library.", "link the starter statically.", where, {{"component", by, where}});
+        if (!starter_is_on(one.starter) || !all_hold(one.conditions)) return;
+        plan::check made{number, {}};
+        for (std::size_t at = 0; at < one.row.count; ++at) {
+            const need_row& need = one.row.settings[at];
+            plan::source source;
+            for (std::size_t other = 0; other < list_.items.size(); ++other) // A component of the type is no help: nothing is built yet.
+                if (out_.used[other] && list_.items[other].settings && list_.items[other].self == need.type && (need.tag == nullptr || list_.items[other].tag == need.tag))
+                    source.from.emplace_back(other, nullptr);
+            check(by, where, need, source);
+            if (source.from.size() == 1) made.settings.push_back(source.from.front().first);
+        }
+        if (made.settings.size() == one.row.count) out_.checks.push_back(std::move(made));
+    }
+
     void resolve(std::size_t row) {
         const rows::item& item = list_.items[row];
         for (std::size_t at = 0; at < item.need_count; ++at) {
@@ -82,7 +104,7 @@ private:
                     if (!out_.used[other] || (need.tag != nullptr && list_.items[other].tag != need.tag)) continue;
                     if (const auto cast = gives(list_.items[other], need.type)) source.from.emplace_back(other, *cast);
                 }
-                if (!need.all) check(item, need, source);
+                if (!need.all) check(name_of(item), place_of(item.at), need, source);
                 if (source.from.size() == 1 && !need.all && list_.items[source.from.front().first].settings && !need.listed) {
                     const std::string type(need.type->name), where = place_of(item.at);
                     add(codes::two_field_lists, "the line " + where + " adds " + name_of(item) + " and did not see the field list of " + type + ".",
@@ -92,10 +114,9 @@ private:
             out_.needs[row].push_back(std::move(source));
         }
     }
-    void check(const rows::item& item, const need_row& need, const plan::source& source) {
+    void check(const std::string& by, const std::string& where, const need_row& need, const plan::source& source) {
         if (source.from.size() == 1) return;
         const std::string wanted = std::string(need.type->name) + (need.tag != nullptr ? " with the tag " + std::string(need.tag->name) : std::string{});
-        const std::string by = name_of(item), where = place_of(item.at);
         details facts = {{"wanted", wanted, {}}, {"wanted_by", by, where}};
         if (source.from.empty()) {
             std::string fix = "add a component that gives a " + wanted + ", or list the starter that has one.";

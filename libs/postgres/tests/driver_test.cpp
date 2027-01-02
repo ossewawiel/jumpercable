@@ -69,6 +69,17 @@ void addresses() {
     // No TLS in the slice: every address that asks for it stops, and so does one that says nothing.
     for (const std::string_view asks : {"", "?sslmode=prefer", "?sslmode=require", "?sslmode=verify-full", "?sslrootcert=x"}) CHECK_EQ(why("postgresql://db/a" + std::string(asks)), "parameter");
 }
+// `--jumper-check` and `Application::check()` ask the starter, and open nothing (D-88).
+void a_check_of_the_address() {
+    const auto check = [](std::string_view url) {
+        std::string all;
+        const Config with = Config::of({{"jumper.datasource.url", url}, {"jumper.datasource.username", "me"}, {"jumper.datasource.password", password}});
+        for (const Fault& one : Application(with, starters::async, starters::sql, starters::postgres).check()) all += std::string(one.code.text()) + " " + one.detail("why")->value;
+        return all;
+    };
+    CHECK_EQ(check("jdbc:postgresql://no-such-host.invalid/a?sslmode=disable"), "");
+    CHECK_EQ(check("postgresql://me:topsecret@db/a"), "JUMPER-SQL-0016 password");
+}
 void this_computer() {
     for (const char* one : {"127.0.0.1", "127.9.8.7", "::1"}) CHECK(inner::is_this_computer(one));
     for (const char* one : {"128.0.0.1", "10.0.0.1", "::2", "127.0.0.1.evil.example", "localhost", ""}) CHECK(!inner::is_this_computer(one));
@@ -540,6 +551,7 @@ void the_pool_and_the_driver_together() {
 int main(int argc, char** argv) {
     return check::run(argc, argv,
                       {{"addresses", addresses},
+                       {"a check of the address", a_check_of_the_address},
                        {"this computer", this_computer},
                        {"values", values},
                        {"kinds of failure", kinds_of_failure},

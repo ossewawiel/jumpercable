@@ -66,6 +66,26 @@ Fault refused_check(const std::string& name, std::vector<std::string> classes, c
     return made;
 }
 
+// What the settings alone tell. What needs the checks themselves is found in `start`.
+constexpr const char* group = "management.endpoint.health.group.readiness.include";
+std::vector<Fault> management_faults(const exposure_settings& exposure, const health_settings& health, const other_port& other) {
+    std::vector<Fault> faults;
+    constexpr const char *exposed = "management.endpoints.web.exposure.include", *shown = "management.endpoint.health.show-details";
+    for (const std::string& one : exposure.include) {
+        if (one == "*") faults.push_back(refused_setting(exposed, one, "wildcard", "`*` serves no endpoint in 0.1.", "name each endpoint that you want."));
+        else if (one != "health" && one != "info" && one != "loggers" && one != "metrics" && one != "conditions")
+            faults.push_back(refused_setting(exposed, one, "endpoint", "0.1 has no endpoint `" + one + "`.", "write health, info, loggers, metrics or conditions."));
+    }
+    if (health.show_details != "never" && health.show_details != "always")
+        faults.push_back(refused_setting(shown, health.show_details, "details", "the details are shown never or always.", "write never or always."));
+    if (other.port) faults.push_back(refused_setting("management.server.port", *other.port, "port", "0.1 has one port for everything.", "take the setting out."));
+    if (other.address) faults.push_back(refused_setting("management.server.address", *other.address, "port", "0.1 has one port for everything.", "take the setting out."));
+    const std::vector<std::string>& members = health.group.readiness.include;
+    if (std::find(members.begin(), members.end(), "readinessState") == members.end())
+        faults.push_back(refused_setting(group, "", "member", "readiness always follows the state of the application.", "add readinessState to the list."));
+    return faults;
+}
+
 } // namespace
 
 health_board::health_board(const every_health_setting& settings, All<HealthCheck> checks, const collected_objects& objects, const Availability& state, EventLoops& loops, Logs& logs)
@@ -79,21 +99,6 @@ health_board::health_board(const every_health_setting& settings, All<HealthCheck
 
 void health_board::start() {
     std::vector<Fault> faults;
-    constexpr const char *exposed = "management.endpoints.web.exposure.include", *shown = "management.endpoint.health.show-details",
-                         *group = "management.endpoint.health.group.readiness.include";
-    bool has_health = false;
-    std::string not_built;
-    for (const std::string& one : settings_.exposure.include) {
-        if (one == "health") has_health = true;
-        else if (one == "*") faults.push_back(refused_setting(exposed, one, "wildcard", "`*` serves no endpoint in 0.1.", "name each endpoint that you want."));
-        else if (one == "info" || one == "loggers" || one == "metrics" || one == "conditions") not_built = one;
-        else faults.push_back(refused_setting(exposed, one, "endpoint", "0.1 has no endpoint `" + one + "`.", "write health, info, loggers, metrics or conditions."));
-    }
-    if (settings_.health.show_details != "never" && settings_.health.show_details != "always")
-        faults.push_back(refused_setting(shown, settings_.health.show_details, "details", "the details are shown never or always.", "write never or always."));
-    if (settings_.other.port) faults.push_back(refused_setting("management.server.port", *settings_.other.port, "port", "0.1 has one port for everything.", "take the setting out."));
-    if (settings_.other.address) faults.push_back(refused_setting("management.server.address", *settings_.other.address, "port", "0.1 has one port for everything.", "take the setting out."));
-
     // The names.
     const auto class_of = [this](const HealthCheck* check) {
         for (const auto& [object, name] : objects_.all)
@@ -117,24 +122,21 @@ void health_board::start() {
         faults.push_back({codes::health_check_not_listed, "a health check is built and never asked: " + name + ".", "add .as<jumper::HealthCheck>() to its line.", {}, {{"component", name, {}}}});
     }
 
-    // What readiness follows.
-    bool has_state = false;
+    // What readiness follows. The names of the checks are known only now.
     for (const std::string& wanted : settings_.health.group.readiness.include) {
-        if (wanted == "readinessState") {
-            has_state = true;
-            continue;
-        }
+        if (wanted == "readinessState") continue;
         const auto found = std::find_if(checks_.begin(), checks_.end(), [&wanted](const auto& one) { return one->name == wanted; });
         if (found != checks_.end()) (*found)->counts_for_readiness = true;
         else faults.push_back(refused_setting(group, wanted, "member", "no health check has the name `" + wanted + "`.", "name a check that the application has, or add it."));
     }
-    if (!has_state) faults.push_back(refused_setting(group, "", "member", "readiness always follows the state of the application.", "add readinessState to the list."));
     if (!faults.empty()) {
         const Code code = faults.front().code;
         throw Error(code, "the management endpoints cannot start.", std::move(faults));
     }
-    if (!not_built.empty()) not_in_the_slice("the endpoint " + not_built);
-    if (!has_health) not_in_the_slice("an application without the endpoint health");
+    const std::vector<std::string>& included = settings_.exposure.include;
+    for (const std::string& one : included)
+        if (one != "health") not_in_the_slice("the endpoint " + one);
+    if (included.empty()) not_in_the_slice("an application without the endpoint health");
 
     std::string left_out;
     for (const auto& one : checks_)
@@ -275,6 +277,8 @@ void ops_parts(StarterRegistry& starter) {
     starter.settings<check_settings>("jumper.health");
     starter.settings<other_port>("management.server");
     starter.settings<database_check_settings>("management.health.db");
+    starter.check(deps<exposure_settings, health_settings, other_port>{},
+                  [](const exposure_settings& exposure, const health_settings& health, const other_port& other) { return management_faults(exposure, health, other); });
     starter.add<every_health_setting>(deps<exposure_settings, health_settings, check_settings, other_port>{},
                                       [](const exposure_settings& exposure, const health_settings& health, const check_settings& checks, const other_port& other) {
                                           return every_health_setting{exposure, health, checks, other};

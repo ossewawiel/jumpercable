@@ -136,9 +136,7 @@ struct reader {
     }
 };
 
-} // namespace
-
-telemetry_plan plan_of(const otel_settings& all, const sampler_settings& sampler, const own_telemetry_settings& own) {
+telemetry_plan read_plan(const otel_settings& all, const sampler_settings& sampler, const own_telemetry_settings& own, std::vector<Fault>& faults) {
     telemetry_plan plan;
     reader read;
     plan.follows_caller = own.follow_caller;
@@ -223,9 +221,23 @@ telemetry_plan plan_of(const otel_settings& all, const sampler_settings& sampler
         });
         if (!has_ours) read.refuse("otel.propagators", all.propagators, "propagator", "leaves out tracecontext, the only form that this version reads and sends.", "add tracecontext to the list.");
     }
-    if (read.faults.empty()) return plan;
-    const Code code = read.faults.front().code;
-    throw Error(code, "the settings of telemetry cannot be followed.", std::move(read.faults));
+    faults = std::move(read.faults);
+    return plan;
+}
+
+} // namespace
+
+std::vector<Fault> telemetry_faults(const otel_settings& all, const sampler_settings& sampler, const own_telemetry_settings& own) {
+    std::vector<Fault> faults;
+    static_cast<void>(read_plan(all, sampler, own, faults));
+    return faults;
+}
+telemetry_plan plan_of(const otel_settings& all, const sampler_settings& sampler, const own_telemetry_settings& own) {
+    std::vector<Fault> faults;
+    telemetry_plan plan = read_plan(all, sampler, own, faults);
+    if (faults.empty()) return plan;
+    const Code code = faults.front().code;
+    throw Error(code, "the settings of telemetry cannot be followed.", std::move(faults));
 }
 
 } // namespace jumper::detail

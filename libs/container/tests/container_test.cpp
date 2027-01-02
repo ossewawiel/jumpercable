@@ -162,6 +162,24 @@ void starters() {
     }
 }
 
+void checks_of_starters() {
+    inner::rows list;
+    for (const char* const name : {"b", "a", "c"}) {
+        list.starters.push_back({name, {}, {}});
+        StarterRegistry starter(list, list.starters.size() - 1);
+        if (name[0] == 'b') starter.settings<shop::Limits>("shop");
+        if (name[0] == 'c') starter.when(property("off"));
+        starter.check(deps<shop::Limits>{}, [](const shop::Limits&) { return std::vector<Fault>{}; });
+        starter.check(deps<shop::Limits>{}, [](const shop::Limits&) { return std::vector<Fault>{}; }).when(property("off"));
+        starter.check(deps<shop::Limits>{}, [](const shop::Limits&) { return std::vector<Fault>{}; }).when(!property("off"));
+    }
+    const inner::plan plan = inner::make_plan(list, {}, [](const inner::condition_row& one) { return one.negated; });
+    std::string order;
+    for (const inner::plan::check& one : plan.checks) order += std::to_string(one.number) + " ";
+    CHECK_EQ(order, "3 5 0 2 ");
+    CHECK(plan.checks.front().settings == std::vector<std::size_t>{0});
+}
+
 void settings() {
     const auto made = planned([](Registry& app) {
         app.settings<shop::Limits>("shop");
@@ -176,5 +194,5 @@ void settings() {
 int main(int argc, char** argv) {
     return check::run(argc, argv, {{"the_order_follows_the_needs", the_order_follows_the_needs}, {"a_phase_never_beats_a_need", a_phase_never_beats_a_need},
                                    {"every_fault_at_once", every_fault_at_once}, {"a_tag_chooses", a_tag_chooses},
-                                   {"a_condition_keeps_a_component_away", a_condition_keeps_a_component_away}, {"starters", starters}, {"settings", settings}});
+                                   {"a_condition_keeps_a_component_away", a_condition_keeps_a_component_away}, {"starters", starters}, {"checks_of_starters", checks_of_starters}, {"settings", settings}});
 }

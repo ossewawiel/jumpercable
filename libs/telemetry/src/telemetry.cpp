@@ -67,6 +67,7 @@ void telemetry_parts(StarterRegistry& starter) {
     starter.settings<otel_settings>("otel");
     starter.settings<sampler_settings>("otel.traces.sampler");
     starter.settings<own_telemetry_settings>("jumper.telemetry");
+    starter.check(deps<otel_settings, sampler_settings, own_telemetry_settings>{}, [](const otel_settings& all, const sampler_settings& sampler, const own_telemetry_settings& own) { return telemetry_faults(all, sampler, own); });
     starter.add<telemetry_state>(deps<otel_settings, sampler_settings, own_telemetry_settings>{},
                                  [](const otel_settings& all, const sampler_settings& sampler, const own_telemetry_settings& own) { return std::make_unique<telemetry_state>(plan_of(all, sampler, own)); })
         .phase(Phase::infrastructure);

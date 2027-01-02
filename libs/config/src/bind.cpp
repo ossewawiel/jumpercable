@@ -184,6 +184,10 @@ void bind_fields(const config_state& config, const shape& fields, void* object, 
     binder(config, faults).object(fields, object, prefix, false);
 }
 
+bool is_under(std::string_view key, std::string_view prefix) noexcept {
+    return prefix.empty() || (key.starts_with(prefix) && (key.size() == prefix.size() || key[prefix.size()] == '.'));
+}
+
 void known_keys::walk(const shape& type, const std::string& key) {
     switch (type.kind) {
     case field_kind::object:
@@ -214,7 +218,7 @@ void known_keys::find_unknown(const config_state& config, std::vector<Fault>& fa
         if (source.is_environment) continue; // A platform sets variables of its own.
         for (const auto& [plain, from] : source.values) {
             const bool is_ours = std::any_of(prefixes_.begin(), prefixes_.end(),
-                                             [&key = plain](const std::string& prefix) { return prefix.empty() || key == prefix || key.starts_with(prefix + "."); });
+                                             [&key = plain](const std::string& prefix) { return is_under(key, prefix); });
             const std::optional<std::string> wanted = without_indexes(plain);
             if (!is_ours || (wanted && keys_.contains(*wanted))) continue;
             std::string closest;

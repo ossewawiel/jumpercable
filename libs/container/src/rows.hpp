@@ -45,9 +45,17 @@ struct rows {
         std::source_location at;
         std::vector<condition_row> conditions;
     };
+    struct check { // Of the settings of a starter: `StarterRegistry::check`.
+        std::size_t starter;
+        check_row row;
+        std::vector<condition_row> conditions;
+    };
     std::vector<item> items;
     std::vector<starter> starters;
+    std::vector<check> checks;
 };
+// `writer` gives one number for a component and for a check. A check has this bit, and its place in its own list.
+inline constexpr std::size_t is_check = ~(~std::size_t{0} >> 1);
 
 std::string place_of(const std::source_location& at); // `orders.cpp:14`
 std::string name_of(const rows::item& item);          // `shop::Orders`
@@ -62,6 +70,11 @@ struct plan {
     std::vector<bool> used;                 // For each row: its conditions hold.
     std::vector<std::size_t> build_order;
     std::vector<std::size_t> start_order;
+    struct check { // One whose conditions hold, and whose structs are all there.
+        std::size_t number; // In `rows::checks`.
+        std::vector<std::size_t> settings; // The rows of the structs that it reads, in its order.
+    };
+    std::vector<check> checks; // In the order in which they run.
     std::vector<Fault> faults;
 };
 // `holds` answers a condition about a property or a profile.

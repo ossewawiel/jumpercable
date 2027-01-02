@@ -237,6 +237,12 @@ void what_stops_the_start() {
     CHECK_EQ(refused({{"management.endpoint.health.group.readiness.include", "stock"}}), group + " member");
     CHECK_EQ(refused({{"management.server.port", "9000"}}), "JUMPER-OPS-0001 management.server.port 9000 port");
     CHECK(refused({{"management.endpoint.health.group.liveness.include", "stock"}}).starts_with("JUMPER-CFG-0001"));
+    // What the settings alone tell, a check finds without a start. Whether a health check has the name is known only then.
+    const Application checked(Config::of({{"management.endpoints.web.exposure.include", "*"}, {"management.endpoint.health.group.readiness.include", "nobody"}, {"management.server.address", "::1"}}),
+                              starters::async, starters::web, starters::ops);
+    std::string found;
+    for (const Fault& fault : checked.check()) found += std::string(fault.code.text()) + " " + fault.detail("why")->value + " ";
+    CHECK_EQ(found, "JUMPER-OPS-0001 wildcard JUMPER-OPS-0001 port JUMPER-OPS-0001 member ");
 
     static constexpr auto two = [](Registry& app) {
         app.add<shop::Named<1>>().as<HealthCheck>();
