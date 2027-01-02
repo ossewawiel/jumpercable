@@ -66,7 +66,7 @@ Reading does not look at the mark. A member that is absent keeps the default of 
 | | | | "jumper: a field is required or omit_empty, and never both: what the writer leaves out, the reader then refuses" | | |
 | 4 | `json.hpp`, "What is written", a new line | | "A field marked `omit_empty` is left out, with its name, when it is an empty std::optional, an empty std::string or an empty std::vector, bytes too. A std::optional that holds an empty text or an empty list is written: it holds something. The mark looks at its own field, and not at the fields of a struct inside. A field that is also marked `secret` is always written, as `"******"`. The outermost value is always written. Reading does not look at the mark: by rule 4 below, the absent member keeps the default of the struct. So the field reads back as it was when that default is empty, and as the default when it is not." | Row 1 | Section 3 |
 
-The tables of a field list get one more flag, and the mark of a list counts it. So two files with two lists for one struct, one with the mark
+In `namespace detail` of `describe.hpp`, the tables of a field list get one more flag, at the end, and the mark of a list counts it. So two files with two lists for one struct, one with the mark
 and one without, are found at the start as before (JUMPER-BASE-0003).
 
 ## 5. Not built yet

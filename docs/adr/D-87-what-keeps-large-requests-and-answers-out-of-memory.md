@@ -61,7 +61,7 @@ None can be switched off, as the owner decided for every limit of the server (D-
   each object, so one order with ten fields counts ten times. The memory that a stranger can force is the number of items times the size of
   an item. So the name says items: `JsonLimits::list_items` and `server.max-json-list-items`.
 - **A list that no field has counts too.** The limit is then one of the text alone, and a test needs no struct to say what is refused.
-- **The default, 10000.** A body of 1MB holds about 34,000 items of real data at 30 bytes each, and 333,000 of `{}`. So 10,000 stops the
+- **The default, 10000.** A body of 1MB holds about 34,000 items of real data at 30 bytes each, and about 350,000 of `{}`. So 10,000 stops the
   attack at a thirtieth, and lets a list of 10,000 orders pass. An import with more sets the number.
 
 | | The default | Its price |
@@ -117,13 +117,13 @@ memory goes"). So 1 MB of body costs about 5.3 MiB at its peak.
 |---|---|---|
 | 25, 40 or 60 names of 1 MB | 8 bodies. The others get 503 before the server reads them | 19 + 8 x 5.3 = about 62 MiB |
 | 200 names of 100 kB | 80 bodies, 8 MB | The same, about 62 MiB |
-| A list of `{}` in 40 bodies of 1 MB | 8 bodies. Each reader stops at item 10,001 | 19 + 8 for the bodies + 8 x 10,000 x (20 + the size of an item). With an item of 100 bytes: about 36 MiB |
+| A list of `{}` in 40 bodies of 1 MB | 8 bodies. Each reader stops at item 10,001 | 19 + 8 for the bodies + 8 x 10,000 x (20 + the size of an item). With an item of 100 bytes: about 37 MiB |
 
 So each load of the check fits, with room to spare. **These sums are calculations from measurements of single loads. No run had the limits.**
 
 What does not add up, and the owner should know it:
 
-1. **Many small bodies, each with a full list.** 10,000 `{}` are 30 kB. 8 MB hold 266 such bodies, and each builds 10,000 items: 320 MB with
+1. **Many small bodies, each with a full list.** 10,000 `{}` are 30 kB. 8 MB hold about 280 such bodies, and each builds 10,000 items: about 335 MB with
    an item of 100 bytes, if all are read at the same moment. For every byte of such a body the reader builds 40. The limit of items bounds one
    body, and not all of them. A plain handler is bounded by its threads: 20 bodies at a time on one CPU, so 24 MB. **An awaiting handler that
    takes a list, on a route without a login, is not bounded.** The check of #24 does not have this load.
@@ -136,7 +136,7 @@ G2. This record does not build it. It makes the four known ways to end a small s
 
 A repair for point 1 that stays with counting: the reader charges what it builds to L8, so a list counts with the size of its items. It needs the
 size of an item in the tables of a field list, which `describe.hpp` does not hold, and a count inside the reader. **Not proposed now.** The
-owner may ask for it before 0.1: question 6 of the hand-back.
+owner may ask for it before 0.1.
 
 ## 7. The exact words
 
@@ -153,6 +153,17 @@ owner may ask for it before 0.1: question 6 of the hand-back.
 | 9 | `telemetry.hpp`, at `otel.bsp.max.queue.size` | "the spans that wait. A span that finds the queue full is dropped at once and counted." | "the spans that wait. The texts of their attributes take at most 8MB together, whatever this setting says: 2,048 spans with 128 texts of 1024 bytes each would take 256MB. A span that finds the queue full, by either count, is dropped at once and counted, as `queue_full`." | Row 23 | A service with long texts in its spans loses spans sooner than the count says. The counter shows it |
 
 Rows 6 and 7 stand in the two headers that D-86 also changes.
+
+Smaller words that follow from the rows above, so that no sentence of these headers is untrue:
+
+- `json.hpp`, at `JsonLimits`: "The server of the web starter sets it from `server.max-json-nesting`" goes on with "and
+  `server.max-json-list-items`."
+- `json.hpp`, rule 6: "a value over the limit" is now "a value over a limit".
+- `json.hpp`, at `json_refused`: "Its faults are the codes above" goes on with ", and JUMPER-JSON-0007."
+- `json.hpp`, line 2: "the nesting limit of WEB-07" is now "two limits of WEB-07".
+- The line "Records:" at the top of `http.hpp`, `json.hpp`, `sql.hpp`, `driver.hpp` and `postgres.hpp` names this record, and D-86 and D-89
+  where they apply.
+- `driver.hpp` includes `<cstddef>`, for the type of the new field.
 
 ## 8. A contract that may be needed
 

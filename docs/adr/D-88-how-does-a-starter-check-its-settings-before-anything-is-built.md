@@ -59,6 +59,9 @@ All in `container.hpp`. Nothing that stands there today changes.
 | | | "jumper: the function of a check is a lambda that captures nothing. What it reads comes from jumper::deps<...>{}" | | |
 | | | "jumper: the function of a check takes each listed settings struct as const T&, in the same order, and returns std::vector<jumper::Fault>: one fault for each thing that is wrong, and none when all is well" | | |
 
+Below the public names, `namespace detail` of the same header gets what carries them: a row for a check, one function of the writer that
+keeps it, and the template that tests the three sentences. The header also includes `<vector>`.
+
 ## 5. Not built yet
 
 - The library has no body for the function that keeps a check. A program that calls `starter.check` compiles and does not link. The example is
