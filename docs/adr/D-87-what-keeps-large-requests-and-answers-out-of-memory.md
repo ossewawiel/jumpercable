@@ -301,11 +301,15 @@ What the build found out about the words of section 7:
 
 - "L2 is looked at first, so a body over both limits gets 413" holds for a body with a `content-length`. A body in chunks does not say how large it
   will be. When its bytes stop fitting in L8 before a size line goes over L2, it gets 503, and then 503 again for as long as the server is full.
+  **A proposal to the owner, who signs `http.hpp`.** Nothing is changed there yet. In L8 this sentence would stand in its place: "L2 is looked at
+  first, so a body whose `content-length` is over both limits gets 413. A body in chunks gets the answer of the limit that it passes first."
 - A program that sets `server.max-request-body-size` above 8MB, and nothing else, does not start: the other limit keeps its default. The fault names
   both settings. It has JUMPER-CFG-0003 without the detail `source`, because the server does not know where a value came from.
 - That fault comes when the server is built. `Application::check()` does not find it until `starter.check` of D-88 is built.
 - The log line comes with a refusal. So the refusals after the last line of a burst are counted in the first line of the next burst, however late.
 - The slice has no `jumper::TestClock`. The 10 seconds read the clock of the application, and the test gives the times to that part by hand.
+
+WEB-12 (section 8) has no judge in `tests/acceptance` yet, so the score does not count it. Its check is `bench/limits/check.py`, run by hand.
 
 Not built yet:
 
