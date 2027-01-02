@@ -10,7 +10,7 @@ namespace detail {
 
 application_state::application_state(Config with)
     : config(std::move(with)), logs(&write_to_standard_output, [this](std::string_view name) -> std::optional<Level> {
-          const setting* const found = state_of(config).find(plain_key("logging.level." + std::string(name)));
+          const setting* const found = config.state().find(plain_key("logging.level." + std::string(name)));
           return found == nullptr ? std::nullopt : read_level(found->value);
       }),
       log(logs.logger("jumper.app")) {}

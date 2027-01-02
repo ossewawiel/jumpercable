@@ -188,17 +188,7 @@ void config_state::read() {
     sources.insert(sources.begin() + static_cast<std::ptrdiff_t>(files), of_profiles.begin(), of_profiles.end());
 }
 
-// `Config` has no door for the library, and `bind` is no friend of it. A member of a class may be named in an explicit
-// instantiation whatever its access is ([temp.spec.general]), so this one line opens it. See thin-slice.md, header faults.
-const config_state& through_the_door(const Config& config);
-template <auto Member> struct config_door {
-    friend const config_state& through_the_door(const Config& config) { return *(config.*Member); }
-};
-
 } // namespace detail
-
-template struct detail::config_door<&Config::state_>;
-const detail::config_state& detail::state_of(const Config& config) { return through_the_door(config); }
 
 Config::Config(std::shared_ptr<const State> state) noexcept : state_(std::move(state)) {}
 Config::Config(const Config&) noexcept = default;
@@ -209,6 +199,7 @@ Config& Config::operator=(Config&& other) noexcept {
     return *this;
 }
 Config::~Config() = default;
+const detail::config_state& Config::state() const noexcept { return *state_; }
 
 Config Config::load(int argc, const char* const* argv) {
     auto made = std::make_shared<State>();

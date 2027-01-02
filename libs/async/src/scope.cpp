@@ -69,19 +69,11 @@ bool start_on(scope_state& scope, Task<> task, loop& home) {
     home.post(child);
     return true;
 }
-
-// jumper::TaskScope has no way in for the other modules of the library, as jumper::EventLoops has with `state()`.
-// See thin-slice.md, header faults.
-scope_state& through_the_door(const TaskScope& scope);
-template <auto Member> struct scope_door {
-    friend scope_state& through_the_door(const TaskScope& scope) { return *(scope.*Member); }
-};
 } // namespace
 
 } // namespace detail
 
-template struct detail::scope_door<&TaskScope::state_>;
-bool detail::start_in(TaskScope& scope, Task<> task, loop& home) { return start_on(through_the_door(scope), std::move(task), home); }
+bool detail::start_in(TaskScope& scope, Task<> task, loop& home) { return start_on(scope.state(), std::move(task), home); }
 
 TaskScope::TaskScope(EventLoops& loops) : state_(nullptr) {
     detail::refuse_to_wait("a new jumper::TaskScope"); // Its destructor waits for the tasks, so it does not live where waiting is refused.
