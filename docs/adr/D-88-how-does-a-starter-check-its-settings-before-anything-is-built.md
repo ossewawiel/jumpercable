@@ -3,9 +3,10 @@
 Proposed 2027-01-02 by the designer of issue #26. Nothing here is decided: only the owner closes it, and the header that it changes is signed (D-09).
 This is row 14 of `docs/releases/0.1/thin-slice.md`, section 2.
 
-- **The question.** Three signed headers promise that `--jumper-check` finds a fault in the settings of a starter without building a component:
-  JUMPER-SQL-0016 in `sql.hpp` and `postgres.hpp`, and JUMPER-OPS-0001 in `ops.hpp`. CLI-02 is the contract behind them. A starter can list
-  components and settings. It has no place for a check.
+- **The question.** Five signed headers promise that `--jumper-check` finds a fault in the settings of a starter without building a component:
+  JUMPER-SQL-0016 in `sql.hpp` and `postgres.hpp`, JUMPER-OPS-0001 in `ops.hpp`, JUMPER-TELEMETRY-0001 in `telemetry.hpp` ("a value that 0.1
+  cannot follow stops the start"), and the folders and file names of `migrate.hpp`. CLI-02 is the contract behind them. The last one needs
+  the disk: a folder that is not there is such a fault. A starter can list components and settings. It has no place for a check.
 - **What the slice does.** The check runs in a start function. So its faults come at the start only, below a fault JUMPER-APP-0002, "a start
   function threw", and `--jumper-check` finds none of them.
 - **The proposal.** One line in the function of a starter:
@@ -30,8 +31,13 @@ This is row 14 of `docs/releases/0.1/thin-slice.md`, section 2.
 |---|---|---|
 | The function is a lambda that captures nothing | The library keeps no object of the starter. A making function has the same rule, with the same sentence of the compiler | A function pointer: the library would keep it. The lambda may call a named function, so a test can call that one alone, as the example does |
 | Only settings in `jumper::deps`. A component there does not compile | Nothing is built when the check runs | Option D |
-| It runs only when each of its structs was bound without a fault | A check never reads a struct that is half bound. The faults of a field list come first and alone. CTR-05 allows a fault that shows after the first repair | Run it anyway: a check would judge a default that the operator did not mean |
-| An exception that leaves the function is one fault, JUMPER-CTR-0009, and the other checks still run | A check builds texts, so it can throw. One broken check must not hide the faults of the others | `noexcept` by force: a check that runs out of memory would end the process. Or let the exception pass: the run would end at the first one |
+| For one struct, the faults of its field list come first. A check that takes such a struct does not run, and the checks of other structs still run | A check never reads a struct that is half bound. A key under the prefix that the struct does not have is a fault of its binding too (`config.hpp`, at `bind`), so it holds the check back. CTR-05 allows a fault that shows after the first repair. The first form said "first and alone", which was false beside the sentence that the other checks still run | Run it anyway: a check would judge a default that the operator did not mean |
+| A struct that a check lists and nobody binds: JUMPER-CTR-0001 | The same fault as for a constructor that takes it, with the line of the check | Bind it in silence, under no prefix: the check would read defaults only |
+| A check of settings that only a default uses takes `.when(jumper::present<C>())` | A default steps aside when a test or an application brings its own. Its settings are then read by nobody, and a check of them would fail a test for a password that nothing needs. A default that stepped aside is not present | The library ties a check to a component by itself: it cannot know which component reads which struct |
+| It opens no port and no connection, and changes nothing. It may look at a file that a setting names | `migrate.hpp` promises that `--jumper-check` finds a folder that is not there. CLI-02 forbids a port and a connection, and not the disk | "No file": the promise of `migrate.hpp` would stay open |
+| An exception that leaves the function is one fault, JUMPER-CTR-0009, and the other checks still run. The fault has the starter and the line, and not the text of the exception | A check builds texts, so it can throw. One broken check must not hide the faults of the others. The text of an exception can hold a value of a secret field, and CFG-07 says that no fault prints one | `noexcept` by force: a check that runs out of memory would end the process. Or print the text, and bind the author to write no secret into an exception: nothing would enforce it |
+| Several starters: their checks run in the order of the starters in the list in `main` | One order that a reader can predict. No check sees what another found, so the order decides only the order of the faults | No promise: two runs could print one report in two orders |
+| `starter.check` with a function alone does not compile, with a sentence | That is the first guess of an agent who has seen `on_start`. `add` and `get` have such sentences already | The compiler's own words: "no matching function" |
 | `.when(...)` after it, with any condition that a component of a starter may have | `ops.hpp` promises one fault that settings alone cannot tell: "`metrics` is included and `jumper::starters::telemetry` is not in the list". A check sees settings, and not the list. A condition does | No `.when`: that fault stays at the start only, and the promise of `ops.hpp` stays open |
 | Only a starter has it. A user's module has none | A user's own rules stand in a field list, and what needs more stands in a constructor, which a fault of the start names with its line | `app.check(...)` too: an addition, when somebody needs it |
 | The fault is the function's own: its code, its texts, its details | The starter knows its keys | A fixed code for all checks: a test could not tell two faults apart |
@@ -45,19 +51,27 @@ This is row 14 of `docs/releases/0.1/thin-slice.md`, section 2.
 - **A wrong name of a health check** in the readiness group. `ops.hpp` already says that `--jumper-check` does not find it: the name is known
   only when the check is built.
 
+- **Whether a rule holds for a setting that kept its default.** `json.hpp` says it for JSON: the rules are checked for every field, also for
+  one that kept its default. `config.hpp` does not say it for settings. So the author of a check cannot tell from the header whether an
+  empty default has passed `not_blank`. **Not repaired here:** it is a sentence of `config.hpp`, which this record does not change for
+  another reason. It belongs to group E of the log.
+
 ## 4. The exact words
 
-All in `container.hpp`. Nothing that stands there today changes.
+All in `container.hpp`. One sentence is added at `jumper::present`. Nothing else that stands there today changes.
 
 | # | Where | The exact words | The reason | The price |
 |---|---|---|---|---|
 | 1 | `StarterRegistry::check`, new | "Adds a check of the starter's settings: what no rule of one field can say, such as two settings that must fit together, or an address in a form that the starter does not read. The function is a lambda that captures nothing. It takes each listed settings struct as `const T&`, and returns one jumper::Fault for each thing that is wrong" | Row 14 | One more call that a starter can make |
-| 2 | The same, its five rules | "It runs at the start, and in `--jumper-check` and `Application::check()`: after the settings are bound, and before any component is built (CLI-02). So it opens no port, no file and no connection, and it does not wait." "It runs only when the starter is on, and when each struct that it takes was bound without a fault. The faults of a field list come first and alone (CFG-05), and no check reads a struct that is half bound." "Its faults stand in the same report as the faults of the wiring (CTR-05), each as the function wrote it. A fault names the key in a detail, says what to set, and never holds the value of a secret field (CFG-07)." "An exception that leaves the function is one fault with JUMPER-CTR-0009, and the other checks still run." "A starter may have several. They run in the order of their lines. `.when(...)` after it gives one a condition of its own." | Section 2 | "Opens no file" and "never holds the value of a secret" are duties of the author. Nothing enforces them |
+| 2 | The same, its seven rules | "It runs at the start, and in `--jumper-check` and `Application::check()`: after the settings are bound, and before any component is built (CLI-02). So it opens no port and no connection, and changes nothing. It may look at a file that a setting names. It does not wait." "It runs only when the starter is on. For one struct, the faults of its field list come first (CFG-05): a check that takes a struct whose binding gave a fault does not run, and it runs after the repair. A key under the prefix that the struct does not have is such a fault (CFG-04). The checks that take other structs still run, so one report can hold both kinds. No check reads a struct that is half bound." "A struct that it lists and that nobody binds with `settings<T>(...)` is a fault of the wiring, JUMPER-CTR-0001, as for a constructor that takes it." "A check of settings that only a default uses takes `.when(jumper::present<C>())`, with the class C of that default. A default that stepped aside is not present. So a test that replaces the default is not held to settings that nothing reads." "Its faults stand in the same report as the faults of the wiring (CTR-05), each as the function wrote it. A fault names the key in a detail, says what to set, and never holds the value of a secret field (CFG-07)." "An exception that leaves the function is one fault with JUMPER-CTR-0009, and the other checks still run. The fault does not hold the text of the exception, which could hold a secret." "A starter may have several. They run in the order of their lines, and the checks of several starters in the order of the starters in the list in `main`. No check sees what another one found, so the order decides only the order of the faults. `.when(...)` after it gives one a condition of its own." | Section 2 | "Changes nothing" and "never holds the value of a secret" are duties of the author. Nothing enforces them |
 | 3 | `AddedCheck::when`, new | "The check runs only when every condition holds, beside the conditions of the whole starter. It may ask anything that a component of a starter may ask: `starter.check(...).when(jumper::missing<Meter>())`." | The promise of `ops.hpp` | One more class in the header, with one function |
-| 4 | The code, new | "`check_failed{"JUMPER-CTR-0009"}`: A check of a starter threw. Details: `starter`, `check` (the line of `starter.check`), and `said` with the text of the exception." | Section 2 | None |
-| 5 | Three sentences of the compiler, new, each with a file in `examples/wrong` | "jumper: a check of a starter reads settings, and nothing else: name one struct or more with a field list in jumper::deps<...>{}. No component is built when it runs. What needs a component belongs in a start function: .on_start(&T::start)" | AG-06: a wrong use fails in the user's line, with what to write | None |
+| 4 | The code, new | "`check_failed{"JUMPER-CTR-0009"}`: A check of a starter threw. Details: `starter` and `check` (the line of `starter.check`). The text of the exception is not among them: it could hold a secret (CFG-07)." | Section 2 | The author of a check that throws sees the line, and not what was thrown |
+| 5 | Four sentences of the compiler, new, each with a file in `examples/wrong` | "jumper: a check of a starter reads settings, and nothing else: name one struct or more with a field list in jumper::deps<...>{}. No component is built when it runs. What needs a component belongs in a start function: .on_start(&T::start)" | AG-06: a wrong use fails in the user's line, with what to write | None |
 | | | "jumper: the function of a check is a lambda that captures nothing. What it reads comes from jumper::deps<...>{}" | | |
 | | | "jumper: the function of a check takes each listed settings struct as const T&, in the same order, and returns std::vector<jumper::Fault>: one fault for each thing that is wrong, and none when all is well" | | |
+
+| | | "jumper: name the settings that the check reads, before the function: starter.check(jumper::deps<MailSettings>{}, [](const MailSettings& mail) { return mail_faults(mail); })" | | |
+| 6 | `jumper::present<T>()`, one sentence added | "A default that stepped aside gives nothing, so it is not present." | The rule for a check of a default | None |
 
 Below the public names, `namespace detail` of the same header gets what carries them: a row for a check, one function of the writer that
 keeps it, and the template that tests the three sentences. The header also includes `<vector>`.
@@ -66,7 +80,11 @@ keeps it, and the template that tests the three sentences. The header also inclu
 
 - The library has no body for the function that keeps a check. A program that calls `starter.check` compiles and does not link. The example is
   type-checked, as every example is.
-- The starters `sql`, `postgres` and `ops` still check in a start function. Their three promises hold when each moves its check to this line.
+- The starters `sql`, `postgres`, `ops`, `telemetry` and `migrate` still check in a start function. Their five promises hold when each moves
+  its check to this line.
+- `sql.hpp`, rule 6, and `driver.hpp`, at `SqlDriver::check`, promised `--jumper-check` for every driver. A driver from outside cannot have it:
+  section 3. Both now say so: "`--jumper-check` and `Application::check()` read the settings, and the starter of the driver checks the address. They open no connection (CLI-02). A fault there has JUMPER-SQL-0016. In 0.1 that holds for the driver of jumper-postgres. The address of a driver from outside is checked at the start, by `SqlDriver::check`, and `--jumper-check` does not see its faults." and "Every fault in the address, found without a connection: a form that this driver does not read, a part that is missing, a password inside the address. Each fault has JUMPER-SQL-0016, and never holds the password. The pool calls it at the start, before it opens a connection. `--jumper-check` builds no component, so it cannot call this function. In 0.1 it finds these faults for the driver of jumper-postgres only, whose starter checks the address itself (CLI-02, D-88). For a driver from outside they show at the start."
+
 
 ## 6. The rest
 
@@ -74,5 +92,5 @@ keeps it, and the template that tests the three sentences. The header also inclu
 - **The cost if we are wrong.** A check that needs more than settings has no place, and its author goes back to a start function. That is today.
 - **What would reopen it.** A second driver. A starter whose check needs a component.
 - **Rows for the map.** Section 7 of `01-spring-map.md`: one row.
-- **Where it shows.** `libs/container/include/jumper/container/container.hpp`, `examples/check-the-settings-of-a-starter.cpp`, and three
-  files in `examples/wrong`.
+- **Where it shows.** `libs/container/include/jumper/container/container.hpp`, `examples/check-the-settings-of-a-starter.cpp`, and four
+  files in `examples/wrong`. Also one sentence each in `libs/sql/include/jumper/sql/sql.hpp` and `libs/sql/include/jumper/sql/driver.hpp`.

@@ -22,9 +22,18 @@ One service, 1 CPU, 128 MiB, a database pool of 10, 1,000 requests a second. "Th
 | Refused in a database pause of 500 ms, of 12,000 | 235, 240 and 229 | none | TS, "When the database stops for a moment" |
 | Refused in a pause of 1,000 ms, of 12,000 | 730, 741 and 732 | 20, 0 and 10 | The same |
 | Refused at 2,000 requests a second, percent, three rounds | 24.7, 0, 0 | 13.7, 0, 0 | TS, "Above the rate of the test" |
+| Refused at 3,000 requests a second, percent, three rounds | 68.0, 16.2, 19.3 | 24.3, 13.0, 18.0 | The same |
+| 99th percentile at 1,500 a second, ms, three rounds | 83, 227, 24 | **480, 59, 21** | The same |
+| 99th percentile at 2,000 a second, ms, three rounds | 296, 59, 43 | **1,093, 164, 37** | The same |
+| 99th percentile at 3,000 a second, ms, three rounds | 778, 212, 204 | **1,907, 581, 553** | The same |
+| Median at 3,000 a second, ms | 7 to 102 | **330 to 808** | The same |
+| `memory_peak` at 3,000 a second, MiB, three rounds | 43.9, 38.2, 36.9 | 31.9, 36.5, 46.0 | The same |
 
-**What was not measured.** More than one CPU. A handler that is slow by itself. A rate below 1,000 a second with a long pause. The variant in the
-full run. Each number below for 2, 4 and more CPUs is a calculation from the figures for one.
+The figures in bold speak against the variant. Section 2 says what they mean.
+
+**What was not measured.** More than one CPU: every figure of this record is from one processor. A handler that is slow by itself. A rate below
+1,000 a second with a long pause. The variant in the full run. Each number below for 2, 4 and more CPUs is a calculation from the figures for
+one.
 
 ## 2. The options
 
@@ -45,6 +54,23 @@ most. `jumper.async.plain.queue` is 1000. "A processor that the program may use"
 | 4 | 80 | 5.8 MB and 9.0 MB |
 | 10 and more | 200 | 14.4 MB and 22.4 MB |
 
+**What speaks against the recommendation,** from the same log (TS, "Above the rate of the test": three rounds at each rate, and the first
+round of each cost more than the others):
+
+- **Above the rate of the test the variant answers later.** At 1,500 a second its 99th percentile was 480, 59 and 21 ms, against 83, 227 and
+  24 ms for the default. At 2,000 a second it was 1,093, 164 and 37 ms, against 296, 59 and 43 ms.
+- **At 3,000 a second a request waits where the default refuses.** The median of the variant was 330 to 808 ms, against 7 to 102 ms. Its 99th
+  percentile was 1,907, 581 and 553 ms, against 778, 212 and 204 ms. It refused 24.3, 13.0 and 18.0 percent, against 68.0, 16.2 and 19.3.
+- **At 3,000 a second the variant is no smaller than the default.** Its peak was 31.9, 36.5 and 46.0 MiB, against 43.9, 38.2 and 36.9 MiB. The
+  waiting requests take the memory that the threads gave back.
+- **Handlers of one second, 25 requests a second, one CPU. A calculation, and no run.** 20 threads serve 20 requests a second. Five more come
+  each second, and they wait. After about two minutes the queue holds about 600 requests, and the oldest is 30 seconds old, which is
+  `server.request-timeout`. From then on every request waits about 30 seconds, and most end with 503. With 200 threads the same load keeps 25
+  threads at work, and every answer comes after one second. One line of settings repairs it, and somebody must know to write it.
+
+So the variant trades refusals for waiting. Up to the rate that the pool can serve, it is smaller and refuses less. Above that rate its callers
+wait longer, and its gain in memory is gone. A service whose handlers block for long needs the old number.
+
 ## 3. What the owner should know before he says yes
 
 - **A slow handler.** The pool runs 20 requests at a time on one CPU. When 20 handlers block, each for a second, the pool serves 20 requests a
@@ -60,9 +86,13 @@ most. `jumper.async.plain.queue` is 1000. "A processor that the program may use"
   wait up to 30 seconds for their 503. With a queue of 100, the 101st got its 503 at once.
   - *A limit of its own,* such as `jumper.async.plain.queue-timeout`, would give the 503 sooner. It is a new setting and new behaviour, and no
     run shows how long a request waits in the queue. **Not proposed now.** The second measurement should record the longest wait.
-- **Health checks.** A health check runs on a thread of the plain pool, and does not wait in the queue (`ops.hpp`). With 20 threads all busy,
-  no check runs. After `jumper.health.max-age`, 30 seconds, such a check answers `DOWN` with `no_thread`. A service that names a check in its
-  readiness group then leaves the traffic. That is what readiness is for, and it comes at 20 busy threads and no longer at 200.
+- **Health checks, and a question.** A health check runs on a thread of the plain pool, and does not wait in the queue (`ops.hpp`). The pool
+  starts such a run only when a thread is free and nothing waits (`libs/async/src/pool.cpp`). So a steady backlog, also a short one, keeps
+  every check from running. After `jumper.health.max-age`, 30 seconds, such a check answers `DOWN` with `no_thread`, and `/actuator/health`
+  with it. With a queue of 100 a backlog was short: the pool refused soon. With a queue of 1000 a service can answer every request, late, and
+  show `DOWN` for minutes. A platform that asks a group with such a check takes the pod out of traffic, or starts it again. **This record
+  changes nothing in `ops.hpp`.** The question for the owner: is that wanted for 0.1, or does a health check get a way past the queue? Nobody
+  measured how long a backlog lasts.
 - **The memory no longer has one number.** A service on 10 CPUs has the 200 threads of today, and their memory. The measurement of STOP-1 runs on
   one CPU, so it sees 20.
 
@@ -72,8 +102,10 @@ One place in one header. Nothing else in `async.hpp` changes for this record.
 
 | # | Header | The words now | The exact words | The reason | The price |
 |---|---|---|---|---|---|
-| 1 | `async.hpp`, the settings at the top | "Settings of this module, each a proposal until the first measurements:" | "Settings of this module. Each is a proposal until it is measured, but those of the plain pool: D-85 has their measurement." | The sentence was a promise to come back after the measurement. For the plain pool that is now | The other four numbers stay a proposal |
-| 2 | The same place | "`jumper.async.plain.threads`, 200, and `jumper.async.plain.queue`, 100: the pool of `jumper::plain_handler`." | "`jumper.async.plain.threads`, 0, and `jumper.async.plain.queue`, 1000: the pool of `jumper::plain_handler`. 0 means 20 threads for each processor that the program may use, and 200 at most. A request that finds every thread at work waits in the queue, inside the time limit of its request." | Section 1 | Section 3 |
+| 1 | `async.hpp`, the settings at the top | "Settings of this module, each a proposal until the first measurements:" | "Settings of this module. Each is a proposal until it is measured, but those of the plain pool: D-85 has their measurement, which was made on one processor only." | The sentence was a promise to come back after the measurement. For the plain pool that is now | The other four numbers stay a proposal |
+| 2 | The same place | "`jumper.async.plain.threads`, 200, and `jumper.async.plain.queue`, 100: the pool of `jumper::plain_handler`." | "`jumper.async.plain.threads`, 0, and `jumper.async.plain.queue`, 1000: the pool of `jumper::plain_handler`. 0 means 20 threads for each processor that the program may use, and 200 at most. The 200 cap only that count: a number that is set, from 1 to 10000, is taken as it is. A request that finds every thread at work waits in the queue, inside the time limit of its request." | Section 1 | Sections 2 and 3 |
+
+The 200 cap only the count that 0 gives. A number that is set is taken as it is, within the rule that the slice has today: from 1 to 10000.
 
 ## 5. Not built yet
 

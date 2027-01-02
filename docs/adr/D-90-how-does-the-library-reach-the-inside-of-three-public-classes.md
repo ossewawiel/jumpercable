@@ -5,7 +5,9 @@ These are rows 2, 3 and 4 of `docs/releases/0.1/thin-slice.md`, section 2.
 
 - **The question.** In three places a module of the library must reach what a public class keeps private:
   - The container and the application read values through a `jumper::Config` that they get. Its state is private (row 2).
-  - `jumper::run` builds a `jumper::Application` from a list whose length is known at run time. That constructor is private (row 3).
+  - `jumper::run` gets a list whose length is known at run time. It builds the application with a public constructor, and then puts the list
+    into the state of the application, which is private. It reads that state again to end the process when a stop is incomplete
+    (`libs/app/src/run.cpp`, row 3).
   - The server starts the task of a connection on the loop of its socket. `jumper::TaskScope::start` picks the loop itself, and the state of a
     scope is private (row 4).
 - **What the slice does.** An explicit template instantiation that names the private member. C++ allows it, and it is a trick: no reader of
@@ -18,11 +20,13 @@ These are rows 2, 3 and 4 of `docs/releases/0.1/thin-slice.md`, section 2.
 | | The way in | Its price |
 |---|---|---|
 | A | The trick, as in the slice | The header says "private" and the library gets in all the same |
-| **B, recommended** | What the headers do already: a function `state()` "for the library" for the two classes whose state is wanted, and `friend` for the one function that needs a private constructor | A user can call `state()`. He gets a reference to a type that he cannot look into, and can do nothing with it |
+| **B, recommended** | What the headers do already: a function `state()` "for the library" for the two classes whose state is wanted, and `friend` for the one function that fills the private state of an application | A user can call `state()`. He gets a reference to a type that he cannot look into, and can do nothing with it |
 | C | `friend` for each inner class that needs the way in | The names of inner classes stand in a signed header, and each new one is a change to it |
 
-**The recommendation is B.** Row 3 gets a `friend` and no `state()`, because `jumper::run` needs the constructor and not the state. The friend is one
-function, which the header declares itself a few lines above.
+**The recommendation is B.** Row 3 gets a `friend` and no `state()`. `jumper::run` needs the state too, as the other two do. The difference is
+who asks: one function, which the header declares itself a few lines above. A `friend` lets that one in and adds no public name. The first
+form of this record said that `jumper::run` needs a private constructor. That was wrong: it uses the state.
+
 
 ## 2. The exact words
 

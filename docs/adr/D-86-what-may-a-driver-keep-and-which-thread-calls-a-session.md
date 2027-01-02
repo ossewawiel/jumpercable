@@ -26,26 +26,42 @@ connection the next requests prepare again.
 | | What a reset sends | Its price |
 |---|---|---|
 | A | `discard all`, as now | The 16 percent |
-| **B, recommended** | The nine without `deallocate all` and `discard plans`, as one text | A statement that a caller prepared by hand stays in the session. See below |
+| B | The nine without `deallocate all` and `discard plans`, as one text | A statement that a caller prepared by hand stays in the session. See below |
 | C | B, and then `deallocate` for each prepared statement whose name does not begin with `jumper_` | One more round trip for each reset, to read the names. It gives back a part of the gain, and nobody measured how much |
+| **D, recommended** | B. And the driver reads the name of the command that PostgreSQL gives with each answer (`PQcmdStatus`). After a `prepare`, a `deallocate` or a `discard` of a caller, the next reset of that connection sends the whole `discard all`, and the driver forgets its statements | A comparison of a short text for each answer. One case passes unseen: a `prepare` inside a function or a `do` block †. **Not built and not measured** |
 
-**The recommendation is B.** It is also the smaller of the two changes of this record, and every service gains from it that keeps a
-connection for a transaction (TS).
+**The recommendation is D.** B has the whole gain of experiment B, and it leaks: what one caller prepared by hand reaches the next caller of
+that connection. D closes that for a caller who writes `prepare` as a statement, and costs a reset nothing when nobody did. A program that
+prepares by hand on every request gets the whole `discard all` each time, which is today's price. **Nobody built D, and nobody measured the
+comparison.** If the owner prefers B alone, the third line of row 5 in section 3 goes, and the sentence of option B's leak comes back:
+"So a statement that a caller prepared with `prepare` in SQL of his own stays too, for the next caller of that connection: write `deallocate`
+before the connection goes back, or prepare nothing by hand."
+
+† Read from PostgreSQL's manual and not run: PL/pgSQL can run a command from a text with `execute`, and such a command has no answer of
+its own that the driver sees.
 
 What stays clean with B, as before: every setting of the session, the role, every lock of the session, every temporary table, every open
 cursor, every `listen`, and the numbers that a sequence handed out in advance.
 
-What B costs:
+What B and D cost:
 
-- **A statement that a caller prepared by hand stays.** `prepare q as ...` in SQL of the caller's own now lives as long as the connection. The
-  next caller of that connection who prepares a `q` gets a failure, on that connection only. So the failure comes and goes with the
-  connection that the pool hands out. The header of the driver says so, and says what to write. Option C would remove the case.
+- **With B alone, a statement that a caller prepared by hand stays.** `prepare q as ...` in SQL of the caller's own then lives as long as the
+  connection. The next caller of that connection who prepares a `q` gets a failure, on that connection only. So the failure comes and goes
+  with the connection that the pool hands out. D removes the case, but for a `prepare` inside a function.
 - **A plan lives as long as its connection, and no longer only as long as one piece of work.** PostgreSQL plans a prepared statement again
   when a table that it uses changed, when the statistics changed, and when `search_path` changed
   (<https://www.postgresql.org/docs/17/sql-prepare.html>, Notes, read on 2027-01-02). One case stays: after `alter table`, a prepared
-  `select *` can be refused because its columns changed †. Row 13 of the slice says what the driver does then: it prepares again and sends
-  the statement once more, when no transaction is open. Row 13 is not in this record.
-- **PostgreSQL holds the prepared statements of each connection in its own memory.** The slice keeps at most 256 texts for each connection.
+  `select *` is refused because its columns changed (SQLSTATE 0A000). A statement that somebody removed with `deallocate all` is refused
+  with 26000.
+- **A failure that passed must not last. This is row 13 of the slice, and the words of section 3 answer it whole.** The slice forgets the
+  statement and sends once more, but only outside a transaction: inside one it returns before it forgets
+  (`libs/postgres/src/driver.cpp`, in `run`). So after a migration, each later use of that text on that connection failed again inside a
+  transaction. The words now: the driver forgets the statement in both cases. Outside a transaction it prepares again and sends once more,
+  and the caller sees nothing. Inside one the caller gets the failure once, because the database has ended his transaction.
+- **The number of kept statements has a bound: 256 for each connection.** PostgreSQL holds them in its own memory. The slice stops
+  preparing at 256: every later text goes unprepared for the life of the connection, also the one that the service sends most. The words
+  now: for one text more, the driver drops the one that was unused longest. The price: a program that builds more than 256 different texts,
+  such as an `in (...)` of every length, pays a drop and a prepare for each. **Not built and not measured.**
 
 Where Spring stands: its pool, HikariCP, sends no `discard all` when a connection goes back, and PostgreSQL's JDBC driver keeps a statement
 that ran five times prepared for the life of the connection †. So B moves toward Spring, and stays stricter than Spring in every other part.
@@ -78,10 +94,15 @@ but a promise that no driver needed.
    it gives its driver that duty.
 2. **`give_up` may run at the same moment as the call that it ends, on another thread.** Under the old words the two took turns on one
    loop, "only where one of them waits", so a driver needed no lock. Under the new words the driver guards what the two share. This is the
-   one place where a mistake is a data race, and no compiler sees it. A cancel request of PostgreSQL goes over a connection of its own, which
-   is made for this.
-3. **A wait must go through the library.** A driver that waits in a way of its own would block an event loop in one place and be right in
-   the other. So the header says: `co_await`, and no other way.
+   one place where a mistake is a data race, and no compiler sees it. The cancel request of PostgreSQL travels over a connection of its
+   own. But the object of that request is made from the session's connection: `PQcancelCreate` reads it, and the slice calls it inside
+   `give_up`, while a statement is in flight (`libs/postgres/src/driver.cpp`). On one loop that is safe. From another thread it is a read
+   beside a write. So the header tells the author: make that object before the call, or guard the connection. It also says that a
+   `give_up` has ended before the destructor of its session runs.
+3. **A driver never holds up the thread that calls it.** The first form of this record also said how a wait behaves on the thread of a plain
+   caller. Those sentences are gone: `async.hpp` says that a task runs every step on one event loop, nobody ran such a wait, and "in no other
+   way" shut out the wait of our own driver for its socket. What is left: a driver waits with `co_await`, and a call that blocks goes into
+   `jumper::blocking`.
 4. **Every driver that exists was written under the stronger words.** That is the PostgreSQL driver, and each driver of a test. They stay
    right for as long as the pool uses one loop. Before the pool calls a session from a plain thread, each is read again for points 1 to 3.
 
@@ -90,31 +111,38 @@ request is cancelled, and a `give_up` from another thread. These decide how much
 
 ## 3. The exact words
 
-Five places in two headers. Rows 6 and 7 of D-87 are in the same two headers.
+Eight places in three headers. Rows 6 and 7 of D-87 are in the same two headers.
 
 | # | Header | The words now | The exact words | The reason | The price |
 |---|---|---|---|---|---|
-| 1 | `driver.hpp`, "Who calls a driver" | "It calls every function of one session on one event loop, the destructor too: two of them never run at the same moment, and they take turns only where one of them waits. Another session can have another loop." | "The functions of one session never run at the same moment, the destructor too, with the one exception of `give_up` below. A driver does not rely on which thread calls them: an event loop, or the thread of a plain caller, and another one for the next call. So a session keeps nothing that belongs to one thread. The pool of 0.1 uses one event loop for each session. A later pool may not, and this header then stays as it is." | Row 27, option C | Section 2, points 1 and 4 |
-| 2 | The same part, the next line. Added after "the pool calls it while another call is in flight" | | ", and it may come from another thread, at the same moment. So a driver guards what `give_up` shares with the call in flight." | Without it, row 1 would say "never at the same moment" and the pool could break it with `give_up` | Section 2, point 2 |
-| 3 | `driver.hpp`, "What every driver promises", a new line after the one about `jumper::Completion` | | "A driver waits with `co_await` and in no other way: for a `jumper::Completion`, for `jumper::blocking`, or for a task. Then the pool decides what a wait is. On an event loop the task gives way. On the thread of a plain caller, the thread itself may wait." | Row 27 asks for "a form of the wait that needs no loop". The form is the one that a driver has already. The sentence makes it the only one | Section 2, point 3. It also promises that these waits work on a plain thread, which is not built |
-| 4 | `driver.hpp`, `SqlSession::reset` | "So a reset costs one round trip for each kept connection, and whatever the database must build again after it: PostgreSQL forgets the plans of the session." | "A driver may keep what it has prepared: a statement that it prepared for a text, and the plan that the database made for it. Where the database cannot tell those from a statement that a caller prepared by hand, that one stays too, and the header of the driver says so." And later: "So a reset costs one round trip for each kept connection." | Row 12, option B. The header of a driver could not keep a prepared statement and also put the session back "as it was after the login" | Section 1 |
-| 5 | `postgres.hpp`, "What the driver does for the pool" | "A session is put back with `discard all`, and then set as "The session" says." | "A session is put back with the parts of `discard all` but two, sent as one text: `close all`, `set session authorization default`, `reset all`, `unlisten *`, `select pg_advisory_unlock_all()`, `discard temp` and `discard sequences`. Then it is set as "The session" says. The two parts that are left out are `deallocate all` and `discard plans`: the driver prepares a text on its first use, under a name that begins with `jumper_`, and keeps it and its plan for as long as the connection lives. So a statement that a caller prepared with `prepare` in SQL of his own stays too, for the next caller of that connection: write `deallocate` before the connection goes back, or prepare nothing by hand." | Row 12, option B | Section 1 |
+| 1 | `driver.hpp`, "Who calls a driver" | "It calls every function of one session on one event loop, the destructor too: two of them never run at the same moment, and they take turns only where one of them waits. Another session can have another loop." | "The functions of one session never run at the same moment, the destructor too, with the one exception of `give_up` below. A driver does not rely on which thread calls them: the next call may come on another one. So a session keeps nothing that belongs to one thread. The pool of 0.1 uses one event loop for each session. A later pool may not, and this header then stays as it is." | Row 27, option C | Section 2, points 1 and 4 |
+| 2 | The same part, the next line | "It calls the functions of one session one at a time, and awaits each to its end. `give_up` is the one exception: the pool calls it while another call is in flight. `usable` is called only between calls." | "It calls the functions of one session one at a time, and awaits each to its end. `give_up` is the one exception: the pool calls it while another call is in flight, and it may come from another thread, at the same moment. So a driver guards what `give_up` shares with the call in flight. The connection is such a thing: a client library may read it to make the object of a cancel request, as PostgreSQL's `PQcancelCreate` does. So a driver makes that object before the call, or guards the connection. A `give_up` has ended, by itself or cancelled by the pool, before the destructor of its session runs. `usable` is called only between calls." And at `SqlSession::give_up`: "It may run on another thread than the call in flight, at the same moment: see "Who calls a driver" at the top." | Without it, row 1 would say "never at the same moment" and the pool could break it with `give_up` | Section 2, point 2 |
+| 3 | `driver.hpp`, "What every driver promises", a new line after the one about `jumper::Completion` | | "A driver waits with `co_await`, and never holds up the thread that calls it. A call of a client library that blocks goes into `jumper::blocking`." | What a driver may rely on no longer says which thread. So the header says what it must not do on any | Section 2, point 3 |
+| 4 | `driver.hpp`, `SqlSession::reset` | "So a reset costs one round trip for each kept connection, and whatever the database must build again after it: PostgreSQL forgets the plans of the session." | "Puts the session back as it was after the login: no setting of the session, no lock of the session, no temporary table. A driver may keep what it has prepared: a statement that it prepared for a text, and the plan that the database made for it. Its header states how many it keeps, and what happens to one more. When the database says that a kept one is gone, or has other columns now, the driver forgets it, also inside a transaction. Outside a transaction it prepares again and sends the statement once more, and the caller sees nothing. A statement that a caller prepared by hand does not reach the next caller, and the header of the driver names each case in which it can. An answer with `idle` says that the session is put back. With any other answer the pool closes the session." And later: "So a reset costs one round trip for each kept connection." | Rows 12 and 13. The header of a driver could not keep a prepared statement and also put the session back "as it was after the login" | Section 1 |
+| 5 | `postgres.hpp`, "What the driver does for the pool", three lines for one | "A session is put back with `discard all`, and then set as "The session" says." | "A session is put back with the parts of `discard all` but two, sent as one text: `close all`, `set session authorization default`, `reset all`, `unlisten *`, `select pg_advisory_unlock_all()`, `discard temp` and `discard sequences`. Then it is set as "The session" says. The two parts that are left out are `deallocate all` and `discard plans`: the driver prepares a text on its first use, under a name that begins with `jumper_`, and keeps it and its plan over a reset." | Row 12, option B | Section 1 |
+| | | | "It keeps at most 256 statements for one connection. For one text more it drops the one that was unused longest, and prepares the new one. When PostgreSQL says that a kept statement is gone (26000), or that its answer has other columns now (0A000, after a change to a table), the driver forgets it, also inside a transaction. Outside a transaction it prepares the text again and sends it once more, and the caller sees nothing. Inside one the caller gets the failure, which has ended the transaction, and the next use of the text prepares it again." | Row 13, and the bound | Section 1 |
+| | | | "PostgreSQL names the command of each answer. When that was `prepare`, `deallocate` or `discard`, a caller has changed what is prepared. The next reset then sends the whole `discard all`, and the driver forgets every statement. So a statement that a caller prepared by hand does not reach the next caller of that connection. One case passes unseen: a `prepare` that runs inside a function or a `do` block. Its statement stays for as long as the connection lives." | Option D | Section 1 |
+| 6 | `sql.hpp`, at `SqlConnection`, "Giving it back", one sentence added | | "A statement that the caller prepared with `prepare` in SQL of his own is gone too, but in the case that the header of the driver names." | The caller of a connection reads `sql.hpp`, and not the header of a driver | None |
 
-**Row 13 of the slice**, which is not in this issue, asks who prepares, for how long, and what happens when the database has lost a plan.
-Rows 4 and 5 answer the first two: the driver, for as long as the connection lives, also over a reset. They do not answer the third.
+**Row 13 of the slice** asks who prepares, for how long, and what happens when the database has lost a plan. Rows 4 and 5 answer all three:
+the driver, for as long as the connection lives and within 256, and it forgets what the database refuses.
+
 
 ## 4. Not built yet
 
 - The driver in the repository still sends `discard all`. Experiment B was a copy outside the repository.
+- The driver stops preparing at 256 texts, and drops none. Inside a transaction it does not forget a statement that the database refused.
+- The driver does not look at the command of an answer for `prepare`, `deallocate` or `discard`.
+- The `give_up` of the driver calls `PQcancelCreate` while a statement is in flight. Nobody has read it for two threads.
 - The pool calls each session on one event loop. No wait of `async.hpp` was ever run on a plain thread inside the repository.
-- Nobody has read the `give_up` of the PostgreSQL driver for two threads.
+
 
 ## 5. The rest
 
 - **The cost if we are wrong.** For row 12: a failure that depends on the connection, for a program that prepares by hand. For row 27 with
   option C: nothing at run time, because the pool does not change. A driver from outside that was written to the old words would have to be
   read again, and there is none.
-- **What would reopen it.** A measurement of both together. A database whose client library is bound to one thread. A complete form of
+- **What would reopen it.** A measurement of both together. A measurement of option D that costs more than it saves. A database whose client library is bound to one thread. A complete form of
   experiment A that saves too little to be worth point 2.
 - **D-72.** Its line "one session, one event loop" becomes what row 1 says. Nothing else of D-72 changes.
 - **Rows for the map.** Section 7 of `01-spring-map.md`: what the pool does when a connection goes back.
