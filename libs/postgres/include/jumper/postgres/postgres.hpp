@@ -121,16 +121,25 @@
 //     asks. That connection is no connection of the pool, and it carries no statement. The request counts as taken
 //     when the server has closed that connection: from then on it can hit no later statement.
 //   - A session is put back with the parts of `discard all` but two, sent as one text: `close all`, `set session
-//     authorization default`, `reset all`, `unlisten *`, `select pg_advisory_unlock_all()`, `discard temp` and
-//     `discard sequences`. Then it is set as "The session" says. The two parts that are left out are `deallocate all`
-//     and `discard plans`: the driver prepares a text on its first use, under a name that begins with `jumper_`, and
-//     keeps it and its plan for as long as the connection lives. So a statement that a caller prepared with `prepare`
-//     in SQL of his own stays too, for the next caller of that connection: write `deallocate` before the connection
-//     goes back, or prepare nothing by hand.
+//     authorization default`, `reset all`, `unlisten *`, `select pg_advisory_unlock_all()`, `discard temp` and `discard
+//     sequences`. Then it is set as "The session" says. The two parts that are left out are `deallocate all` and
+//     `discard plans`: the driver prepares a text on its first use, under a name that begins with `jumper_`, and keeps
+//     it and its plan over a reset.
+//   - It keeps at most 256 statements for one connection. For one text more it drops the one that was unused longest,
+//     and prepares the new one. When PostgreSQL says that a kept statement is gone (26000), or that its answer has
+//     other columns now (0A000, after a change to a table), the driver forgets it, also inside a transaction. Outside a
+//     transaction it prepares the text again and sends it once more, and the caller sees nothing. Inside one the caller
+//     gets the failure, which has ended the transaction, and the next use of the text prepares it again.
+//   - PostgreSQL names the command of each answer. When that was `prepare`, `deallocate` or `discard`, a caller has
+//     changed what is prepared. The next reset then sends the whole `discard all`, and the driver forgets every
+//     statement. So a statement that a caller prepared by hand does not reach the next caller of that connection. One
+//     case passes unseen: a `prepare` that runs inside a function or a `do` block. Its statement stays for as long as
+//     the connection lives.
 //   - An answer is counted against `jumper.datasource.max-answer-size` after every 16 rows: the bytes of each value as
-//     PostgreSQL sent it, and 24 bytes for each row. So an answer can pass the limit by 15 rows. One row has no limit:
-//     PostgreSQL's client library hands a row over whole, and one value can have 1 GB. Keep such a value out with a
-//     rule of the table, or read it in parts with `substring`.
+//     PostgreSQL sent it, 24 bytes for each row, and 64 bytes for each column of each row, a null too. So a row of 10
+//     columns with 200 bytes of values counts 864 bytes, and 10MB holds about 12,000 such rows. An answer can pass the
+//     limit by 15 rows. One row has no limit: PostgreSQL's client library hands a row over whole, and one value can
+//     have 1 GB. Keep such a value out with a rule of the table, or read it in parts with `substring`.
 //   - A named lock is an advisory lock of the session. It keeps out the sessions of the same database, and no other.
 //     Its number is 77431708279161 plus the hash of the name, as Java's `String.hashCode` counts it. Flyway numbers
 //     its lock in this way, so jumper-migrate and a Flyway that runs at the same moment keep each other out.

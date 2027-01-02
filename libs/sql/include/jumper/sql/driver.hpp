@@ -16,12 +16,15 @@
 //   - The pool owns every session. It opens one with `SqlDriver::open`, and destroys it to close it. It destroys every
 //     session before the driver.
 //   - The functions of one session never run at the same moment, the destructor too, with the one exception of
-//     `give_up` below. A driver does not rely on which thread calls them: an event loop, or the thread of a plain
-//     caller, and another one for the next call. So a session keeps nothing that belongs to one thread. The pool of
-//     0.1 uses one event loop for each session. A later pool may not, and this header then stays as it is.
+//     `give_up` below. A driver does not rely on which thread calls them: the next call may come on another one. So a
+//     session keeps nothing that belongs to one thread. The pool of 0.1 uses one event loop for each session. A later
+//     pool may not, and this header then stays as it is.
 //   - It calls the functions of one session one at a time, and awaits each to its end. `give_up` is the one exception:
-//     the pool calls it while another call is in flight, and it may come from another thread, at the same moment. So
-//     a driver guards what `give_up` shares with the call in flight. `usable` is called only between calls.
+//     the pool calls it while another call is in flight, and it may come from another thread, at the same moment. So a
+//     driver guards what `give_up` shares with the call in flight. The connection is such a thing: a client library may
+//     read it to make the object of a cancel request, as PostgreSQL's `PQcancelCreate` does. So a driver makes that
+//     object before the call, or guards the connection. A `give_up` has ended, by itself or cancelled by the pool,
+//     before the destructor of its session runs. `usable` is called only between calls.
 //   - It calls every function in work of its own, and never in the work of the caller. So no time limit and no
 //     cancellation of a request reaches a wait of a driver. jumper::Cancelled reaches a driver in two cases: an `open`
 //     that took too long, and a session that the pool gives up for lost. In both the pool destroys what is left.
@@ -61,16 +64,16 @@
 //     what the callback gave, and build a `SqlOpened`, which cannot be copied, in the task. A library that keeps a
 //     pointer to the text gets a copy that lives as long as the session: after jumper::Cancelled the task is gone,
 //     and its parameters with it.
-//   - A driver waits with `co_await` and in no other way: for a `jumper::Completion`, for `jumper::blocking`, or for
-//     a task. Then the pool decides what a wait is. On an event loop the task gives way. On the thread of a plain
-//     caller, the thread itself may wait.
+//   - A driver waits with `co_await`, and never holds up the thread that calls it. A call of a client library that
+//     blocks goes into `jumper::blocking`.
 //   - A driver never logs a value of a statement, and never the password. It drops what a database says beside an
 //     answer, such as a notice.
-//   - A driver keeps an answer within `SqlAddress::max_answer_size`. It counts while it reads: the bytes of each
-//     value as it arrived, and some bytes for each row, so that rows without a value count too. When the count is
-//     over the limit it reads no further, and answers with a failure of the kind `answer_too_large`, with `answered`
-//     as false and `after` as `lost`: the rest of the answer is still on the connection. Its header says what a
-//     row costs, how far an answer can pass the limit before the driver looks, and what it cannot limit.
+//   - A driver keeps an answer within `SqlAddress::max_answer_size`. It counts while it reads: the bytes of each value
+//     as it arrived, some bytes for each row, and some for each column of each row, a null too. So a row without a
+//     value and a column without a byte count as the memory that they take. When the count is over the limit it reads
+//     no further, and answers with a failure of the kind `answer_too_large`, with `answered` as false and `after` as
+//     `lost`: the rest of the answer is still on the connection. Its header says what a row and a column cost, how far
+//     an answer can pass the limit before the driver looks, and what it cannot limit.
 //
 // How this header grows, so that a driver of today builds tomorrow:
 //   - A new function of `SqlSession` or of `SqlDriver` has a default body, as every function of a session but `run`
@@ -223,12 +226,15 @@ public:
     /// failure of the kind `timeout`, and with its result when the statement was faster.
     /// It gives false when the request could not be made. The pool then closes the session.
     /// The default body gives false.
+    /// It may run on another thread than the call in flight, at the same moment: see "Who calls a driver" at the top.
     virtual Task<bool> give_up();
-    /// Puts the session back as it was after the login: no setting of the session, no lock of the session, no
-    /// temporary table. A driver may keep what it has prepared: a statement that it prepared for a text, and the plan
-    /// that the database made for it. Where the database cannot tell those from a statement that a caller prepared by
-    /// hand, that one stays too, and the header of the driver says so. An answer with `idle` says that it did. With
-    /// any other answer the pool closes the session.
+    /// Puts the session back as it was after the login: no setting of the session, no lock of the session, no temporary
+    /// table. A driver may keep what it has prepared: a statement that it prepared for a text, and the plan that the
+    /// database made for it. Its header states how many it keeps, and what happens to one more. When the database says
+    /// that a kept one is gone, or has other columns now, the driver forgets it, also inside a transaction. Outside a
+    /// transaction it prepares again and sends the statement once more, and the caller sees nothing. A statement that a
+    /// caller prepared by hand does not reach the next caller, and the header of the driver names each case in which it
+    /// can. An answer with `idle` says that the session is put back. With any other answer the pool closes the session.
     /// The pool calls it for each kept connection that is given back, and only with no transaction open: where one
     /// is open, it sends `rollback` first. So a reset costs one round trip for each kept connection. It is not given up
     /// with `give_up`: after 5 seconds without an answer the pool cancels the call and destroys the session.
@@ -265,8 +271,11 @@ public:
     /// The name of the database, in small letters: `postgresql`, `mariadb`. It stands in faults.
     virtual std::string_view name() const noexcept = 0;
     virtual SqlDialect dialect() const noexcept = 0;
-    /// Every fault in the address, found without a connection (CLI-02): a form that this driver does not read, a
-    /// part that is missing, a password inside the address. Each fault has JUMPER-SQL-0016, and never holds the password.
+    /// Every fault in the address, found without a connection: a form that this driver does not read, a part that is
+    /// missing, a password inside the address. Each fault has JUMPER-SQL-0016, and never holds the password. The pool
+    /// calls it at the start, before it opens a connection. `--jumper-check` builds no component, so it cannot call
+    /// this function. In 0.1 it finds these faults for the driver of jumper-postgres only, whose starter checks the
+    /// address itself (CLI-02, D-88). For a driver from outside they show at the start.
     virtual std::vector<Fault> check(const SqlAddress& address) const = 0;
     /// Opens one connection and logs in. The pool gives it `jumper.datasource.hikari.connection-timeout` of real time,
     /// and cancels it after that: what the task holds then goes away with the task.

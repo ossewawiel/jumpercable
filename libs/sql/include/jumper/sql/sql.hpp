@@ -41,8 +41,10 @@
 //      throws a `jumper::Problem`.
 //   5. Every statement runs on a connection of the pool. A connection serves the next caller only when the answer to
 //      its last statement has arrived and no transaction is open on it.
-//   6. `--jumper-check` and `Application::check()` read the settings and let the driver read the address. They open no
-//      connection (CLI-02). A fault there has JUMPER-SQL-0016.
+//   6. `--jumper-check` and `Application::check()` read the settings, and the starter of the driver checks the address.
+//      They open no connection (CLI-02). A fault there has JUMPER-SQL-0016. In 0.1 that holds for the driver of
+//      jumper-postgres. The address of a driver from outside is checked at the start, by `SqlDriver::check`, and
+//      `--jumper-check` does not see its faults.
 #pragma once
 
 #include <jumper/async/async.hpp>
@@ -708,10 +710,11 @@ private:
 ///
 /// Giving it back. The destructor gives the connection back, and does not wait. Before anybody else gets it, the pool
 /// undoes a transaction that is still open, and puts the session back as it was after the login: its settings, its
-/// locks and its temporary tables are gone. A connection that cannot be put back is closed. So a function that ends
-/// early, with an exception or without, commits nothing. There is one exception: a `commit` that did not come to its
-/// end may have saved the work, or not. When its connection was lost, the fault has `answered` as `no`. When its work
-/// was cancelled, the call ends with jumper::Cancelled, which tells nothing about it.
+/// locks and its temporary tables are gone. A statement that the caller prepared with `prepare` in SQL of his own is
+/// gone too, but in the case that the header of the driver names. A connection that cannot be put back is closed. So a
+/// function that ends early, with an exception or without, commits nothing. There is one exception: a `commit` that did
+/// not come to its end may have saved the work, or not. When its connection was lost, the fault has `answered` as `no`.
+/// When its work was cancelled, the call ends with jumper::Cancelled, which tells nothing about it.
 ///
 /// A transaction that failed. When a statement fails inside a transaction, and the database has ended the transaction
 /// or takes nothing more in it, the connection takes one kind of statement only: one that begins with the word
@@ -727,9 +730,10 @@ private:
 ///     make it. The database has ended the transaction then, and the connection still wants its `rollback` before the
 ///     next `begin`.
 ///
-/// A connection that broke. After JUMPER-SQL-0011, and after JUMPER-SQL-0010 with `answered` as `no`, a kept connection
-/// is of no more use. Every later statement on it throws JUMPER-SQL-0004 (`why` is `lost`), and nothing is sent: take
-/// a new connection.
+/// A connection that broke. After JUMPER-SQL-0011, after JUMPER-SQL-0018, and after JUMPER-SQL-0010 with `answered` as
+/// `no`, a kept connection is of no more use. Every later statement on it throws JUMPER-SQL-0004 (`why` is `lost`), and
+/// nothing is sent: take a new connection. A transaction that was open on it is not committed: the database undoes it
+/// when the connection closes. The one exception is the `commit` of "Giving it back".
 ///
 /// Use. It is for one thread at a time, and one statement at a time: a second statement while the first has not ended
 /// throws JUMPER-SQL-0004. So does a statement that is kept longer than its connection.
