@@ -91,8 +91,8 @@ keeps it, and the template that tests four of the sentences. The header also inc
 
 ## 5. Not built yet
 
-**Built (#30):** `starter.check`, its conditions, its order and JUMPER-CTR-0009. `postgres`, `ops` and `telemetry` check what their settings alone
-tell, and `Application::check()` finds those faults without a start. The starter `sql` has no rule over several keys of its own: its struct has
+**Built (#30):** `starter.check`, its conditions, its order and JUMPER-CTR-0009. `postgres`, `ops`, `telemetry` and the server of `web` check what their
+settings alone tell, and `Application::check()` finds those faults without a start. The starter `sql` has no rule over several keys of its own: its struct has
 the rules of its fields, and the driver checks the address.
 
 Still open:
@@ -105,6 +105,7 @@ Still open:
   without the starter `telemetry`" is not built, because the slice has no endpoint `metrics`.
 - The starter `postgres` checks the address without a condition. A program that lists this starter and puts a driver of its own in the place of
   `SqlDriver` is refused when the address is none of PostgreSQL. The contract has `.when(jumper::present<C>())` for that, which the slice refuses.
+- A fault of a check has no detail `source`: the function gets the settings, and not the place where a value stood. The faults of a field have it.
 - The address of a driver from outside is checked at the start, by `SqlDriver::check` (section 3).
 
 ## 6. The rest

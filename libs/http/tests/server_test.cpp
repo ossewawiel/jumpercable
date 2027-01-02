@@ -527,18 +527,22 @@ void the_log_of_the_refusals() {
 }
 
 void a_total_that_is_too_small() {
-    Application small(Config::of({{"logging.level.root", "off"}, {"server.port", "0"}, {"server.max-request-body-size", "101B"}, {"server.max-total-request-body-size", "100B"}}), starters::async, server_only);
+    const auto with = [](std::initializer_list<std::pair<std::string_view, std::string_view>> more) { return Config::of({{"logging.level.root", "off"}, {"server.port", "0"}}).with(more); };
+    Application small(with({{"server.max-request-body-size", "101B"}, {"server.max-total-request-body-size", "100B"}}), starters::async, server_only);
+    const std::vector<Fault> faults = small.check(); // Without a start.
+    CHECK_EQ(faults.size(), 1u);
+    if (faults.size() != 1) return;
+    CHECK_EQ(faults[0].code.text(), "JUMPER-CFG-0003");
+    CHECK(faults[0].detail("key")->value == "server.max-total-request-body-size" && faults[0].detail("value")->value == "100" && faults[0].detail("rule")->value == "at_least(101)");
     const auto failed = CHECK_THROWS(StartupFailed, small.start());
-    if (!failed) return;
-    const Fault* found = nullptr;
-    for (const Fault& fault : failed->faults())
-        if (fault.code.text() == "JUMPER-CFG-0003") found = &fault;
-    CHECK(found != nullptr && found->detail("key")->value == "server.max-total-request-body-size" && found->detail("rule")->value == "at_least(101)");
+    CHECK(failed && failed->faults().size() == 1 && failed->faults()[0].code == faults[0].code);
     // Who raises the limit for one body alone meets the default of the other.
-    Application one_alone(Config::of({{"logging.level.root", "off"}, {"server.port", "0"}, {"server.max-request-body-size", "9MB"}}), starters::async, server_only);
-    CHECK_THROWS(StartupFailed, one_alone.start());
-    Application none(Config::of({{"logging.level.root", "off"}, {"server.port", "0"}, {"server.max-total-request-body-size", "0"}}), starters::async, server_only);
-    CHECK_EQ(none.check().size(), 1u);
+    const auto count = [&](std::initializer_list<std::pair<std::string_view, std::string_view>> more) { return Application(with(more), starters::async, server_only).check().size(); };
+    CHECK_EQ(count({{"server.max-request-body-size", "9MB"}}), 1u);
+    CHECK_EQ(count({{"server.max-request-body-size", "8MB"}}), 0u);
+    // The rule of the field finds a 0, and then the check does not run.
+    CHECK_EQ(count({{"server.max-total-request-body-size", "0"}}), 1u);
+    CHECK_EQ(count({{"server.max-request-body-size", "0"}}), 1u);
 }
 
 // Many connections that leave in every way at any moment, and the count is 0 at the end. The sanitizers look at it.

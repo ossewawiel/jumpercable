@@ -276,18 +276,17 @@ private:
 
 namespace {
 // A body of the size that L2 allows must fit in a server that holds no other one.
-const server_settings& checked(const server_settings& wanted) {
-    if (wanted.max_total_request_body_size >= wanted.max_request_body_size) return wanted;
+std::vector<Fault> server_faults(const server_settings& wanted) {
+    if (wanted.max_total_request_body_size >= wanted.max_request_body_size) return {};
     const std::string total = std::to_string(wanted.max_total_request_body_size), one = std::to_string(wanted.max_request_body_size);
     const std::string reason = "server.max-total-request-body-size is " + total + " bytes, and server.max-request-body-size is " + one + " bytes: no body of that size would ever fit.";
-    throw Error(codes::broken_rule, reason,
-                {{codes::broken_rule, reason, "set server.max-total-request-body-size to " + one + "B or more, or make server.max-request-body-size smaller.", {},
-                  {{"key", "server.max-total-request-body-size", {}}, {"value", total, {}}, {"rule", "at_least(" + one + ")", {}}}}});
+    return {{codes::broken_rule, reason, "set server.max-total-request-body-size to " + one + "B or more, or make server.max-request-body-size smaller.", {},
+             {{"key", "server.max-total-request-body-size", {}}, {"value", total, {}}, {"rule", "at_least(" + one + ")", {}}}}};
 }
 } // namespace
 
 server_state::server_state(const server_settings& wanted, EventLoops& loops, request_handler& behind, All<request_observer> all, Logs& logs, Clock& time)
-    : settings(checked(wanted)), engine(loops.state()), handler(behind), observers(all), log(logs.logger("jumper.http")), clock(time),
+    : settings(wanted), engine(loops.state()), handler(behind), observers(all), log(logs.logger("jumper.http")), clock(time),
       bodies(static_cast<std::size_t>(wanted.max_total_request_body_size)),
       shortest(std::min({wanted.header_timeout, wanted.body_timeout, wanted.request_timeout, wanted.idle_timeout, wanted.answer_timeout})), connections_(loops) {
     for (const std::unique_ptr<loop>& one : engine.loops) shares_.push_back(std::make_shared<loop_share>(*one));
@@ -354,6 +353,7 @@ void server_state::stop(std::chrono::milliseconds limit) {
 
 void server_parts(StarterRegistry& starter) {
     starter.settings<server_settings>("server");
+    starter.check(deps<server_settings>{}, [](const server_settings& wanted) { return server_faults(wanted); });
     starter.add<server_state>(deps<server_settings, EventLoops, request_handler, All<request_observer>, Logs, Clock>{}).phase(Phase::serving).on_start(&server_state::start).on_stop(&server_state::stop);
     starter.add<HttpServer>(deps<server_state>{}).phase(Phase::serving);
 }
