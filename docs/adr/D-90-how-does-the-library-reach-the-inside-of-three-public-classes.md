@@ -49,10 +49,8 @@ form of this record said that `jumper::run` needs a private constructor. That wa
 
 ## 3. Not built yet
 
-- `Config::state()` has no body: the state of a `Config` is whole only inside the library, so the body cannot stand in the header. Nothing calls
-  it yet.
-- The slice still uses its trick in the three places: `libs/config/src/config.cpp`, `libs/app/src/run.cpp` and `libs/async/src/scope.cpp`.
-  The repair removes those lines, and gives `Config::state()` its one line.
+Nothing of this record is left. **Built (#30):** `Config::state()` has its one line, in `libs/config/src/config.cpp`, and the trick is gone from
+the three places.
 
 ## 4. The rest
 

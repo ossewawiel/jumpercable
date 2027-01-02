@@ -266,11 +266,10 @@ failure of the database, which this is not.
   the owner.
 - `server.max-json-list-items` and `JsonLimits::list_items`. The reader of the slice counts no items. Until it does, the test of the example
   `raise-a-limit-for-a-large-request.cpp` would fail: the examples are type-checked and do not run.
-- `jumper.datasource.max-answer-size`. The driver of the slice has a fixed 64 MB, reports `statement_refused`, and does not read
-  `SqlAddress::max_answer_size`. Each new setting is an unknown key to the slice, so a program that sets one does not start (CFG-04).
-- The driver of the slice counts a column with the size that the compiler gives, and not with the number 64. `Json::parse` counts no members.
-- **Built:** the 8 MB of the span queue. The one change in `libs/*/src` is a case for the new kind of failure in `libs/sql/src/client.cpp`,
-  which the build needs.
+- `Json::parse` counts no members.
+- **Built:** the 8 MB of the span queue.
+- **Built (#30):** `jumper.datasource.max-answer-size`, with 24 bytes for a row and 64 for a column, and JUMPER-SQL-0018. The driver looks at the
+  limit after each part of 16 rows, so an answer that is refused can have taken the limit and one part more.
 
 ## 10. The rest
 

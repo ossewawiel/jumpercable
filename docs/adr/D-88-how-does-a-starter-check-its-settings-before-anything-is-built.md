@@ -91,19 +91,19 @@ keeps it, and the template that tests four of the sentences. The header also inc
 
 ## 5. Not built yet
 
-- The library has no body for the function that keeps a check. A program that calls `starter.check` compiles and does not link. The example is
-  type-checked, as every example is.
-- The starters `sql`, `postgres`, `ops`, `telemetry` and `migrate` still check in a start function. Their five promises hold when each moves
-  its check to this line.
-- `sql.hpp`, rule 6, and `driver.hpp`, at `SqlDriver::check`, promised `--jumper-check` for every driver. A driver from outside cannot have it:
-  section 3. Both now say so: "`--jumper-check` and `Application::check()` read the settings, and the starter of the driver checks the address.
-  They open no connection (CLI-02). A fault there has JUMPER-SQL-0016. In 0.1 that holds for the driver of jumper-postgres. The address of a
-  driver from outside is checked at the start, by `SqlDriver::check`, and `--jumper-check` does not see its faults." and "Every fault in the
-  address, found without a connection: a form that this driver does not read, a part that is missing, a password inside the address. Each fault
-  has JUMPER-SQL-0016, and never holds the password. The pool calls it at the start, before it opens a connection. `--jumper-check` builds no
-  component, so it cannot call this function. In 0.1 it finds these faults for the driver of jumper-postgres only, whose starter checks the
-  address itself (CLI-02, D-88). For a driver from outside they show at the start."
+**Built (#30):** `starter.check`, its conditions, its order and JUMPER-CTR-0009. `postgres`, `ops` and `telemetry` check what their settings alone
+tell, and `Application::check()` finds those faults without a start. The starter `sql` has no rule over several keys of its own: its struct has
+the rules of its fields, and the driver checks the address.
 
+Still open:
+
+- `--jumper-check` is not in the slice. Only `Application::check()` and the start find the faults.
+- `migrate` has no starter in the slice, so its check is not built.
+- The slice refuses `jumper::present` and `jumper::missing`, also on a check. So the example `check-the-settings-of-a-starter.cpp` is
+  type-checked and cannot run.
+- The starter `ops` finds the name of a health check that nobody has at the start only: the checks are components. The fault "`metrics`
+  without the starter `telemetry`" is not built, because the slice has no endpoint `metrics`.
+- The address of a driver from outside is checked at the start, by `SqlDriver::check` (section 3).
 
 ## 6. The rest
 
