@@ -165,7 +165,23 @@ memory goes"). So 1 MB of body costs about 5.3 MiB at its peak.
 | 200 names of 100 kB | 80 bodies, 8 MB | The same, about 62 MiB |
 | A list of `{}` in 40 bodies of 1 MB | 8 bodies. Each reader stops at item 10,001 | 19 + 8 for the bodies + 8 x 10,000 x (20 + the size of an item). With an item of 100 bytes: about 37 MiB |
 
-So each load of the check fits, with room to spare. **These sums are calculations from measurements of single loads. No run had the limits.**
+So each load of the check fits, with room to spare. These sums are calculations from measurements of single loads, and they were made before
+anything had the limits.
+
+**Measured on 2027-01-02 with the limits built,** by `bench/limits/check.py`, in a container of 128 MiB with 1 CPU, on a PC that did other
+work too: three runs of each load without the limits, and four with them. The base had 200 plain threads and 100 places, and not the pool of D-85. The memory is the most that the process
+itself held (`VmHWM`).
+
+| The load | At 3933883, without the limits | With the limits | What fitted |
+|---|---|---|---|
+| 25 names of 1 MB | Ended, 3 of 3 | Lives, 50 to 60 MiB | 8 of 25 |
+| 40 names of 1 MB | Ended, 3 of 3 | Lives, 43 to 57 MiB | 8 of 40 |
+| 60 names of 1 MB | Ended, 3 of 3 | Lives, 55 to 64 MiB | 8 of 60 |
+| 200 names of 100 kB | Lived, 3 of 3, at 124 to 129 MiB. The log of the slice has 4 of 4 ended | Lives, 62 to 66 MiB | 92 to 111 of 200 |
+| A list of `{}` in 40 bodies of 1 MB, a plain handler | Ended, 3 of 3 | Lives, 19 to 21 MiB | 8 or 9 of 40, and each got 400 |
+| The same, an awaiting handler | Ended, 3 of 3 | Lives, 19 to 21 MiB | 8 of 40, and each got 400 |
+
+Each body that did not fit got 503 with `retry-after: 1`, and the service answered the next request.
 
 What does not add up, and the owner should know it:
 
@@ -182,7 +198,21 @@ What does not add up, and the owner should know it:
    So 8 MB of traffic can end a service of 128 MiB that has an awaiting handler with a list on an open route. The check of #24 does not have
    this load.
 
-   **An option, not proposed until the check of #24 and the load of many small bodies are measured:** each item of a list that the library
+   **Measured on 2027-01-02, and the service ends.** The same container, with bodies of 10,000 `{}` (30 kB), an item of 104 bytes, and a handler
+   that keeps its list for 500 ms (`bench/limits/check.py --many`, three runs of each):
+
+   | The handler | Bodies at once | What happened |
+   |---|---|---|
+   | Plain, 200 threads and 100 places, the default of the base | 400 | **Ended, 3 of 3** |
+   | Plain, 20 threads and 1,000 places, set by hand as D-85 has them for 1 CPU | 400 | Lives, 75 MiB. 279 were read, and 121 got 503 |
+   | Awaiting | 100 | Lives, 109 to 110 MiB, for 3 MB of bodies. None was refused |
+   | Awaiting | 400 | **Ended, 3 of 3** |
+
+   So the limits of this record do not close the hole for an awaiting handler, and for a plain one only a small pool does. With 20 threads
+   the process held more than the table above says: 75 MiB, against 24 MB for the lists and about 19 MiB for the service. 8 MB of bodies
+   are in it. Where the rest goes was not measured. The repair is the owner's to decide.
+
+   **An option, which was not proposed before the two were measured:** each item of a list that the library
    reads for a handler counts a fixed number of bytes for L8, such as 64. Such a body then counts 30 kB and 640 kB, 8 MB hold 12 of them, and
    the sum is about 14 MB for every kind of handler. Its price: an honest body with 10,000 numbers counts 640 kB beyond its bytes. L8 then
    counts more than bodies, so a body of the size that L2 allows no longer always fits. And the refusal can come after the middleware ran,
@@ -259,16 +289,29 @@ Nothing says that the service lives. There were two ways to close that. The owne
 DATA has no contract for the size of an answer. This record proposes none: the limit is a setting with a code, and DATA-03 lists kinds of
 failure of the database, which this is not.
 
-## 9. Not built yet
+## 9. What is built, and what is not
 
-- `server.max-total-request-body-size`, the 503 with `retry-after`, the count as the bytes arrive, and the log line. The server of the slice
-  holds every body. These are words without a build. If the build or the second measurement disagrees with one of them, that part comes back to
-  the owner.
-- `server.max-json-list-items` and `JsonLimits::list_items`. The reader of the slice counts no items. Until it does, the test of the example
-  `raise-a-limit-for-a-large-request.cpp` would fail: the examples are type-checked and do not run.
+Built with issue #24, in the slice:
+
+- `server.max-total-request-body-size`: the count as the bytes arrive, the 503 with `retry-after: 1`, the early answer, and the log line. Section 6 has
+  the measurements. The tests are in `libs/http/tests/server_test.cpp`.
+- `server.max-json-list-items` and `JsonLimits::list_items`. `jumper::Json` is built too, and `Json::parse` counts members.
+
+What the build found out about the words of section 7:
+
+- "L2 is looked at first, so a body over both limits gets 413" holds for a body with a `content-length`. A body in chunks does not say how large it
+  will be. When its bytes stop fitting in L8 before a size line goes over L2, it gets 503, and then 503 again for as long as the server is full.
+- A program that sets `server.max-request-body-size` above 8MB, and nothing else, does not start: the other limit keeps its default. The fault names
+  both settings. It has JUMPER-CFG-0003 without the detail `source`, because the server does not know where a value came from.
+- That fault comes when the server is built. `Application::check()` does not find it until `starter.check` of D-88 is built.
+- The log line comes with a refusal. So the refusals after the last line of a burst are counted in the first line of the next burst, however late.
+- The slice has no `jumper::TestClock`. The 10 seconds read the clock of the application, and the test gives the times to that part by hand.
+
+Not built yet:
+
 - `jumper.datasource.max-answer-size`. The driver of the slice has a fixed 64 MB, reports `statement_refused`, and does not read
-  `SqlAddress::max_answer_size`. Each new setting is an unknown key to the slice, so a program that sets one does not start (CFG-04).
-- The driver of the slice counts a column with the size that the compiler gives, and not with the number 64. `Json::parse` counts no members.
+  `SqlAddress::max_answer_size`. The setting is an unknown key to the slice, so a program that sets it does not start (CFG-04).
+- The driver of the slice counts a column with the size that the compiler gives, and not with the number 64.
 - **Built:** the 8 MB of the span queue. The one change in `libs/*/src` is a case for the new kind of failure in `libs/sql/src/client.cpp`,
   which the build needs.
 

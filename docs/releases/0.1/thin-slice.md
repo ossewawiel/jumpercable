@@ -41,8 +41,9 @@ owner decided on the same day: D-84.
   found none of them (section 9). They are repaired, and those repairs moved no figure. On a quieter PC the repaired service had 1.74 times
   the peak, 1.61 times the share and 1.34 times the CPU of Axum (end of section 8).
 - A second review found more, in the repairs too. The full run measured the slice with all repairs, at 370001a.
-- **25 requests with a name of 1 MB, sent at once and without a token, still end the process in its container of 128 MiB.** "What stays open"
-  in section 9 has the figures.
+- **25 requests with a name of 1 MB, sent at once and without a token, ended the process that the full run measured, in its container of 128 MiB.**
+  Issue #24 repaired that after the full run. Many small bodies with full lists still end it. "The limits of issue #24" in section 9 has
+  the figures.
 
 ## 1. What held in stage 1
 
@@ -117,7 +118,7 @@ it. Stage 4 measured the rows 12 and 21, and added row 27. The review added the 
 | 14 | 2 | `container.hpp`, `StarterRegistry` | `sql.hpp`, `ops.hpp` and `postgres.hpp` promise that `--jumper-check` finds JUMPER-SQL-0016 and JUMPER-OPS-0001 without building a component. A starter can list components and settings, and no check | A line `starter.check(function)` that gets the settings and gives faults | The faults come at the start, from a start function, below a fault JUMPER-APP-0002 |
 | 15 | 2 | `sql.hpp` and `driver.hpp` | No limit for the size of an answer. A driver reads an answer whole, so one statement can take the memory of the process | A setting, and a line in `driver.hpp` that the driver keeps to it. A second sentence about one huge row, which libpq hands over whole | A fixed limit of 64 MB in the driver, as `statement_refused`. The connection is then closed. The driver counts after every 16 rows. An answer of 500 MB took the process to 131 MB with rows of 2 MB, to 70 MB with rows of 10 kB and to 120 MB with rows of 20 bytes. A row costs 24 bytes of the limit itself, so rows without a column end too, after 2.8 million. While the list of the rows grows, it can take three times that for a moment, and the limit does not count it. **One row has no limit** |
 | 23 | 3 | `telemetry.hpp`, `otel.bsp.max.queue.size` | The queue counts spans. A span may hold 128 texts of 1024 bytes, so 2,048 spans can take 256 MB, in a container of 128 MB | A sentence: "and no more than 8 MB of texts. What is over that is dropped as `queue_full`" | Exactly that |
-| 28 | Review | `json.hpp`, `JsonLimits` | No limit for the number of values in a list. A list of `{}` for a field is the worst that we measured: 40 bodies of 1 MB at the same moment took the process to 336 MB, and the bodies are 40 MB of that | `JsonLimits::values`, and a setting beside `server.max-json-nesting` | **Nothing for a list that a field has.** Each of its values keeps 20 bytes, and each `{}` in it also the size of its struct, for 3 bytes of text. A rule `size` for the list does not help, because the rules come after the reading. Without a list the reader needs at most the size of the text once more. What no field has is checked and not kept, a member that comes again replaces the one before, and a list stops after 100 wrong items |
+| 28 | Review | `json.hpp`, `JsonLimits` | No limit for the number of values in a list. A list of `{}` for a field is the worst that we measured: 40 bodies of 1 MB at the same moment took the process to 336 MB, and the bodies are 40 MB of that | `JsonLimits::values`, and a setting beside `server.max-json-nesting` | **Nothing for a list that a field has.** Each of its values keeps 20 bytes, and each `{}` in it also the size of its struct, for 3 bytes of text. A rule `size` for the list does not help, because the rules come after the reading. Without a list the reader needs at most the size of the text once more. Issue #24 added the limit, as `JsonLimits::list_items` (D-87). What no field has is checked and not kept, a member that comes again replaces the one before, and a list stops after 100 wrong items |
 | 2 | 1 | `config.hpp`, class `Config` | The container and the application read values through a `Config` that they get. Its state is private, and no friend and no function "for the library" reaches it, as `EventLoops::state()` does | A function `state()` "for the library" | An explicit template instantiation that names the private member. C++ allows it, and it is a trick |
 | 3 | 1 | `app.hpp`, `detail::run` and `Application` | `run` gets a list whose length is known at run time. The constructor of `Application` that takes such a list is private, and `run` is no friend | `friend int detail::run(...)` in `Application` | The same trick |
 | 4 | 1 | `async.hpp`, class `TaskScope` | A connection must live on the loop of its socket. `start` picks the loop itself, and the state of a scope is private | A function `state()` "for the library", as `EventLoops` has | The same trick |
@@ -469,7 +470,6 @@ Functions that a public header declares, and that stay undefined because the pat
 - log: `Logs::set_level` and `Logs::levels`.
 - container: the writer's `default_for` and `order`.
 - app: `Application::provide`, `replace`, `graph`, `conditions`, `schema` and `config`.
-- json: every member of `jumper::Json`.
 - http: `url_encoded`, the constructor of `Request` for a call, `Request::query`, `client_address`, `scheme`, `with_header` and `with_body`,
   `Response::header` and `Response::body`, `HttpServer::url`, `HttpClient`, `AwaitingHttpClient` and their starter.
 - web: a parameter of the path that is a number, `jumper::Query<T>`, `jumper::Json` as the body of a handler, `Problem` made from a
@@ -846,7 +846,7 @@ Found near these places while repairing:
 
 What stays open, also after the second review:
 
-- **Large bodies can still end the process.** One body may have 1 MB (`server.max-request-body-size`), and nothing limits all bodies together.
+- **Large bodies can still end the process.** This point and the next two are the state before issue #24: see the end of this section. One body may have 1 MB (`server.max-request-body-size`), and nothing limits all bodies together.
   The text of `http.hpp` says that 8,192 connections can hold 8 GB. So 128 bodies at once fill a container of 128 MiB, whatever is in them.
   None of the repairs changes that.
 - **A long text in a field of `POST /fruits`, without a token.** The body stays, the field is a copy, and the client and the pool of
@@ -929,3 +929,21 @@ small ones. Each was checked first, and none was wrong. Three of the seven were 
   and the password in a line of the log. Each fails with a planted fault.
 - None of these repairs was in the image measured on 2027-01-01, and neither was da92401. The full run has them all.
 - What it cost: 29 lines of the libraries, 218 of tests, and about 90 minutes with the checks of this PC. The three reviewers are not in that.
+
+### The limits of issue #24
+
+The server now counts the bodies of all requests together, 8 MB, and the reader of JSON counts the items of the lists of one text, 10,000
+(D-87). `bench/limits/check.py` sends the loads of "What stays open" at the same moment to a container of 128 MiB with 1 CPU, three times each
+without the limits and four times with them. It ran on 2027-01-02 on a PC that did other work too, with the 200 plain threads and 100 places of the slice.
+
+| The load | The libraries of 3933883 | With the limits |
+|---|---|---|
+| 25, 40 and 60 names of 1 MB | Ended in 9 of 9 runs | Lives in 12 of 12, at 43 to 64 MiB |
+| 200 names of 100 kB | Lived in 3 of 3, at 124 to 129 MiB. Above it is 4 of 4 ended, so this load stands at the edge | Lives in 4 of 4, at 62 to 66 MiB |
+| A list of `{}` in 40 bodies of 1 MB, to a plain and to an awaiting handler | Ended in 6 of 6 | Lives in 8 of 8, at 19 to 21 MiB |
+
+- **Many small bodies with full lists still end the service.** 400 bodies of 30 kB, each with 10,000 `{}`, ended it in 3 of 3 runs with an
+  awaiting handler, and in 3 of 3 with a plain one on 200 threads. 100 of them took it to 109 to 110 MiB with the awaiting handler, and none was
+  refused. With 20 plain threads and 1,000 places it lived at 75 MiB. An item had 104 bytes, and the handler kept its list for 500 ms. The hole
+  was known, and its repair goes to the owner: D-87, section 6, point 1.
+- The list loads ran against a small service of their own, `bench/limits/main.cpp`, because the reference service has no list without a login.
