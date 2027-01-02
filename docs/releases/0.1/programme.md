@@ -75,8 +75,8 @@ alone.
 
 ## 6. Budget
 
-The budget comes in two parts (D-10, D-84). The first part is the header changes of issue #26 and the first five modules of section 3. Each records
-its tokens, time and retries. Then work stops, and the owner sets the amount for the rest.
+The budget comes in two parts (D-10, D-84). The first part is the header changes of issue #26 and the first five modules of section 3. It has
+no amount, only this scope. Each module records its tokens, time and retries. Then work stops, and the owner sets the amount for the rest.
 
 GitHub's standard test machines cost nothing in a public repository, and minutes are limited in a private one. The workflows
 run on pull requests and on `main`: a newer push to a pull request cancels its older `check` run, and each merge to
