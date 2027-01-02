@@ -1,5 +1,5 @@
 // jumper-json: a struct to JSON and back, through its field list. One include for the module.
-// The reader takes text from a stranger. Contracts: WEB-04, WEB-11, and the nesting limit of WEB-07. Record: D-62.
+// The reader takes text from a stranger. Contracts: WEB-04, WEB-11, and two limits of WEB-07. Records: D-62, D-87, D-89.
 //
 //     const std::string text = jumper::to_json(order);                     // {"id":7,"customer":"ann","lines":[{"sku":"a-1","quantity":2}]}
 //     const auto order = jumper::from_json<shop::Order>(text);             // a jumper::Result<shop::Order>
@@ -33,7 +33,8 @@
 //      single quote, a comma before `}` or `]`, a number that starts with `+` or with a zero before another digit, `NaN`,
 //      a control character, a lone surrogate or a byte that is no UTF-8 in a text, a byte order mark, and a second value.
 //      It also refuses the escape `\u0000`, which RFC 8259 allows: no text that it gives holds a NUL.
-//   2. A value may sit inside `JsonLimits::nesting` lists and objects, and one more is refused.
+//   2. A value may sit inside `JsonLimits::nesting` lists and objects, and one more is refused. The lists of one text
+//      may hold `JsonLimits::list_items` items together, and one more is refused.
 //   3. A member is matched to a field by its name, exactly, after the escapes of the name are read: `"\u0069d"` is
 //      `id`. That decides what comes twice, too. A member that no field has is skipped, and it must still be JSON.
 //      When a member comes twice, the last one counts, as if the earlier ones were not there: an earlier one must be
@@ -51,7 +52,7 @@
 //   6. A value of the wrong kind, a broken rule and a missing required value are one fault each. The reader goes on
 //      after each of them, so one answer names every field that failed. The faults come in the order of the field
 //      list, and the items of a list in their order. After 100 faults the reader stops, and the error holds those 100.
-//      Text that is no JSON, and a value over the limit, end the reading with one fault.
+//      Text that is no JSON, and a value over a limit, end the reading with one fault.
 //   7. A fault names the field as JSON writes it, `lines[0].quantity`, and the rule. It never holds the value that was
 //      sent, and no part of the text. When the outermost value is of the wrong kind, such as a list or `null` for a
 //      struct, the fault has a `rule` and no `field`.
@@ -82,10 +83,18 @@
 
 namespace jumper {
 
-/// What the reader refuses to follow. The server of the web starter sets it from `server.max-json-nesting`.
+/// What the reader refuses to follow. The server of the web starter sets it from `server.max-json-nesting` and
+/// `server.max-json-list-items`.
 struct JsonLimits {
     /// How many lists and objects a value may sit inside. `[[1]]` has two around the 1. One more than this is refused.
     std::size_t nesting = 1000;
+    /// How many items the lists of one text may hold together. `[[1,2],[3]]` has five: two lists and three numbers.
+    /// One more than this is refused, when the reader comes to it. A list that no field has counts too: the limit
+    /// is one of the text, and not of the struct. The members of an object do not count.
+    /// Why it is there: an item is kept with the size of its type, whatever the text gave for it. A `{}` is three bytes
+    /// with its comma, and it becomes a whole struct. So a list takes the items of the text times the size of an item,
+    /// and a rule such as `size(1, 500)` does not help, because the rules are checked after the reading.
+    std::size_t list_items = 10000;
 };
 
 namespace detail {
@@ -294,8 +303,10 @@ inline constexpr Code broken_json_rule{"JUMPER-JSON-0003"};
 inline constexpr Code missing_member{"JUMPER-JSON-0004"};
 /// A value sits inside more lists and objects than `JsonLimits::nesting`. Details: `limit`.
 inline constexpr Code nested_too_deep{"JUMPER-JSON-0005"};
-/// What `from_json` and `Json::parse` return. Its faults are the codes above.
+/// What `from_json` and `Json::parse` return. Its faults are the codes above, and JUMPER-JSON-0007.
 inline constexpr Code json_refused{"JUMPER-JSON-0006"};
+/// The lists of the text hold more items than `JsonLimits::list_items`. Details: `limit`.
+inline constexpr Code too_many_items{"JUMPER-JSON-0007"};
 } // namespace codes
 
 } // namespace jumper

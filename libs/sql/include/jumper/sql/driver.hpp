@@ -66,6 +66,11 @@
 //     caller, the thread itself may wait.
 //   - A driver never logs a value of a statement, and never the password. It drops what a database says beside an
 //     answer, such as a notice.
+//   - A driver keeps an answer within `SqlAddress::max_answer_size`. It counts while it reads: the bytes of each
+//     value as it arrived, and some bytes for each row, so that rows without a value count too. When the count is
+//     over the limit it reads no further, and answers with a failure of the kind `answer_too_large`, with `answered`
+//     as false and `after` as `lost`: the rest of the answer is still on the connection. Its header says what a
+//     row costs, how far an answer can pass the limit before the driver looks, and what it cannot limit.
 //
 // How this header grows, so that a driver of today builds tomorrow:
 //   - A new function of `SqlSession` or of `SqlDriver` has a default body, as every function of a session but `run`
@@ -81,6 +86,7 @@
 #include <jumper/base/error.hpp>
 #include <jumper/sql/sql.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -104,6 +110,9 @@ struct SqlAddress {
     std::string url;      ///< `jumper.datasource.url`, without a `jdbc:` before it.
     std::string username; ///< `jumper.datasource.username`.
     std::string password; ///< `jumper.datasource.password`. A secret: it goes to the database, and nowhere else.
+    /// `jumper.datasource.max-answer-size`, in bytes: the most that one answer of a session may hold, for every session
+    /// that is opened with this address. 0: the pool gave no limit, and the driver keeps none.
+    std::size_t max_answer_size = 0;
 };
 
 /// How the database writes the parts of a statement that the pool must know to find the names in it. A flag that is
@@ -139,6 +148,7 @@ struct SqlFailure {
         statement_refused, ///< Grammar, a name that is not there, a missing right, a statement or a value that the driver does not send.
         value_refused,     ///< The database cannot take a value: a text that is no date, a number that is out of range.
         cannot_connect,    ///< From `SqlDriver::open`.
+        answer_too_large,  ///< The answer is larger than `SqlAddress::max_answer_size`, and the driver read no further.
         other,
     };
     Kind kind = Kind::other;

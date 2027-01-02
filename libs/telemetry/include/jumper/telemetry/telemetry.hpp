@@ -387,8 +387,10 @@ namespace starters {
 ///     grows with each try. After the time, or after another answer, the batch is dropped and counted. The first
 ///     batch that fails writes one log line at `warn`, with the host and the port, and the first one that arrives
 ///     after it writes one at `info`.
-///   - `otel.bsp.max.queue.size`, 2048: the spans that wait. A span that finds the queue full is dropped at once and
-///     counted. `otel.bsp.schedule.delay`, 5s, and `otel.bsp.max.export.batch.size`, 512 and at most the size of
+///   - `otel.bsp.max.queue.size`, 2048: the spans that wait. The texts of their attributes take at most 8MB together,
+///     whatever this setting says: 2,048 spans with 128 texts of 1024 bytes each would take 256MB. A span that finds
+///     the queue full, by either count, is dropped at once and counted, as `queue_full`.
+///     `otel.bsp.schedule.delay`, 5s, and `otel.bsp.max.export.batch.size`, 512 and at most the size of
 ///     the queue: a batch leaves when the delay is over, or when that many spans wait, as one POST of Protobuf to
 ///     `/v1/traces`. One batch is on its way at a time, and the next waits in the queue.
 ///   - `otel.metric.export.interval`, 60s: so often all sums go to `/v1/metrics`. A send that fails loses nothing,

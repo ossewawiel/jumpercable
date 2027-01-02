@@ -34,6 +34,7 @@ told tell(Kind kind) {
     case Kind::cannot_connect: return {codes::lost_connection, "the connection to the database broke"};
     case Kind::statement_refused: return {codes::statement_refused, "the database does not take a statement"};
     case Kind::value_refused: return {codes::value_refused, "the database cannot take a value"};
+    case Kind::answer_too_large: return {codes::answer_too_large, "the answer to a statement is larger than jumper.datasource.max-answer-size"};
     case Kind::other: break;
     }
     return {codes::database_failed, "the database reports a failure"};

@@ -1,7 +1,7 @@
 // jumper-sql: plain SQL on a database, through one bounded pool of connections. One include for a program that uses a
 // database. The author of a driver includes <jumper/sql/driver.hpp> too, and so does a test that puts a driver of its
 // own in the place of the real one. The driver for PostgreSQL is <jumper/postgres/postgres.hpp>.
-// Contracts: DATA-01 to DATA-05, CTX-05, the database half of CLI-02. Records: D-67 to D-71, D-74.
+// Contracts: DATA-01 to DATA-05, CTX-05, the database half of CLI-02. Records: D-67 to D-71, D-74, D-87.
 //
 //     struct Owner { long long id = 0; std::string last_name; std::optional<std::string> city; };   // with a field list
 //
@@ -790,6 +790,12 @@ private:
 ///   - `jumper.datasource.hikari.connection-timeout`, 30s, and at least 250ms: how long a call waits for a connection.
 ///     Past it, the call throws, as a rule with JUMPER-SQL-0012, and the fault states the size of the pool and how
 ///     many connections are in use (DATA-04).
+///   - `jumper.datasource.max-answer-size`, 10MB, and at least 1KB: the most that the answer to one statement may
+///     hold, as the driver counts it: its header says how. 0.1 reads an answer whole, so without a limit one
+///     statement can take the memory of the process. A larger answer throws JUMPER-SQL-0018, and the pool drops that
+///     connection. The limit is for each statement: every connection of the pool can hold one such answer at the
+///     same moment, and the rows that a call builds from it come on top. Spring Boot has no such setting. Write
+///     `limit` in a statement whose answer grows with the table.
 ///
 /// Its times. Two are counted on the clock of the application (`jumper::Clock`), as every limit of work is, so a test
 /// with a clock of its own moves them: `connection-timeout` as the wait of a caller, and `timeout(...)` of a statement.
@@ -1076,6 +1082,11 @@ inline constexpr Code datasource_refused{"JUMPER-SQL-0016"};
 /// `22009` for a text that is no date, `22P02` for a text that is no number or no UUID, `22001` for a text that is too long,
 /// `22003` for a number out of range, `22012` for a division by zero. The details are those of the failures above.
 inline constexpr Code value_refused{"JUMPER-SQL-0017"};
+/// The answer to a statement is larger than `jumper.datasource.max-answer-size`. The driver read no further, and the
+/// pool drops that connection. `answered` is `no`: a statement that also changes rows, such as an `insert` with
+/// `returning`, may have done so or not. Details: also `limit`, in bytes. It is a fault of the program, and not of
+/// a caller: the statement needs a `limit`, or the setting a larger value.
+inline constexpr Code answer_too_large{"JUMPER-SQL-0018"};
 } // namespace codes
 
 } // namespace jumper

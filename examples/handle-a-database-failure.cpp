@@ -81,6 +81,11 @@ public:
     // 4. Nothing to catch either: the connection broke while the statement ran. The call throws
     // jumper::codes::lost_connection, the pool drops that connection, and the next call gets another one. The library
     // repeats nothing: only the caller knows whether the statement may run twice.
+    // 5. Nothing to catch either: the answer to a statement is larger than `jumper.datasource.max-answer-size`, 10MB. The
+    // driver reads no further, the pool drops that connection, and the call throws jumper::codes::answer_too_large:
+    //   JUMPER-SQL-0018: the answer to a statement is larger than jumper.datasource.max-answer-size
+    //     limit=10485760 answered=no
+    // It is a fault of the program: a statement whose answer grows with the table needs a `limit`.
 
 private:
     jumper::SqlClient& db_;

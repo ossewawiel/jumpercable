@@ -1,7 +1,7 @@
 // jumper-http: one HTTP request and its response, the client that calls another service, and the server that the web
 // starter adds. One include for the module. It speaks HTTP/1.1 over TCP. HTTP/2 and TLS are not in 0.1.
 // The server and the client both read what a stranger sends. Contracts: CTX-03, CTX-05, WEB-06, WEB-07, WEB-10, the
-// request-smuggling half of WEB-08, APP-01 to APP-03, and the port of TST-01. Records: D-63, D-64, D-66.
+// request-smuggling half of WEB-08, APP-01 to APP-03, and the port of TST-01. Records: D-63, D-64, D-66, D-87.
 //
 //     class Prices {                                                       // plain code: the default
 //     public:
@@ -41,7 +41,7 @@
 //   - 0.1 calls `http://` addresses. An `https://` address throws jumper::Error with JUMPER-HTTP-0002.
 //
 // The server. It reads what anybody sends, so each rule here is a refusal or a limit. What the rules S1 to S7 and the
-// limits L1, L2 and L4 refuse is refused before any code of the application runs. The server answers once, with a
+// limits L1, L2, L4 and L8 refuse is refused before any code of the application runs. The server answers once, with a
 // problem, as <jumper/web/web.hpp> describes it. Then it closes its sending side, drops what still arrives for at most 2
 // seconds, and closes the connection: the client can read the refusal, and nothing after the refused request is read
 // as a second one:
@@ -74,9 +74,10 @@
 //       line ends. One byte more: 400, or 414 when the first line alone is over.
 //   L2. `server.max-request-body-size`, 1MB: the body, after the chunks are joined. One byte more: 413. When
 //       `content-length` already says so, the server answers before it reads the body.
-//   L3. `server.max-json-nesting`, 1000: for a body that the library reads for a handler, when it reads it, which is
-//       after the middleware. One more: 400. A handler that calls `jumper::from_json` itself passes its own
-//       `jumper::JsonLimits`, which is 1000 too unless it says otherwise.
+//   L3. `server.max-json-nesting`, 1000, and `server.max-json-list-items`, 10000: for a body that the library reads
+//       for a handler, when it reads it, which is after the middleware. One more of either: 400. A handler that calls
+//       `jumper::from_json` itself passes its own `jumper::JsonLimits`, which has the same two numbers unless it says
+//       otherwise.
 //   L4. `server.header-timeout`, 10s: from the first byte of a request to the end of its header lines. `server.body-timeout`,
 //       30s: from there to the last byte of the body. Over either: 408.
 //   L5. `server.request-timeout`, 30s: from the last byte of the request to the answer of the application. When it is over,
@@ -89,7 +90,17 @@
 //       first byte of an answer to its last, so a client that reads slowly cannot hold a connection. Over either, the
 //       server closes the connection.
 //   L7. `server.max-connections`, 8192: open connections. One more stays in the queue of the system, and is accepted
-//       when another one closes. Each connection may hold one body of L2 before any login runs: 8 GB by default.
+//       when another one closes. Each connection may hold one body of L2 before any login runs, and L8 limits those
+//       bodies together.
+//   L8. `server.max-total-request-body-size`, 8MB: the bodies of all requests that the server holds at one moment,
+//       together, in bytes after the chunks are joined. A body with a `content-length` counts with that length from
+//       its header lines on, and a chunked body counts chunk by chunk. Both count until the request is answered or
+//       its connection closes. A body that does not fit in what is left: 503, and the server answers before it reads a
+//       body whose `content-length` already says so. The request is sound and the server is full, so a client may
+//       send it again. A request without a body always fits. The server logs a warning with JUMPER-HTTP-0005 when it
+//       begins to refuse, and then at most one every 10 seconds. A value smaller than L2 is refused at the start.
+//       The limit counts the bodies, and not the copies that a program makes of them: a text that goes from a body
+//       into a field and on to a database is held several times while its handler runs.
 //   The time limits run on the clock of the application. A setting of 0 for a limit is refused at the start: no limit
 //   can be switched off, and each can be made larger.
 //
@@ -346,6 +357,10 @@ inline constexpr Code cannot_listen{"JUMPER-HTTP-0003"};
 /// that the library writes itself. Details: `what` (`method`, `url`, `status` or `header`), and `name` for a header.
 /// Never the value.
 inline constexpr Code cannot_be_sent{"JUMPER-HTTP-0004"};
+/// The bodies of the requests together are over `server.max-total-request-body-size`, and the server answers 503 to a
+/// body that does not fit. It is a warning in the log, and no call throws it. Details: `limit`, `held` (the bytes of
+/// the bodies that the server held at that moment) and `refused` (the requests that it refused since the line before).
+inline constexpr Code bodies_over_limit{"JUMPER-HTTP-0005"};
 } // namespace codes
 
 } // namespace jumper

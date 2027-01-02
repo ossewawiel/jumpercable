@@ -11,6 +11,7 @@ Each file is one task, written as a user writes it. Start from the file whose na
 | Run inside a program with its own `main` | `run-inside-a-host.cpp` | **A failure:** a start that throws, what the report says, and a stop that did not end in time |
 | Test a module with one component replaced | `test-with-a-replaced-component.cpp` | **A test:** settings of its own, a fake, a look at the fake |
 | Write a starter | `write-a-starter.cpp` | A default that steps aside, and conditions |
+| Check the settings of a starter | `check-the-settings-of-a-starter.cpp` | `starter.check`: what no rule of one field can say. **A failure:** what `--jumper-check` prints. **A test:** `check()` with no start |
 | Choose a component by profile | `choose-by-profile.cpp` | PetClinic REST's repositories |
 | Write log lines with fields | `log-with-fields.cpp` | A logger as a dependency, named values, levels |
 | Do work in the background | `do-work-in-the-background.cpp` | The common case of `co_await`: a `jumper::TaskScope`, a wait, a call that blocks, and the stop |
@@ -22,6 +23,8 @@ Each file is one task, written as a user writes it. Start from the file whose na
 | Run code around every request | `run-code-around-every-request.cpp` | `jumper::Middleware`: a header, a login that gives an identity, a transaction |
 | Call another service | `call-another-service.cpp` | `jumper::HttpClient` and its awaiting form: a status is a value, and the call ends with its request |
 | Read and write JSON yourself | `read-and-write-json.cpp` | `jumper::to_json`, `jumper::from_json` with every fault, and `jumper::Json` for a free form |
+| Leave an empty field out of JSON | `leave-an-empty-field-out.cpp` | The mark `omit_empty`. **A failure:** a field with a default that is not empty does not read back. **A test:** a struct that reads back as it was |
+| Raise a limit for a large request | `raise-a-limit-for-a-large-request.cpp` | The three limits that count what a body takes, and their settings. **A failure:** the 400 and the 503, and the log line. **A test:** one item over the limit |
 | Query a database | `query-a-database.cpp` | The common case of SQL: `jumper::SqlClient` and its awaiting form, values under names, rows as structs, a filter that is not always there, one connection for several statements |
 | Handle a failure of the database | `handle-a-database-failure.cpp` | **A failure:** a duplicate key that becomes a 409, a statement with a time limit, and what the report says when no connection is free |
 | Test code that uses the database | `test-against-a-database.cpp` | **A test:** a check with no database, a test database with the real migrations, work that leaves no row behind, and an edited migration that stops the start |

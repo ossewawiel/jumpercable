@@ -127,6 +127,10 @@
 //     keeps it and its plan for as long as the connection lives. So a statement that a caller prepared with `prepare`
 //     in SQL of his own stays too, for the next caller of that connection: write `deallocate` before the connection
 //     goes back, or prepare nothing by hand.
+//   - An answer is counted against `jumper.datasource.max-answer-size` after every 16 rows: the bytes of each value as
+//     PostgreSQL sent it, and 24 bytes for each row. So an answer can pass the limit by 15 rows. One row has no limit:
+//     PostgreSQL's client library hands a row over whole, and one value can have 1 GB. Keep such a value out with a
+//     rule of the table, or read it in parts with `substring`.
 //   - A named lock is an advisory lock of the session. It keeps out the sessions of the same database, and no other.
 //     Its number is 77431708279161 plus the hash of the name, as Java's `String.hashCode` counts it. Flyway numbers
 //     its lock in this way, so jumper-migrate and a Flyway that runs at the same moment keep each other out.
