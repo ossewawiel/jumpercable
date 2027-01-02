@@ -58,10 +58,12 @@
 //   - The waits go one way: plain code waits for an event loop, and an event loop for a pool. The other way round is
 //     refused with a code, because a pool could wait for itself.
 //
-// Settings of this module, each a proposal until the first measurements:
+// Settings of this module. Each is a proposal until it is measured, but those of the plain pool: D-85 has their measurement.
 //   - `jumper.async.loops`, 0: the event loops. 0 means one for each processor that the program may use.
 //   - `jumper.async.blocking.threads`, 16, and `jumper.async.blocking.queue`, 1000: the pool of `jumper::blocking`.
-//   - `jumper.async.plain.threads`, 200, and `jumper.async.plain.queue`, 100: the pool of `jumper::plain_handler`.
+//   - `jumper.async.plain.threads`, 0, and `jumper.async.plain.queue`, 1000: the pool of `jumper::plain_handler`. 0 means
+//     20 threads for each processor that the program may use, and 200 at most. A request that finds every thread at
+//     work waits in the queue, inside the time limit of its request.
 //   - `jumper.async.blocked-after`, 100ms: how long one step of a task may hold up its event loop before the log line.
 #pragma once
 
@@ -251,10 +253,10 @@ public:
     /// scope awaits: the stop would wait for its caller. A second call, from any thread, waits like the first.
     void stop(std::chrono::milliseconds grace = std::chrono::milliseconds::zero());
 
-private:
-    detail::scope_state* state_;
     detail::scope_state& state() const noexcept { return *state_; } // For the library.
 
+private:
+    detail::scope_state* state_;
 };
 
 /// Waits. A stop, a client that went away and a time limit end the wait at once, with jumper::Cancelled.
