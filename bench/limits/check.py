@@ -6,8 +6,8 @@
     python bench/limits/check.py --many                the loads of many small bodies with a full list (D-87, section 6, point 1)
 
 It needs Python 3.11 and Docker. Each load gets a new container with 1 CPU, 128 MiB and no swap, as bench/measure.py starts it.
-After the load the service must still run and answer the next request, and a body that did not fit must have got 503 with
-`retry-after`. The loads of --many are a measurement: they fail nothing, because D-87 knows that they can end a service.
+After the load the service must still run and answer the next request. At least one body must have got another answer than 503, and
+a body that did not fit must have got 503 with `retry-after`. The loads of --many are a measurement: they fail nothing, because D-87 knows that they can end a service.
 """
 import argparse
 import json
@@ -60,6 +60,17 @@ def peak(bench: measure.Bench, process: int) -> float | None:
     return None
 
 
+def verdict(answers: dict, running: bool, answers_next: bool, out_of_memory: bool) -> str:
+    """`lives`, or what is wrong. `answers` counts the bodies by what came back, as send.py prints it."""
+    if not running:
+        return "ENDED, out of memory" if out_of_memory else "ENDED"
+    if not answers_next or "no answer" in answers or "503" in answers:
+        return "LIVES, WITH A WRONG ANSWER"
+    if all(answer.startswith("503") for answer in answers):  # A server that refuses everybody lives too, and is of no use.
+        return "LIVES, AND TOOK NO BODY"
+    return "lives"
+
+
 def run(bench: measure.Bench, load: tuple) -> tuple[bool, str]:
     name, path, count, size, kind = load
     entry = ENTRIES[name]
@@ -79,9 +90,8 @@ def run(bench: measure.Bench, load: tuple) -> tuple[bool, str]:
         running, killed = measure.docker("inspect", "-f", "{{.State.Running}} {{.State.OOMKilled}}", service["container"]).split()
         log = subprocess.run(["docker", "logs", service["container"]], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace").stdout
         warned = sum("JUMPER-HTTP-0005" in line for line in log.splitlines())
-    lives = running == "true" and answers_next and "no answer" not in answers and "503" not in answers
-    end = "lives" if lives else "ENDED, out of memory" if killed == "true" else "ENDED" if running != "true" else "LIVES, WITH A WRONG ANSWER"
-    return lives, f"{end}{f', at most {most:.0f} MiB' if most else ''}, answers {answers}, {warned} lines JUMPER-HTTP-0005"
+    end = verdict(answers, running == "true", answers_next, killed == "true")
+    return end == "lives", f"{end}{f', at most {most:.0f} MiB' if most else ''}, answers {answers}, {warned} lines JUMPER-HTTP-0005"
 
 
 def main() -> int:
