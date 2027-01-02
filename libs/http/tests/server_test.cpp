@@ -166,7 +166,7 @@ void answers() {
     client.send("ok");
     CHECK_EQ(client.answer().body, "/askok");
     client.send(get("/big"));
-    CHECK_EQ(client.answer().body.size(), 30'000'000u);
+    CHECK_EQ(client.answer(60s).body.size(), 30'000'000u); // So much takes a while on a busy machine.
     client.send(get("/problem"));
     CHECK_EQ(client.answer().body, "{\"title\":\"Conflict\",\"status\":409,\"detail\":\"the order is closed\",\"instance\":\"/problem\"}");
     client.send(get("/last", "connection: close\r\n") + get("/never"));
@@ -452,7 +452,7 @@ void every_way_out_gives_the_body_back() {
         raw_client next(one.port);
         next.send(post("/a", 100) + letters(100));
         CHECK_EQ(next.answer().status, 200);
-        CHECK_EQ(slow.answer().body.size(), 30'000'000u); // It was still on its way.
+        CHECK_EQ(slow.answer(60s).body.size(), 30'000'000u); // It was still on its way.
     }
     { // 408, and the 503 of L5, which has no `retry-after`.
         raw_client half(one.port), late(one.port);
