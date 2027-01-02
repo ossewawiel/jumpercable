@@ -45,6 +45,7 @@
 #include <type_traits>
 #include <typeinfo>
 #include <utility>
+#include <vector>
 
 // A name in this header may be the same as a global name in the user's file. That is no fault, so the compiler stays quiet about it here.
 #if defined(_MSC_VER) && !defined(__clang__)
@@ -348,6 +349,15 @@ template <bool Asked, class C, class F> constexpr bool is_timed_step() noexcept 
     else return false;
 }
 
+// A check of a starter: a function from bound settings to faults. Nothing is built when it runs.
+struct check_row {
+    const need_row* settings; // The structs that the function reads, in its order.
+    std::size_t count;
+    std::vector<Fault> (*run)(const void* const* settings);
+    std::source_location at;
+    const void* image;
+};
+
 struct condition_row {
     enum class asks_kind : unsigned char { property, profile, present, missing, starter };
     asks_kind asks;
@@ -369,6 +379,7 @@ public:
     writer(rows& list, std::size_t starter) noexcept : list_(&list), starter_(starter) {}
     std::size_t component(const component_row& row);
     std::size_t settings(const settings_row& row);
+    std::size_t check(const check_row& row); // The number is one of the same kind as that of a component: `when` takes it.
     void gives(std::size_t row, type_id interface_type, void* (*cast)(void* object) noexcept);
     void tag(std::size_t row, type_id tag);
     void default_for(std::size_t row, type_id replaced_type);
@@ -605,6 +616,26 @@ private:
     std::size_t row_;
 };
 
+/// What `StarterRegistry::check` returns.
+class AddedCheck {
+public:
+    /// The check runs only when every condition holds, beside the conditions of the whole starter. It may ask anything
+    /// that a component of a starter may ask: `starter.check(...).when(jumper::missing<Meter>())`.
+    template <class... X> AddedCheck when(const X&... conditions) {
+        constexpr bool are_conditions = sizeof...(X) > 0 && (std::is_convertible_v<const X&, const Condition&> && ...);
+        static_assert(are_conditions, "jumper: .when(...) takes conditions: jumper::property(\"key\"), jumper::profile(\"name\"), "
+                                      "jumper::present<T>(), jumper::missing<T>() or jumper::starter(\"name\")");
+        if constexpr (are_conditions) (to_.when(row_, static_cast<const Condition&>(conditions).row()), ...);
+        return *this;
+    }
+
+    AddedCheck(detail::writer to, std::size_t row) noexcept : to_(to), row_(row) {} // For the registry.
+
+private:
+    detail::writer to_;
+    std::size_t row_;
+};
+
 namespace detail {
 
 // Shared by the two registries. One mistake gives one sentence, so each check waits for the ones before it.
@@ -655,6 +686,36 @@ template <class C, class F, bool... L, class... D> std::size_t add_made_componen
         return to.component({&identity<C>, needs, sizeof...(D),
                              [](void* const* found) { return construct_with<C, F>(found, lists<L...>{}, deps<D...>{}, std::index_sequence_for<D...>{}); },
                              [](void* object) noexcept { delete static_cast<C*>(object); }, at, &image_mark, find_collected<C, may_be_derived>()});
+    } else {
+        return 0;
+    }
+}
+template <class F, class... D, std::size_t... I> std::vector<Fault> run_check(const void* const* settings, deps<D...>, std::index_sequence<I...>) {
+    static_cast<void>(settings);
+    return F{}(*static_cast<const object_of<D>*>(settings[I])...);
+}
+template <bool Asked, class F, class... A> constexpr bool gives_faults() noexcept {
+    if constexpr (Asked) return std::is_same_v<std::invoke_result_t<F, A...>, std::vector<Fault>>;
+    else return false;
+}
+template <class F, bool... L, class... D> std::size_t add_check(writer& to, std::source_location at, lists<L...>, deps<D...>) {
+    constexpr bool are_plain = (plain<object_of<D>> && ...);
+    constexpr bool are_settings = sizeof...(D) > 0 && ((!is_all<D> && L) && ...);
+    constexpr bool is_free = std::is_empty_v<F> && std::is_default_constructible_v<F>;
+    constexpr bool is_callable = is_callable_with<are_plain && are_settings && is_free, F, const object_of<D>&...>();
+    constexpr bool fits = gives_faults<is_callable, F, const object_of<D>&...>();
+    static_assert(are_plain, "jumper: write plain types here, without &, * or const: jumper::deps<MailSettings>{}. The function still takes const T&");
+    static_assert(!are_plain || are_settings, "jumper: a check of a starter reads settings, and nothing else: name one struct or more with a field list in "
+                                              "jumper::deps<...>{}. No component is built when it runs. What needs a component belongs in a start "
+                                              "function: .on_start(&T::start)");
+    static_assert(!are_plain || !are_settings || is_free, "jumper: the function of a check is a lambda that captures nothing. What it reads comes from jumper::deps<...>{}");
+    static_assert(!are_plain || !are_settings || !is_free || fits,
+                  "jumper: the function of a check takes each listed settings struct as const T&, in the same order, and returns "
+                  "std::vector<jumper::Fault>: one fault for each thing that is wrong, and none when all is well");
+    if constexpr (fits) {
+        static constexpr need_row needs[] = {need<D>::row(true)..., need_row{}};
+        return to.check({needs, sizeof...(D), [](const void* const* found) { return run_check<F>(found, deps<D...>{}, std::index_sequence_for<D...>{}); }, at,
+                         &image_mark});
     } else {
         return 0;
     }
@@ -781,6 +842,27 @@ public:
         else return added;
     }
 
+    /// Adds a check of the starter's settings: what no rule of one field can say, such as two settings that must fit
+    /// together, or an address in a form that the starter does not read. The function is a lambda that captures
+    /// nothing. It takes each listed settings struct as `const T&`, and returns one jumper::Fault for each thing
+    /// that is wrong:
+    ///
+    ///     starter.check(jumper::deps<MailSettings>{}, [](const MailSettings& mail) { return mail_faults(mail); });
+    ///
+    ///   - It runs at the start, and in `--jumper-check` and `Application::check()`: after the settings are bound, and
+    ///     before any component is built (CLI-02). So it opens no port, no file and no connection, and it does not wait.
+    ///   - It runs only when the starter is on, and when each struct that it takes was bound without a fault. The
+    ///     faults of a field list come first and alone (CFG-05), and no check reads a struct that is half bound.
+    ///   - Its faults stand in the same report as the faults of the wiring (CTR-05), each as the function wrote it. A
+    ///     fault names the key in a detail, says what to set, and never holds the value of a secret field (CFG-07).
+    ///   - An exception that leaves the function is one fault with JUMPER-CTR-0009, and the other checks still run.
+    ///   - A starter may have several. They run in the order of their lines. `.when(...)` after it gives one a
+    ///     condition of its own.
+    template <class F, class... D, class Seen = detail::lists_of<D...>>
+    AddedCheck check(deps<D...> settings, F, std::source_location at = std::source_location::current()) {
+        return {to_, detail::add_check<F>(to_, at, Seen{}, settings)};
+    }
+
     /// The whole starter is on only when every condition holds. Without it, a starter is on when it is in the list in `main`.
     template <class... X> StarterRegistry& when(const X&... conditions) {
         constexpr bool are_conditions = sizeof...(X) > 0 && (std::is_convertible_v<const X&, const Condition&> && ...);
@@ -863,6 +945,9 @@ inline constexpr Code shared_library{"JUMPER-CTR-0007"};
 /// A constructor, or a function that makes a component, threw or returned no object (CTR-07). Details: `component` with
 /// its line.
 inline constexpr Code constructor_failed{"JUMPER-CTR-0008"};
+/// A check of a starter threw. Details: `starter`, `check` (the line of `starter.check`), and `said` with the text of
+/// the exception.
+inline constexpr Code check_failed{"JUMPER-CTR-0009"};
 } // namespace codes
 
 } // namespace jumper
