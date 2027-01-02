@@ -11,6 +11,7 @@ userver. This folder holds that service, its tests and the script that measures 
 | `axum/`, `userver/` | The two rivals |
 | `tools/` | One image with the load generator, the probe and what the tests need |
 | `measure.py`, `services.json` | Builds, starts, tests and measures every service |
+| `limits/` | The check of D-87: `python bench/limits/check.py` sends many large bodies at once to a container of 128 MiB. It takes about five minutes |
 
 ## 1. The service
 
