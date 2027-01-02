@@ -38,7 +38,7 @@ namespace {
 
 // Stands where the router of jumper-web stands.
 struct fake_handler final : inner::request_handler {
-    static inline std::atomic<int> began = 0, cancelled = 0;
+    static inline std::atomic<int> began = 0, cancelled = 0, held = 0;
     static inline std::atomic<bool> hold = false;
     explicit fake_handler(EventLoops& loops) : loops_(loops) {}
     void prepare(inner::request_state& request, inner::context_state& context) override { context.name = std::string(request.text(request.method)) + " " + request.path; }
@@ -49,6 +49,7 @@ struct fake_handler final : inner::request_handler {
             if (path == "/slow") co_await sleep_for(1h);
             if (path == "/soon") co_await sleep_for(300ms);
             if (path == "/held") co_await blocking([] {
+                ++held; // From here on nothing interrupts it.
                 while (hold) std::this_thread::sleep_for(1ms);
             });
         } catch (const Cancelled&) {
@@ -84,7 +85,7 @@ constexpr Starter server_only{"web", [](StarterRegistry& starter) {
 using settings = std::initializer_list<std::pair<std::string_view, std::string_view>>;
 struct program {
     explicit program(settings more = {}) : app(Config::of({{"logging.level.root", "off"}, {"server.port", "0"}, {"jumper.async.loops", "2"}}).with(more), starters::async, server_only) {
-        fake_handler::began = fake_handler::cancelled = 0;
+        fake_handler::began = fake_handler::cancelled = fake_handler::held = 0;
         app.start();
         port = app.component<HttpServer>().port();
     }
@@ -430,15 +431,15 @@ void a_body_counts_as_it_arrives() {
 }
 
 void every_way_out_gives_the_body_back() {
-    small_program one({ONE_HUNDRED, {"server.body-timeout", "300ms"}, {"server.request-timeout", "300ms"}, {"jumper.stop.timeout", "3s"}});
+    small_program one({ONE_HUNDRED, {"server.body-timeout", "1s"}, {"server.request-timeout", "1s"}, {"jumper.stop.timeout", "3s"}});
     { // A client that hangs up while plain code runs: the body is still there, so it still counts.
         fake_handler::hold = true;
         raw_client client(one.port);
         client.send(post("/held", 70) + letters(70));
         CHECK(one.holds(70));
-        CHECK(soon([] { return fake_handler::began == 1; }));
+        CHECK(soon([] { return fake_handler::held == 1; }));
         client.reset();
-        std::this_thread::sleep_for(500ms); // The time of the request is over too.
+        std::this_thread::sleep_for(1200ms); // The time of the request is over too.
         CHECK_EQ(one.bodies.held(), 70u);
         fake_handler::hold = false;
         CHECK(one.holds(0));
