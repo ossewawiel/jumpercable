@@ -86,13 +86,16 @@ wait longer, and its gain in memory is gone. A service whose handlers block for 
   wait up to 30 seconds for their 503. With a queue of 100, the 101st got its 503 at once.
   - *A limit of its own,* such as `jumper.async.plain.queue-timeout`, would give the 503 sooner. It is a new setting and new behaviour, and no
     run shows how long a request waits in the queue. **Not proposed now.** The second measurement should record the longest wait.
+- **A request in the queue holds its body.** The body counts for `server.max-total-request-body-size` (D-87) while it waits. 8MB over 1,000 places
+  is about 8 kB each. So with larger bodies that limit is full before the queue is, and the 503 comes from there.
 - **Health checks, and a question.** A health check runs on a thread of the plain pool, and does not wait in the queue (`ops.hpp`). The pool
   starts such a run only when a thread is free and nothing waits (`libs/async/src/pool.cpp`). So a steady backlog, also a short one, keeps
   every check from running. After `jumper.health.max-age`, 30 seconds, such a check answers `DOWN` with `no_thread`, and `/actuator/health`
-  with it. With a queue of 100 a backlog was short: the pool refused soon. With a queue of 1000 a service can answer every request, late, and
-  show `DOWN` for minutes. A platform that asks a group with such a check takes the pod out of traffic, or starts it again. **This record
-  changes nothing in `ops.hpp`.** The question for the owner: is that wanted for 0.1, or does a health check get a way past the queue? Nobody
-  measured how long a backlog lasts.
+  with it. `ops.hpp` says of this rule: "So a peak of load takes no pod out of traffic". The longer queue weakens that sentence. One peak of
+  1,000 requests of 1 s on 20 threads is a backlog of 50 seconds, against a `max-age` of 30. With a queue of 100 the same peak was worked off
+  in 5 seconds, and the rest was refused. A platform that asks a group with such a check takes the pod out of traffic, or starts it again.
+  **This record changes nothing in `ops.hpp`.** The question for the owner: is that wanted for 0.1, or does a health check get a way past
+  the queue? Nobody measured how long a backlog lasts.
 - **The memory no longer has one number.** A service on 10 CPUs has the 200 threads of today, and their memory. The measurement of STOP-1 runs on
   one CPU, so it sees 20.
 

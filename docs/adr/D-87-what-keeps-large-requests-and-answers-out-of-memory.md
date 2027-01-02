@@ -19,7 +19,7 @@ can take the memory of a small container:
 
 | | Setting | Default | One over | Counted where |
 |---|---|---|---|---|
-| L8, new | `server.max-total-request-body-size` | 8MB | 503 with `retry-after: 1` for what does not fit | All bodies that the server holds at one moment, in bytes as they arrive, and 64 bytes for each item of a list that the library reads |
+| L8, new | `server.max-total-request-body-size` | 8MB | 503 with `retry-after: 1` for a body that does not fit | All bodies that the server holds at one moment, in bytes as they arrive |
 | L3, a second number | `server.max-json-list-items` | 10000 | 400 | The items of all lists in one body. `JsonLimits::list_items` for a caller of `from_json` |
 | New | `jumper.datasource.max-answer-size` | 10MB | The call throws JUMPER-SQL-0018, and the connection is dropped | The answer to one statement, in bytes, as the driver counts it |
 | No setting | | 8MB | The span is dropped and counted, as `queue_full` | The texts of the attributes of all spans that wait |
@@ -40,7 +40,11 @@ None can be switched off, as the owner decided for every limit of the server (D-
 - **Until when.** Until the work of the request has ended and the server has let go of the body. The first form said "until the request is
   answered or its connection closes". That was too early when a client hung up while a plain handler still held the body, and too late while
   a client read the answer slowly.
-- **The items of a list count too: 64 bytes each.** This is the small repair for the hole of section 6, point 1. Section 6 weighs it.
+- **A body that is refused, or that breaks off,** stops counting at that moment. What the server then drops does not count.
+- **The items of a list do not count for L8.** L8 counts bytes of bodies and nothing else. Section 6, point 1, has the hole that this leaves,
+  and the option that is not proposed.
+- **A request that waits in the queue of the plain pool holds its body,** and the body counts. 8MB over the 1,000 places of D-85 is about 8 kB
+  each. So with larger bodies L8 is full before the queue is.
 - **What the client gets: 503, with `retry-after: 1`.** The request is sound, and the same request fits a moment later. 413 would say that the
   body is too large, and a client does not send such a request again. 429 is about one caller. The 503 of `server.request-timeout` looks the
   same and means another thing: its work may have been done, so it has no `retry-after`. The header is how a client tells the two apart.
@@ -61,7 +65,8 @@ None can be switched off, as the owner decided for every limit of the server (D-
   one that was let in and is half read: several honest uploads that began together can lose to each other. Requests without a body go on.
   So the attack now costs 8 MB of traffic for each 30 seconds, and no longer a few header lines. The limit turns the end of the process into
   refusals. A limit for each caller belongs to a proxy, or to a later record.
-- **A value smaller than `server.max-request-body-size`** is refused at the start: no body of the allowed size could ever fit.
+- **A value smaller than `server.max-request-body-size`** is refused at the start: no body of the allowed size could ever fit. With that rule a
+  body of the size that L2 allows always fits in a server that holds no other body.
 
 ## 3. The items of lists (row 28)
 
@@ -153,8 +158,8 @@ So each load of the check fits, with room to spare. **These sums are calculation
 
 What does not add up, and the owner should know it:
 
-1. **Many small bodies, each with a full list.** 10,000 `{}` are 30 kB, and the reader builds 10,000 items from them: 40 bytes for each byte of
-   the body, with an item of 100 bytes. The limit of items bounds one body, and not all of them. Without a repair:
+1. **Many small bodies, each with a full list. This hole stays open.** 10,000 `{}` are 30 kB, and the reader builds 10,000 items from them: 40
+   bytes for each byte of the body, with an item of 100 bytes. The limit of items bounds one body, and not all of them. L8 counts the 30 kB.
 
    | The handler | How many bodies are read at one moment | The sum with an item of 100 bytes. Calculated |
    |---|---|---|
@@ -163,15 +168,17 @@ What does not add up, and the owner should know it:
    | Plain, 10 CPUs and more | 200 | about 240 MB |
    | Awaiting, on a route without a login | About 280, which is 8 MB of such bodies | about 335 MB |
 
-   **The small repair, which the words of section 7 have:** each item of a list that the library reads for a handler counts 64 bytes for L8.
-   Such a body then counts 30 kB and 640 kB. 8 MB hold 12 of them, and 12 x 10,000 items of 120 bytes are about 14 MB, for a plain handler and
-   for an awaiting one, on any number of CPUs. It needs nothing from `describe.hpp`: the number is fixed. Its price: an honest list counts
-   too. A body with 10,000 numbers counts 640 kB beyond its bytes, so 12 such requests fill the server, and the 13th gets 503 with
-   `retry-after`. And the refusal can come after the middleware ran, which no other refusal of the server does. **Not built and not measured.**
-   If the owner does not want it, two sentences go from `http.hpp` (the one in L8 that begins "Each item of a list", and the exception before
-   S1), and the table above stays true.
-2. **A large item.** The fixed 64 bytes do not know the size of the struct. An item of 1 kB takes 12 x 10,000 x 1 kB, about 120 MB, with the
-   repair. A count of the real size needs that size in the tables of a field list, which `describe.hpp` does not hold. Not proposed.
+   So 8 MB of traffic can end a service of 128 MiB that has an awaiting handler with a list on an open route. The check of #24 does not have
+   this load.
+
+   **An option, not proposed until the check of #24 and the load of many small bodies are measured:** each item of a list that the library
+   reads for a handler counts a fixed number of bytes for L8, such as 64. Such a body then counts 30 kB and 640 kB, 8 MB hold 12 of them, and
+   the sum is about 14 MB for every kind of handler. Its price: an honest body with 10,000 numbers counts 640 kB beyond its bytes. L8 then
+   counts more than bodies, so a body of the size that L2 allows no longer always fits. And the refusal can come after the middleware ran,
+   which no other refusal of the server does. The first form of this repair had it in `http.hpp`. It is out again: nobody built it, and
+   nobody measured it.
+2. **A large item.** The sums grow with the size of the struct in the list. An item of 1 kB takes ten times the figures above. A count of the
+   real size needs that size in the tables of a field list, which `describe.hpp` does not hold. Not proposed.
 3. **Ten large answers at once:** section 4.
 4. **A batch of spans on its way.** The 8 MB of section 5 are for the spans that wait. A batch that was taken from the queue is held until it
    is sent, and once more in the form that goes over the wire. So telemetry can hold the waiting 8 MB, a batch of up to 8 MB and its copy:
@@ -187,13 +194,13 @@ G2. This record does not build it. It makes the four known ways to end a small s
 
 | # | Header | The words now | The exact words | The reason | The price |
 |---|---|---|---|---|---|
-| 1 | `http.hpp`, a new limit after L7 | | "L8. `server.max-total-request-body-size`, 8MB: the bodies of all requests that the server holds at one moment, together, in bytes after the chunks are joined. A body counts byte by byte as it arrives, with a `content-length` or in chunks. A chunk counts by the bytes that it carries, and not by its size line. Each item of a list that the library reads for a handler (L3) counts 64 bytes more: an item is kept with the size of its type, whatever the body gave for it. All of this counts until the work of the request has ended and the server has let go of the body. So it still counts after the client hung up, while a plain handler runs on, and it no longer counts while a client reads the answer. What does not fit in what is left: 503, with `retry-after: 1`. The server answers before it reads a body whose `content-length` is larger than what is left at that moment. L2 is looked at first, so a body over both limits gets 413. The request is sound and the server is full, so a client may send it again. The 503 of L5 has no `retry-after`: its work may have been done. A request without a body always fits. The server logs a warning with JUMPER-HTTP-0005 when it begins to refuse, and then at most one every 10 seconds. A value smaller than L2 is refused at the start. What the limit does not do: a caller who sends 8MB, and holds back the last byte of each body, keeps the limit full for `server.body-timeout`. In that time every other body is refused, also one that was let in and is half read. And the limit counts the bodies, and not the copies that a program makes of them: a text that goes from a body into a field and on to a database is held several times while its handler runs." | Issue #24, section 2 | Honest requests get 503 while the server is full. One caller can fill it for 8 MB of traffic. A list counts beyond its bytes |
+| 1 | `http.hpp`, a new limit after L7 | | "L8. `server.max-total-request-body-size`, 8MB: the bodies of all requests that the server holds at one moment, together, in bytes after the chunks are joined. A body counts byte by byte as it arrives, with a `content-length` or in chunks. A chunk counts by the bytes that it carries, and not by its size line. A body counts until the work of the request has ended and the server has let go of the body. So it still counts after the client hung up, while a plain handler runs on, and it no longer counts while a client reads the answer. A body that is refused, or that breaks off, stops counting at that moment, and what the server then drops does not count. What does not fit in what is left: 503, with `retry-after: 1`. The server answers before it reads a body whose `content-length` is larger than what is left at that moment. L2 is looked at first, so a body over both limits gets 413. The request is sound and the server is full, so a client may send it again. The 503 of L5 has no `retry-after`: its work may have been done. A request without a body always fits. The server logs a warning with JUMPER-HTTP-0005 when it begins to refuse, and then at most one every 10 seconds. A value smaller than L2 is refused at the start. So a body of the size that L2 allows always fits in a server that holds no other body. What the limit does not do: a caller who sends 8MB, and holds back the last byte of each body, keeps the limit full for `server.body-timeout`. In that time every other body is refused, also one that was let in and is half read. And the limit counts the bodies, and not the copies that a program makes of them: a text that goes from a body into a field and on to a database is held several times while its handler runs." | Issue #24, section 2 | Honest requests get 503 while the server is full. One caller can fill it for 8 MB of traffic |
 | 2 | `http.hpp`, L7, the last sentence | "Each connection may hold one body of L2 before any login runs: 8 GB by default." | "Each connection may hold one body of L2 before any login runs, and L8 limits those bodies together." | With L8 the 8 GB are no longer true | None |
 | 3 | `http.hpp`, L3 | "`server.max-json-nesting`, 1000: for a body that the library reads for a handler, when it reads it, which is after the middleware. One more: 400. A handler that calls `jumper::from_json` itself passes its own `jumper::JsonLimits`, which is 1000 too unless it says otherwise." | "`server.max-json-nesting`, 1000, and `server.max-json-list-items`, 10000: for a body that the library reads for a handler, when it reads it, which is after the middleware. One more of either: 400. A handler that calls `jumper::from_json` itself passes its own `jumper::JsonLimits`, which has the same two numbers unless it says otherwise." | Row 28 | A body with more than 10,000 items gets 400 until the number is set |
-| 4 | `http.hpp`, the sentence before S1, and the codes | "What the rules S1 to S7 and the limits L1, L2 and L4 refuse is refused before any code of the application runs." | "What the rules S1 to S7 and the limits L1, L2, L4 and L8 refuse is refused before any code of the application runs. There is one exception: L8 counts the items of a list when the library reads a body for a handler, which is after the middleware." And a code: "`bodies_over_limit{"JUMPER-HTTP-0005"}`: The bodies of the requests together are over `server.max-total-request-body-size`, and the server answers 503 to what does not fit. It is a warning in the log, and no call throws it. Details: `limit`, `held` (what the server counted at that moment, in bytes) and `refused` (the requests that it refused since the line before)." | What the log says | One refusal of the server can now come after the middleware |
+| 4 | `http.hpp`, the sentence before S1, and the codes | "the limits L1, L2 and L4 refuse" | "the limits L1, L2, L4 and L8 refuse". And a code: "`bodies_over_limit{"JUMPER-HTTP-0005"}`: The bodies of the requests together are over `server.max-total-request-body-size`, and the server answers 503 to a body that does not fit. It is a warning in the log, and no call throws it. Details: `limit`, `held` (the bytes of the bodies that the server held at that moment) and `refused` (the requests that it refused since the line before)." | What the log says | None |
 | 5 | `json.hpp`, `JsonLimits`, rule 2 and the codes | "A value may sit inside `JsonLimits::nesting` lists and objects, and one more is refused." | The rule: "A value may sit inside `JsonLimits::nesting` lists and objects, and one more is refused. The lists of one text may hold `JsonLimits::list_items` items together, and one more is refused. `Json::parse` counts each member of an object as an item too, because it keeps every member." The field: "`std::size_t list_items = 10000;` How many items the lists of one text may hold together. `[[1,2],[3]]` has five: two lists and three numbers. One more than this is refused, when the reader comes to it. A list that no field has counts too: the limit is one of the text, and not of the struct. The members of an object do not count in `from_json`: a struct has a fixed number of fields, and a member that no field has is not kept. `Json::parse` keeps every member, so there each member counts as an item." With three sentences on why it is there, and one on its price: "It holds for every text that is read, also for the answer of another service: `jumper::HttpClient` takes an answer of 10MB, and `from_json` refuses a list of more than 10,000 items in it until the caller passes a larger number." The code: "`too_many_items{"JUMPER-JSON-0007"}`: The lists of the text hold more items than `JsonLimits::list_items`. Details: `limit`." | Row 28 | A caller of `from_json` who reads a long list, from a file of his own or from another service, sets the field |
 | 6 | `driver.hpp`, "What every driver promises", a new line. Also `SqlAddress::max_answer_size` and `SqlFailure::Kind::answer_too_large` | | "A driver keeps an answer within `SqlAddress::max_answer_size`. It counts while it reads: the bytes of each value as it arrived, some bytes for each row, and some for each column of each row, a null too. So a row without a value and a column without a byte count as the memory that they take. When the count is over the limit it reads no further, and answers with a failure of the kind `answer_too_large`, with `answered` as false and `after` as `lost`: the rest of the answer is still on the connection. Its header says what a row and a column cost, how far an answer can pass the limit before the driver looks, and what it cannot limit." The field: "`jumper.datasource.max-answer-size`, in bytes: the most that one answer of a session may hold, for every session that is opened with this address. 0: the pool gave no limit, and the driver keeps none." | Row 15 | A driver from outside must count. One that does not has no limit, and nothing tells its user |
-| 7 | `postgres.hpp`, "What the driver does for the pool", a new line | | "An answer is counted against `jumper.datasource.max-answer-size` after every 16 rows: the bytes of each value as PostgreSQL sent it, 24 bytes for each row, and 64 bytes for each column of each row, a null too. So a row of 10 columns with 200 bytes of values counts 864 bytes, and 10MB holds about 12,000 such rows. An answer can pass the limit by 15 rows. One row has no limit: PostgreSQL's client library hands a row over whole, and one value can have 1 GB. Keep such a value out with a rule of the table, or read it in parts with `substring`." | Row 15, and its second sentence about one huge row | The default holds fewer rows than its name suggests: section 4 |
+| 7 | `postgres.hpp`, "What the driver does for the pool", a new line | | "An answer is counted against `jumper.datasource.max-answer-size` after every 16 rows: the bytes of each value as PostgreSQL sent it, 24 bytes for each row, and 64 bytes for each column of each row, a null too. So a row of 10 columns with 200 bytes of values counts 864 bytes, and 10MB holds about 12,000 such rows. An answer can pass the limit by 15 rows. So 16 rows of 8 MB take 128 MB before the first count. One row has no limit: PostgreSQL's client library hands a row over whole, and one value can have 1 GB. Keep such a value out with a rule of the table, or read it in parts with `substring`." | Row 15, and its second sentence about one huge row | The default holds fewer rows than its name suggests: section 4. 16 large rows pass before the first count |
 | 8 | `sql.hpp`, the settings of the pool, a new line, and a code | | "`jumper.datasource.max-answer-size`, 10MB, and at least 1KB: the most that the answer to one statement may hold, as the driver counts it: its header says how. 0.1 reads an answer whole, so without a limit one statement can take the memory of the process. A larger answer throws JUMPER-SQL-0018, and the pool drops that connection. The limit is for each statement: every connection of the pool can hold one such answer at the same moment, and the rows that a call builds from it come on top. Spring Boot has no such setting. Write `limit` in a statement whose answer grows with the table." The code: "`answer_too_large{"JUMPER-SQL-0018"}`", with `answered` as `no` and the detail `limit` | Row 15 | A statement with a large answer fails until the setting is raised |
 | 9 | `telemetry.hpp`, at `otel.bsp.max.queue.size` | "the spans that wait. A span that finds the queue full is dropped at once and counted." | "the spans that wait. The texts of their attributes take at most 8MB together, whatever this setting says: 2,048 spans with 128 texts of 1024 bytes each would take 256MB. A span that finds the queue full, by either count, is dropped at once and counted, as `queue_full`." | Row 23 | A service with long texts in its spans loses spans sooner than the count says. The counter shows it |
 
@@ -232,7 +239,8 @@ Nothing says that the service lives. Two ways to close that, and **neither is wr
 
 - **A new WEB-12, recommended:** "The server holds at most `server.max-total-request-body-size` of request bodies at one moment. What does not
   fit is refused with 503, and the next request is answered." Its test is the check of issue #24. The first form of this record said that
-  requests "cannot end the service by their size". Section 6 shows that this is false: a large item, ten answers and a mix remain. So the
+  requests "cannot end the service by their size". Section 6 shows that this is false: many small bodies with full lists, a large item, ten
+  answers and a mix remain. So the
   contract now says what the limit counts, and no more.
 - Or add "the bodies of all requests together" to the list of WEB-07. Then the test of WEB-07 grows, and "one unit over" needs a load of many
   requests to show.
@@ -242,8 +250,9 @@ failure of the database, which this is not.
 
 ## 9. Not built yet
 
-- `server.max-total-request-body-size`, the 503 with `retry-after`, the count as the bytes arrive, the 64 bytes for an item, and the log line.
-  The server of the slice holds every body.
+- `server.max-total-request-body-size`, the 503 with `retry-after`, the count as the bytes arrive, and the log line. The server of the slice
+  holds every body. These are words without a build. If the build or the second measurement disagrees with one of them, that part comes back to
+  the owner.
 - `server.max-json-list-items` and `JsonLimits::list_items`. The reader of the slice counts no items. Until it does, the test of the example
   `raise-a-limit-for-a-large-request.cpp` would fail: the examples are type-checked and do not run.
 - `jumper.datasource.max-answer-size`. The driver of the slice has a fixed 64 MB, reports `statement_refused`, and does not read
@@ -257,7 +266,8 @@ failure of the database, which this is not.
 - **The cost if we are wrong.** A default that is too small shows as 503, 400 or a failed statement with a code that names its setting. A
   default that is too large shows as the end of the process, which is today's state.
 - **What would reopen it.** A run of the check of #24 that does not pass with these numbers. The loads of section 6, points 1 and 2. A
-  measurement of the 64 bytes for an item, or of `retry-after: 1`. CN-09, when it is
+  measurement of `retry-after: 1`. A run with many small bodies that each hold a full list: then the option of section 6, point 1. CN-09, when it
+  is
   built: the fixed 8MB can then follow the memory.
 - **Rows for the map.** Section 7 of `01-spring-map.md`: four rows.
 - **Where it shows.** `libs/http/include/jumper/http/http.hpp`, `libs/json/include/jumper/json/json.hpp`,
