@@ -1,6 +1,6 @@
 # D-88. How does a starter check its settings before anything is built?
 
-Proposed 2027-01-02 by the designer of issue #26. Nothing here is decided: only the owner closes it, and the header that it changes is signed (D-09).
+Proposed 2027-01-02 by the designer of issue #26. Nothing here is decided: only the owner closes it, and the three headers that it changes are signed (D-09).
 This is row 14 of `docs/releases/0.1/thin-slice.md`, section 2.
 
 - **The question.** Five signed headers promise that `--jumper-check` finds a fault in the settings of a starter without building a component:
@@ -58,7 +58,8 @@ This is row 14 of `docs/releases/0.1/thin-slice.md`, section 2.
 
 ## 4. The exact words
 
-All in `container.hpp`. One sentence is added at `jumper::present`, and a few words at JUMPER-CTR-0001. Nothing else that stands there today changes.
+All in `container.hpp`, but for one sentence each in `sql.hpp` and `driver.hpp`, which section 5 has. In `container.hpp` one sentence is added at
+`jumper::present`, and a few words at JUMPER-CTR-0001. Nothing else that stands there today changes.
 
 | # | Where | The exact words | The reason | The price |
 |---|---|---|---|---|

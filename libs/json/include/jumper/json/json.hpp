@@ -312,7 +312,8 @@ inline constexpr Code missing_member{"JUMPER-JSON-0004"};
 inline constexpr Code nested_too_deep{"JUMPER-JSON-0005"};
 /// What `from_json` and `Json::parse` return. Its faults are the codes above, and JUMPER-JSON-0007.
 inline constexpr Code json_refused{"JUMPER-JSON-0006"};
-/// The lists of the text hold more items than `JsonLimits::list_items`. Details: `limit`.
+/// The lists of the text hold more items than `JsonLimits::list_items`. For `Json::parse` the members of objects count
+/// too. Details: `limit`.
 inline constexpr Code too_many_items{"JUMPER-JSON-0007"};
 } // namespace codes
 

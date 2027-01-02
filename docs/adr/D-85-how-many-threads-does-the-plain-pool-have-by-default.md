@@ -7,7 +7,8 @@ The figures are in `docs/releases/0.1/thin-slice.md`, section 8, cited here as T
   these numbers a proposal until the first measurements. The measurements are there.
 - **What the numbers cost.** A thread that has run once keeps its memory until the stop. Each costs about 72 kB of the share and 96 to 112 kB of
   the peak (TS, "Where the memory goes"). A burst of requests makes the threads, and they stay.
-- **What the queue of 100 costs.** At 1,000 requests a second, 200 threads and 100 places are full after 300 ms. Every request after that gets 503.
+- **What the queue of 100 costs.** When the database stops, at 1,000 requests a second, 200 threads and 100 places are full after about 300 ms.
+  Every request after that gets 503 until the database goes on.
 
 ## 1. What was measured
 
@@ -89,13 +90,14 @@ wait longer, and its gain in memory is gone. A service whose handlers block for 
 - **A request in the queue holds its body.** The body counts for `server.max-total-request-body-size` (D-87) while it waits. 8MB over 1,000 places
   is about 8 kB each. So with larger bodies that limit is full before the queue is, and the 503 comes from there.
 - **Health checks, and a question.** A health check runs on a thread of the plain pool, and does not wait in the queue (`ops.hpp`). The pool
-  starts such a run only when a thread is free and nothing waits (`libs/async/src/pool.cpp`). So a steady backlog, also a short one, keeps
-  every check from running. After `jumper.health.max-age`, 30 seconds, such a check answers `DOWN` with `no_thread`, and `/actuator/health`
-  with it. `ops.hpp` says of this rule: "So a peak of load takes no pod out of traffic". The longer queue weakens that sentence. One peak of
-  1,000 requests of 1 s on 20 threads is a backlog of 50 seconds, against a `max-age` of 30. With a queue of 100 the same peak was worked off
-  in 5 seconds, and the rest was refused. A platform that asks a group with such a check takes the pod out of traffic, or starts it again.
-  **This record changes nothing in `ops.hpp`.** The question for the owner: is that wanted for 0.1, or does a health check get a way past
-  the queue? Nobody measured how long a backlog lasts.
+  starts such a run only when a thread is free and nothing waits (`libs/async/src/pool.cpp`). So a steady backlog, also a short one, keeps every
+  check from running. After `jumper.health.max-age`, 30 seconds, such a check answers `DOWN` with `no_thread`, and `/actuator/health` with it.
+  `ops.hpp` says of this rule: "So a peak of load takes no pod out of traffic". The longer queue weakens that sentence. One peak of 1,000
+  requests of 1 s on 20 threads is a backlog of about 30 seconds: about 600 run, and the others end with 503 at `server.request-timeout`. That is
+  as long as `max-age`. Today's 200 threads and 100 places take 300 of them, work those off in 2 seconds, and refuse 700. A calculation, and no
+  run. A platform that asks a group with such a check takes the pod out of traffic, or starts it again. **This record changes nothing in
+  `ops.hpp`.** The question for the owner: is that wanted for 0.1, or does a health check get a way past the queue? Nobody measured how long a
+  backlog lasts.
 - **The memory no longer has one number.** A service on 10 CPUs has the 200 threads of today, and their memory. The measurement of STOP-1 runs on
   one CPU, so it sees 20.
 
