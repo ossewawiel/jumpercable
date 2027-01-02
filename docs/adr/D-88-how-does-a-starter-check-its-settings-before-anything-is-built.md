@@ -103,6 +103,8 @@ Still open:
   type-checked and cannot run.
 - The starter `ops` finds the name of a health check that nobody has at the start only: the checks are components. The fault "`metrics`
   without the starter `telemetry`" is not built, because the slice has no endpoint `metrics`.
+- The starter `postgres` checks the address without a condition. A program that lists this starter and puts a driver of its own in the place of
+  `SqlDriver` is refused when the address is none of PostgreSQL. The contract has `.when(jumper::present<C>())` for that, which the slice refuses.
 - The address of a driver from outside is checked at the start, by `SqlDriver::check` (section 3).
 
 ## 6. The rest

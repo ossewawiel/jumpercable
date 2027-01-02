@@ -305,7 +305,8 @@ What the build found out about the words of section 7:
   first, so a body whose `content-length` is over both limits gets 413. A body in chunks gets the answer of the limit that it passes first."
 - A program that sets `server.max-request-body-size` above 8MB, and nothing else, does not start: the other limit keeps its default. The fault names
   both settings. It has JUMPER-CFG-0003 without the detail `source`, because the server does not know where a value came from.
-- That fault comes when the server is built. `Application::check()` does not find it until `starter.check` of D-88 is built.
+- That fault comes when the server is built. `Application::check()` does not find it yet: `starter.check` of D-88 is built (#30),
+  and the starter of the server does not use it.
 - The log line comes with a refusal. So the refusals after the last line of a burst are counted in the first line of the next burst, however late.
 - The slice has no `jumper::TestClock`. The 10 seconds read the clock of the application, and the test gives the times to that part by hand.
 
