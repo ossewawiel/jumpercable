@@ -27,19 +27,19 @@ owner decides.
 | STOP-2, agents build on it equally well | **Not measured** | **Not measured** | Open |
 
 - **By the medians of the full run, STOP-1 does not strike.** In the first look both memory figures were over the limit.
-- **One of the ten runs of the slice refused 1,397 of its 60,000 requests with 503.** No run of Axum or userver failed a request. The script counts a
-  failed request as a problem, so the full run ended with code 1. A pause of the database gives the same picture at will: section 8, "When the
-  database stops for a moment".
-- What moves the memory, and what refuses, is the signed default of 200 plain threads and 100 places (row 21). Each thread that a burst makes
-  costs about 100 kB of the peak and 72 kB of the share, and stays. The end of section 8 shows where that goes.
-- A variant with 20 plain threads and a queue of 1000 had 1.10 times the peak and 1.26 times the share of Axum in the first look. It lost no request in a
-  pause of 500 ms, where the default refused about 235 of 12,000. It is not the default, and no figure of it stands for the default. It did not
-  take part in the full run.
+- **One of the ten runs of the slice refused 1,397 of its 60,000 requests with 503.** No run of Axum or userver failed a request. The script
+  counts a failed request as a problem, so the full run ended with code 1. A pause of the database gives refusals of the same kind at will:
+  section 8, "When the database stops for a moment". What held up that run is not known.
+- What refuses is the signed default of 200 plain threads and 100 places (row 21). By the first look it also moves the memory. Each thread
+  that a burst makes costs about 100 kB of the peak and 72 kB of the share, and stays. The end of section 8 shows where that goes.
+- A variant with 20 plain threads and a queue of 1000 had 1.10 times the peak and 1.26 times the share of Axum in the first look. It lost no
+  request in a pause of 500 ms, where the default refused about 235 of 12,000, and 20, 0 and 10 in a pause of 1,000 ms, where the default
+  refused about 730. It is not the default, and no figure of it stands for the default. It did not take part in the full run.
 - Two changes would each save about 16 percent of the CPU: rows 12 and 27. Together they were not measured.
 - The design held. No public header was changed in four stages. The slice went around a header in three places (rows 2, 3 and 4).
-- The figures of the first look belong to the images before the first review. The review found 17 faults in the behaviour, and our tests had found none of them
-  (section 9). They are repaired, and those repairs moved no figure. On a quieter PC the repaired service had 1.74 times the peak, 1.61 times
-  the share and 1.34 times the CPU of Axum (end of section 8).
+- The figures of the first look belong to the images before the first review. The review found 17 faults in the behaviour, and our tests had
+  found none of them (section 9). They are repaired, and those repairs moved no figure. On a quieter PC the repaired service had 1.74 times
+  the peak, 1.61 times the share and 1.34 times the CPU of Axum (end of section 8).
 - A second review found more, in the repairs too. The full run measured the slice with all repairs, at 370001a.
 - **25 requests with a name of 1 MB, sent at once and without a token, still end the process in its container of 128 MiB.** "What stays open"
   in section 9 has the figures.
@@ -61,15 +61,17 @@ owner decides.
 
 ### What held in stage 2
 
-- `sql.hpp`, `driver.hpp`, `postgres.hpp` and `ops.hpp` kept their signed text. A pool, a driver on libpq and the health endpoints fit under them.
+- `sql.hpp`, `driver.hpp`, `postgres.hpp` and `ops.hpp` kept their signed text. A pool, a driver on libpq and the health endpoints fit under
+  them.
 - The contract between the pool and a driver (D-72) works. The pool never reads the state of a transaction from a text, and it knew it after each
   statement of the tests.
-- `give_up` on a connection of its own works with libpq 17 without blocking a loop. 20 statements were given up in a row on one connection, and none
-  of the cancel requests hit a later statement.
+- `give_up` on a connection of its own works with libpq 17 without blocking a loop. 20 statements were given up in a row on one connection,
+  and none of the cancel requests hit a later statement.
 - The transaction of the reference service is `begin`, four statements and `commit` on a kept connection (D-71). Six writers on one fruit,
   five rounds, gave 30 answers with 200 and one of the six lists each time.
 - A failed insert leaves the old prices, because the kept connection goes back without a `commit` and the pool sends `rollback`.
-- While the database is paused, readiness answers 503 after 0.80 s, and liveness answers at once. When the database goes on, the next probe is 200.
+- While the database is paused, readiness answers 503 after 0.80 s, and liveness answers at once. When the database goes on, the next probe
+  is 200.
 - The values travel beside the text (D-68). Seven texts that try to be SQL came back as they went in.
 - On Linux, `bench/tests/acceptance.py --public-only` passes with 34 checks, and `--database-down` with 2. The 15 checks for `PUT` pass with
   the token left out. A script that is not in the repository ran them. The checks of the token and the traces wait for stage 3.
@@ -78,8 +80,8 @@ owner decides.
 
 - `telemetry.hpp` kept its signed text. The spans, the sampler, the batches and the last send fit under it.
 - A span is a context (D-75). So `Span::current()` finds it on whichever thread the work goes on, also in `jumper::blocking`.
-- The stop order of D-43 gives the last send its place by itself. The exporter belongs to the phase `infrastructure`, so it stops after the server and
-  the pool, and the spans of requests that the stop cancelled still leave.
+- The stop order of D-43 gives the last send its place by itself. The exporter belongs to the phase `infrastructure`, so it stops after the
+  server and the pool, and the spans of requests that the stop cancelled still leave.
 - `jumper::Middleware` carries a login. It sees the name of the route before anybody reads the body, so 401 comes before 400.
 - `jumper-web` and `jumper-http` know nothing of `jumper-telemetry`. The server has a small inner list of observers, and telemetry is one.
 - `jumper::from_json` reads the claims of a token. A struct that lacks a member skips it, and a number in a text is no number.
@@ -87,7 +89,7 @@ owner decides.
 ### What held in stage 4
 
 - The three services pass the tests of `bench/` in the run that was measured, and none refused a request at 1,000 per second on a PC with little
-  other work.
+  other work. In the full run, one run of ten did (section 8).
 - The image is 0.83 times that of Axum, and the memory before the load is the same.
 - The start is as fast as that of Axum: 199 ms against 188 ms, and about 173 ms of both are Docker.
 - The contract between the pool and a driver holds when the driver runs on another thread. The copy of experiment A needed no change in the
@@ -108,7 +110,7 @@ it. Stage 4 measured the rows 12 and 21, and added row 27. The review added the 
 
 | Row | Stage | Header | What was needed | Smallest change | What the slice does |
 |---|---|---|---|---|---|
-| 21 | 3 | `async.hpp`, `jumper.async.plain.threads`, 200, and D-30 | STOP-1 allows 1.5 times the memory of Axum. A burst of requests makes up to 200 plain threads, and they stay. The service is then at 2.2 times the peak and 1.8 times the share. See section 8 | A default that follows the CPU limit, with a longer queue. For example 20 threads for each CPU, 200 at most, and a queue of 1000. The header calls its numbers a proposal until the first measurements. The owner decides | The default of the header |
+| 21 | 3 | `async.hpp`, `jumper.async.plain.threads`, 200, and D-30 | STOP-1 allows 1.5 times the memory of Axum. A burst of requests makes up to 200 plain threads, and they stay. The service was at 2.2 times the peak and 1.8 times the share in the first look, and at 1.34 and 1.39 in the full run. See section 8 | A default that follows the CPU limit, with a longer queue. For example 20 threads for each CPU, 200 at most, and a queue of 1000. The header calls its numbers a proposal until the first measurements. The owner decides | The default of the header |
 | 12 | 2 | `postgres.hpp`, "What the driver does for the pool", and `driver.hpp`, `reset` | The reference service prepares each statement once for each connection. A session goes back with `discard all`, and PostgreSQL then forgets every prepared statement. So after each kept connection the next requests prepare again | In `postgres.hpp`: the parts of `discard all` without `deallocate all` and `discard plans`, sent as one text. In `driver.hpp`: "a driver may keep what it has prepared" | `discard all`, as the header says. It costs a `PUT` about 1.5 ms and the read after it about 0.5 ms. It also costs 16 percent of the CPU of the whole load. See "What preparing again costs" and experiment B in section 8 |
 | 27 | 4 | `driver.hpp`, "It calls every function of one session on one event loop", and D-72 | A plain thread that sends a statement wakes a loop, and the loop wakes the thread. That costs 17 percent of the CPU | "The functions of one session never run at the same moment. They may run on the thread of the caller", and a form of the wait that needs no loop | The loop does it, as the header says. See experiment A in section 8 |
 | 1 | 1 | `json.hpp`, "What is written" | A field that is null, or a text or a list that is empty, is left out of the answer. The reference service asks for that (`bench/README.md`, section 1). The writer always writes `null`, `""` and `[]` | A mark `omit_empty` for a field in `describe.hpp`, and a line about it in `json.hpp` | The service has a struct for each of the four forms of a fruit. See "What the missing mark costs" |
@@ -206,13 +208,13 @@ libpq has a build of its own for each system. The slice does not run it. CMake c
 headers of ours, 103 lines, in place of what `configure` writes. It has no TLS, no Kerberos and no LDAP. Before a version change, the list
 of the files and the values must be checked again.
 
-Each archive is pinned to its version and its SHA-256 in `cmake/JumperDependencies.cmake`. `NOTICE` names all three. An image must carry the text of
-the MIT licence: the image of stage 3 has it, with the others, in `/usr/share/doc/fruits`.
+Each archive is pinned to its version and its SHA-256 in `cmake/JumperDependencies.cmake`. `NOTICE` names all three. An image must carry the
+text of the MIT licence: the image of stage 3 has it, with the others, in `/usr/share/doc/fruits`.
 
-Ten files of PostgreSQL that the build compiles have terms of their own, and its `COPYRIGHT` leaves them out. The review found that. `NOTICE` names
-them now, two of them for Windows alone, and the image has the text of each in `postgresql-parts.txt`. The build of the image fails when one
-is missing. Every file of Asio and libyaml that the build compiles has the licence of its archive. The base of the image has the licence of
-OpenSSL, in `/usr/share/doc/libssl3t64` and `/usr/share/common-licenses`.
+Ten files of PostgreSQL that the build compiles have terms of their own, and its `COPYRIGHT` leaves them out. The review found that.
+`NOTICE` names them now, two of them for Windows alone, and the image has the text of each in `postgresql-parts.txt`. The build of the image
+fails when one is missing. Every file of Asio and libyaml that the build compiles has the licence of its archive. The base of the image has
+the licence of OpenSSL, in `/usr/share/doc/libssl3t64` and `/usr/share/common-licenses`.
 
 `FetchContent` downloads the archives when CMake configures. A machine without a network cannot build. The lane containers of the cloud have
 none, so a cloud job cannot build this branch today.
@@ -272,8 +274,8 @@ rivals have 439 in Rust and 503 in C++, and each takes its token check from a li
 `/health/live`, and stops the program with a signal while a request is on its way. The request gets its answer, the program ends with 0, and
 standard error is empty.
 
-24 faults were planted in the reader, the server and the router, one at a time, on GCC 15. The tests caught 23. They missed a refusal that closes the
-connection at once. A new check in `http-server-test` now catches that one too.
+24 faults were planted in the reader, the server and the router, one at a time, on GCC 15. The tests caught 23. They missed a refusal that
+closes the connection at once. A new check in `http-server-test` now catches that one too.
 
 Build times, with every module, every test and every example:
 
@@ -345,9 +347,9 @@ them: a batch without a time limit, a refused batch that is sent again, an answe
 fault did not compile and one could change nothing, and both were written again. The last three were in code that did nothing, and that code
 is gone. Two more faults for the stop came after that, and the tests caught both.
 
-What a collector does in the tests: it takes everything, it answers 503 and then closes and then takes the batch, it never answers, it answers late,
-it is gone, its name is unknown, it sends nonsense in 12 forms, among them an answer without an end. In each case the requests are answered
-with 200, and no span and no request of the tests waits for the collector.
+What a collector does in the tests: it takes everything, it answers 503 and then closes and then takes the batch, it never answers, it
+answers late, it is gone, its name is unknown, it sends nonsense in 12 forms, among them an answer without an end. In each case the requests
+are answered with 200, and no span and no request of the tests waits for the collector.
 
 ### After the first review
 
@@ -389,8 +391,8 @@ with 200, and no span and no request of the tests waits for the collector.
 - The first test of the web module took 7.7 s. The cause was the test: a request that waits for an hour is cancelled one second before the stop
   limit, and the test had the default limit.
 - A test took a port that the program before had just left. On Linux that needs `SO_REUSEADDR`. The test sets it now.
-- One commit, 84a266b, holds sources of `jumper-web` that do not compile. The commit after it repairs them. A search by halves through the history
-  must skip it.
+- One commit, 84a266b, holds sources of `jumper-web` that do not compile. The commit after it repairs them. A search by halves through the
+  history must skip it.
 - The tests of the http, net and web modules were written together with the code and not before it. Section 5 says how it was
   checked that they can fail.
 
@@ -502,15 +504,16 @@ run. The tests with a real slow network were not run: every test uses the loopba
 
 ## 8. The numbers of stage 4
 
-The full run comes first. The rest of this section is the first look, from another PC and before the full run. All of its tables but the last belong
-to the images before the repairs of section 9. No figure of the one PC may stand beside a figure of the other.
+The full run comes first. The rest of this section is the first look, from another PC and before the full run. All of its tables but the
+last belong to the images before the repairs of section 9. No absolute figure of the one PC may stand beside one of the other.
 
 ### The full run
 
-`python bench/measure.py --full` on 2027-01-02, at 370001a, with no changed file. A laptop with an Intel i7-8550U, 4 cores and 8 threads, Linux with
-Docker 29.10 and no virtual machine, on mains power. Each of the three groups had its own cores. Ten rounds, and in each run 60 s without
-traffic, 15 s of warm-up and 60 s of load. The desktop and one small network test ran beside it. The processor did not slow itself down for its
-heat: the counter of the kernel stood still. The ratio is the one of the medians. Behind it stand the lowest and the highest ratio of a single round.
+`python bench/measure.py --full` on 2027-01-02, at 370001a, with no changed file. A laptop with an Intel i7-8550U, 4 cores and 8 threads,
+Linux with Docker 29.10 and no virtual machine, on mains power. Each of the three groups had its own cores. Ten rounds, and in each run 60 s
+without traffic, 15 s of warm-up and 60 s of load. The desktop and one small network test ran beside it. The processor did not slow itself
+down for its heat: the counter of the kernel stood still. The ratio is the one of the medians. Behind it stand the lowest and the highest
+ratio of a single round.
 
 | | Axum | The slice, as signed | Ratio to Axum | userver | Ratio to Axum |
 |---|---|---|---|---|---|
@@ -525,8 +528,12 @@ heat: the counter of the kernel stood still. The ratio is the one of the medians
 | Image, packed, MB | 13.8 | 11.5 | 0.83 | 41.7 | 3.02 |
 
 - Without round 4 the ratios are 1.26, 1.36 and 1.40. The table keeps the round.
-- The peak of the slice moves from round to round, and those of the rivals do not. Each small wait makes more plain threads, and they stay.
-- In round 4 the slowest answer took 1,056 ms. What held it up is **not known**: the log of the system names nothing. userver met a wait of the same
+- The quick run on the same PC, earlier that morning, had 1.41, 1.42 and 1.43, and no failure.
+- The peak of the slice moves from round to round, and those of the rivals do not. By the first look, each small
+  wait makes more plain threads, and they stay. The full run did not count the threads.
+- In round 4 the slowest answer took 1,056 ms. One pause of that length refuses about 750 requests, as the next part shows, and this run refused
+  1,397. About 600 answers took longer than 547 ms, and the slice holds 300 requests at once. So it was held up for longer, or more than once.
+  The file has no times of single requests. The cause is **not known**: the log of the system names nothing. userver met a wait of the same
   length in the warm-up of one run with a batch delay of 5 s. It refused nothing, and its peak was 106 MiB.
 
 **The batch delay of userver** moves its peak. Three runs each, with the times of the full run, just before it:
@@ -543,9 +550,9 @@ The comparison does not turn on it: with 100 ms userver still has more than twic
 
 ### When the database stops for a moment
 
-A script outside the repository used the classes of `measure.py`. It paused the container of the database once, in the middle of 12 s of load. Three
-rounds, on the same PC and day. The variant is the one with 20 plain threads and a queue of 1000. Each cell holds the medians of the peak in MiB, and the
-requests with 503 in each round, of 12,000.
+A script outside the repository used the classes of `measure.py`. It paused the container of the database once, in the middle of 12 s of
+load. Three rounds, on the same PC and day, after the full run and with one small container more beside it. The variant is the one with 20
+plain threads and a queue of 1000. Each cell holds the medians of the peak in MiB, and the requests with 503 in each round, of 12,000.
 
 | The pause | Axum | userver | The slice, as signed | The variant |
 |---|---|---|---|---|
@@ -555,17 +562,17 @@ requests with 503 in each round, of 12,000.
 
 - 1,000 requests come each second. So 200 threads and 100 places are full after about 300 ms, and the slice refuses the rest. Axum and userver
   let them wait.
-- A limit on what waits also limits the memory: after a full second the slice has the lower peak. The question is how many may wait, and not
-  whether there is a limit.
+- The slice stays at about 24 MiB from 500 ms to 1,000 ms, because it takes no more than 300 requests. Axum goes on to 30.4 MiB. The variant
+  takes 1,020, with fewer threads, and has a peak like that of the slice.
 - A pause of 200 ms, tried once, refused nothing. It took the slice to 22.6 MiB and Axum to 12.0 MiB.
 
 ### The quick run
 
-`python bench/measure.py --services jumpercable axum userver --repeats 8 --no-build`, on 2026-12-31, with the images of 7f79f21. The libraries and the
-service did not change after that commit. The limits are 1 CPU, 128 MiB and a pool of 10 connections. The load is 1,000 requests per second for 2 s of
-warming up and 4 s of measuring. The three services took turns, and each had 8 rounds. The tests of `bench/` ran first, and all three services
-passed them. The processor has 6 cores with 12 threads. The service, the database and the load had cores of their own. Other programs and
-containers used about 1 core.
+`python bench/measure.py --services jumpercable axum userver --repeats 8 --no-build`, on 2026-12-31, with the images of 7f79f21. The
+libraries and the service did not change after that commit. The limits are 1 CPU, 128 MiB and a pool of 10 connections. The load is 1,000
+requests per second for 2 s of warming up and 4 s of measuring. The three services took turns, and each had 8 rounds. The tests of `bench/`
+ran first, and all three services passed them. The processor has 6 cores with 12 threads. The service, the database and the load had cores
+of their own. Other programs and containers used about 1 core.
 
 Each cell has the median and, in brackets, the lowest and the highest round. The ratio is that of the medians, and in brackets the lowest and
 the highest of one round.
@@ -615,17 +622,18 @@ Each line is the ratio of the medians of the signed default to those of Axum, in
 | 2026-12-31, the look at the mappings | 4 | under 1 core | 1.68 | 1.56 | not taken |
 
 The memory of the default depends on the burst at the start of the load. On a quiet PC the burst is shorter, fewer threads are made, and the
-ratio is lower. So the full run can give a lower memory figure than the quick run. The lowest single round had 1.38 times the peak and 1.41 times
-the share, both on 2026-12-30.
+ratio is lower. The full run did give lower figures, on another PC. In these sessions the lowest single round had 1.38 times the peak and
+1.41 times the share, both on 2026-12-30.
 
 ### The setting with 20 plain threads and a queue of 1000
 
 This is a variant, and not the default. It shows what a repair of row 21 could bring. The default stays the measure for STOP-1.
 
-An image with two lines makes it: `FROM jumper-bench/jumpercable`, and `ENV JUMPER_ASYNC_PLAIN_THREADS=20 JUMPER_ASYNC_PLAIN_QUEUE=1000`. A copy of
-`bench/` outside the repository has a row for it. It passes the tests of `bench/` there. This table comes from another session of 2026-12-31. The
-five programs took turns in 8 rounds: the default, the variant, the two experiments below, and Axum. A script outside the repository used the classes
-of `measure.py`. It waited before each service until the PC was less than 40 percent busy, and it never looked at a result for that.
+An image with two lines makes it: `FROM jumper-bench/jumpercable`, and `ENV JUMPER_ASYNC_PLAIN_THREADS=20 JUMPER_ASYNC_PLAIN_QUEUE=1000`. A
+copy of `bench/` outside the repository has a row for it. It passes the tests of `bench/` there. This table comes from another session of
+2026-12-31. The five programs took turns in 8 rounds: the default, the variant, the two experiments below, and Axum. A script outside the
+repository used the classes of `measure.py`. It waited before each service until the PC was less than 40 percent busy, and it never looked
+at a result for that.
 
 | | Axum | The slice, as signed | Ratio to Axum | The variant | Ratio to Axum |
 |---|---|---|---|---|---|
@@ -638,8 +646,8 @@ of `measure.py`. It waited before each service until the PC was less than 40 per
 | Refused or failed requests | 0 of 32,000 | 0 of 32,000 | | 0 of 32,000 | |
 | First answer, ms | 182 (152 to 205) | 207 (181 to 307) | 1.13 (0.91 to 1.74) | 182 (171 to 209) | 1.00 (0.89 to 1.17) |
 
-The image of the variant has the size of the default. A series of the variant beside Axum on 2026-12-30 is no use for a ratio: the PC was so busy that
-Axum itself had a median latency of 19.9 ms. The variant refused none of its 31,996 requests there.
+The image of the variant has the size of the default. A series of the variant beside Axum on 2026-12-30 is no use for a ratio: the PC was so
+busy that Axum itself had a median latency of 19.9 ms. The variant refused none of its 31,996 requests there.
 
 ### Two experiments on the CPU
 
@@ -670,15 +678,15 @@ socket, the thread waits in `poll`. That saves two changes of thread for each st
 `deallocate all` and `discard plans`: `close all`, `set session authorization default`, `reset all`, `unlisten *`, `pg_advisory_unlock_all()`,
 `discard temp` and `discard sequences`.
 
-- What has to change: `postgres.hpp`, "A session is put back with `discard all`", and in `driver.hpp` at `reset` the words "PostgreSQL forgets the
-  plans of the session".
+- What has to change: `postgres.hpp`, "A session is put back with `discard all`", and in `driver.hpp` at `reset` the words "PostgreSQL
+  forgets the plans of the session".
 - What it costs: a statement that a user prepared with SQL of his own stays in the session. The names of the driver begin with `jumper_`.
 - It is the smaller change of the two. Every service gains from it that keeps a connection for a transaction.
 
 ### Above the rate of the test
 
-The default, the variant and Axum took turns at three higher rates, in 3 rounds, on 2026-12-31. The cells have the three rounds in their order. In the
-first round everything cost more CPU than in the others. "Refused" is the part of the measured requests with 503.
+The default, the variant and Axum took turns at three higher rates, in 3 rounds, on 2026-12-31. The cells have the three rounds in their
+order. In the first round everything cost more CPU than in the others. "Refused" is the part of the measured requests with 503.
 
 | Requests per second | | Axum | The slice, as signed | The variant with 20 threads |
 |---|---|---|---|---|
@@ -772,7 +780,8 @@ under 1 core, which is less than on the days before, so these figures do not sta
 | First answer, ms | 131 (112 to 198) | 124 (114 to 143) | 0.94 (0.62 to 1.19) | 127 (119 to 159) | 0.97 (0.60 to 1.33) |
 
 - No repair moved a figure by more than the rounds differ among themselves.
-- Both memory figures stay over the limit of STOP-1. Single rounds came to 1.49 and 1.47 times. The CPU stays under the limit, in each round.
+- In this run both memory figures stayed over the limit of STOP-1. Single rounds came to 1.49 and 1.47 times. The CPU stays under the limit,
+  in each round.
 - The limit for an answer now counts after 16 rows and not after 256. In a test of the driver alone, a statement with 1, 10, 20 or 100 rows
   took 49.2, 52.4, 56.1 and 78.1 µs of CPU, against 49.4, 50.7, 55.3 and 77.2 µs before. These are the medians of 8 runs of each, in turn,
   with a program that is not in the repository. The runs differ among themselves by more than that.
@@ -782,7 +791,8 @@ under 1 core, which is less than on the days before, so these figures do not sta
 ### What a proper library would do differently
 
 - The plain pool follows the CPU limit, wakes the thread that worked last, and ends a thread that has nothing to do for a while.
-- A request waits for a place with a limit in time, and not only behind a number of others. Otherwise a long queue answers late in place of refusing.
+- A request waits for a place with a limit in time, and not only behind a number of others. Otherwise a long queue answers late in place of
+  refusing.
 - The pool of connections keeps the prepared statements, and a plain thread talks to the database itself. Both need a sentence of a header
   first (rows 12 and 27).
 - `jumper-sql` makes the span of a statement, with the kind CLIENT (row 22).
@@ -916,5 +926,5 @@ small ones. Each was checked first, and none was wrong. Three of the seven were 
   places, so a reading by hand came beside it.
 - Three tests were missing for code that was right: a list whose items come from two sources and lack a member, a list with 101 times `null`,
   and the password in a line of the log. Each fails with a planted fault.
-- None of these repairs is in the measured image, and neither is da92401.
+- None of these repairs was in the image measured on 2027-01-01, and neither was da92401. The full run has them all.
 - What it cost: 29 lines of the libraries, 218 of tests, and about 90 minutes with the checks of this PC. The three reviewers are not in that.

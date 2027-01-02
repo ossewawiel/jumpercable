@@ -110,7 +110,7 @@ Points where we had to choose:
 - **Batches of spans.** Axum sends its spans when it has 512 of them, or after 5 seconds: the defaults of OpenTelemetry. userver knows only a time. At
   1,000 requests per second we counted 344 spans each second from Axum and 358 from userver. So userver sends every 1.5 seconds, and its largest batch held 601.
   With another `--rate` this no longer fits. userver's own default is 100 ms. On a quiet PC its peak was 25 MiB with 100 ms, 29 with 1.5 s
-  and 38 with 5 s, as medians of three runs each (`docs/releases/0.1/thin-slice.md`, section 8). When userver stops, it loses the spans that still wait, so the
+  and 38 with 5 s, as medians of three runs each. One run with 5 s had 106 (`docs/releases/0.1/thin-slice.md`, section 8). When userver stops, it loses the spans that still wait, so the
   script waits 6 seconds before it stops a service.
 - **No line per request.** userver logs the start of each request by default. Its own switch, `USERVER_LOG_REQUEST`, turns that off.
 - **No congestion control in userver.** Its template has it. It refuses requests under pressure, and Axum has no such part.
