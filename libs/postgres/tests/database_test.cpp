@@ -468,8 +468,9 @@ void an_empty_pool() {
 // server on a system with `kill`.
 void a_server_that_hangs_between_the_rows() {
     program one;
+    // The program reads its row first. Otherwise it can be gone before the server writes, and the server reports a broken pipe.
     one.db().sql("create function jumper_test.send(what text, process int) returns void language plpgsql as "
-                 "$$ begin execute format('copy (select 1) to program %L', 'kill -' || what || ' ' || process); end $$").update();
+                 "$$ begin execute format('copy (select 1) to program %L', 'cat > /dev/null; kill -' || what || ' ' || process); end $$").update();
     const auto signal = [&](const char* what, int to) { one.db().sql("select jumper_test.send(:what, :process)").param("what", what).param("process", to).update(); };
     int process = 0;
     {
