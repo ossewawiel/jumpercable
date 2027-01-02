@@ -76,6 +76,7 @@ struct application_state {
     std::vector<std::size_t> inside; // The rows whose listeners run right now.
 
     void wire(); // Fills `wired` and `order`. Every fault of the settings is in `order.faults` too.
+    void run(const plan::check& check, const std::vector<bool>& sound);
     bool holds(const condition_row& condition) const;
     void build(std::size_t row);
     void* built_in(type_id type, const rows::item& wanted_by);

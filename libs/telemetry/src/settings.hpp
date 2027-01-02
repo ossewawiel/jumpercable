@@ -2,6 +2,7 @@
 #pragma once
 
 #include <jumper/base/describe.hpp>
+#include <jumper/base/error.hpp>
 
 #include <chrono>
 #include <cstddef>
@@ -118,7 +119,9 @@ struct telemetry_plan {
     std::size_t queue = 2048, batch = 512;
     std::string left_out; // Of the propagators.
 };
-// Throws jumper::Error with every fault at once.
+// Every fault at once: for `--jumper-check` and the start (D-88).
+std::vector<Fault> telemetry_faults(const otel_settings& all, const sampler_settings& sampler, const own_telemetry_settings& own);
+// Throws jumper::Error with the same faults.
 telemetry_plan plan_of(const otel_settings& all, const sampler_settings& sampler, const own_telemetry_settings& own);
 
 } // namespace jumper::detail

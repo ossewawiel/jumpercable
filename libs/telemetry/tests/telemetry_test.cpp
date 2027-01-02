@@ -209,7 +209,13 @@ void a_wrong_setting_stops_the_start() {
     try {
         const program one("https://host");
         check::failed(__FILE__, __LINE__, "it started");
-    } catch (const Error& failed) { CHECK(failed.report().find("JUMPER-TELEMETRY-0001") != std::string::npos); }
+    } catch (const Error& failed) {
+        CHECK(failed.report().find("JUMPER-TELEMETRY-0001") != std::string::npos);
+        CHECK_EQ(failed.faults().size(), 1u); // Found before anything was built, so no constructor failed.
+    }
+    const Application checked(Config::of({{"otel.metrics.exporter", "none"}, {"otel.exporter.otlp.endpoint", "https://host"}}), starters::async, starters::telemetry);
+    const std::vector<Fault> faults = checked.check();
+    CHECK(faults.size() == 1 && faults.front().code.text() == "JUMPER-TELEMETRY-0001");
     // The value and the key below it, side by side in one source.
     fake::collector to;
     program one(to.address(), {{"otel.traces.sampler", "parentbased_traceidratio"}, {"otel.traces.sampler.arg", "0"}});

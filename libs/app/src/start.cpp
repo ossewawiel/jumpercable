@@ -96,6 +96,7 @@ void application_state::wire() {
     known.add(shape_of<stop_settings>(), "jumper.stop");
     known.add("jumper.profiles.active");
     objects.assign(wired.items.size(), nullptr);
+    std::vector<bool> sound(wired.items.size(), false); // The settings that were bound without a fault.
     for (std::size_t row = 0; row < wired.items.size(); ++row) {
         const rows::item& item = wired.items[row];
         for (const condition_row& condition : item.conditions)
@@ -111,12 +112,21 @@ void application_state::wire() {
             continue;
         }
         objects[row] = item.make_settings();
+        const std::size_t so_far = faults.size();
         bind_fields(values, *item.settings->fields, objects[row], item.settings->prefix, faults);
+        sound[row] = faults.size() == so_far;
     }
     for (const rows::starter& starter : wired.starters)
         for (const condition_row& condition : starter.conditions)
             if (condition.asks == condition_row::asks_kind::property) known.add(condition.text);
+    for (const rows::check& check : wired.checks)
+        for (const condition_row& condition : check.conditions)
+            if (condition.asks == condition_row::asks_kind::property) known.add(condition.text);
+    const std::size_t known_so_far = faults.size();
     known.find_unknown(values, faults);
+    for (std::size_t at = known_so_far; at < faults.size(); ++at) // Such a key is a fault of every struct above it.
+        for (std::size_t row = 0; row < sound.size(); ++row)
+            if (sound[row] && is_under(plain_key(faults[at].detail("key")->value), plain_key(wired.items[row].settings->prefix))) sound[row] = false;
     for (const settings_source& source : values.sources) { // Levels have the names of loggers, and no field list.
         for (const auto& [plain, from] : source.values) {
             if (!plain.starts_with("logging.level.") || read_level(from.value)) continue;
@@ -124,6 +134,24 @@ void application_state::wire() {
                               "write trace, debug, info, warn, error or off.", from.source,
                               {{"key", from.key, {}}, {"value", from.value, {}}, {"source", from.source, {}}, {"type", "level", {}}}});
         }
+    }
+    for (const plan::check& check : order.checks) run(check, sound);
+}
+
+// A check never reads a struct that is half bound (D-88).
+void application_state::run(const plan::check& check, const std::vector<bool>& sound) {
+    if (!std::ranges::all_of(check.settings, [&sound](std::size_t row) { return sound[row]; })) return;
+    std::vector<const void*> settings;
+    for (const std::size_t row : check.settings) settings.push_back(objects[row]);
+    const rows::check& one = wired.checks[check.number];
+    try {
+        const std::vector<Fault> found = one.row.run(settings.data());
+        order.faults.insert(order.faults.end(), found.begin(), found.end());
+    } catch (...) { // Its text stays out: it could hold a secret.
+        const rows::starter& starter = wired.starters[one.starter];
+        const std::string where = place_of(one.row.at);
+        order.faults.push_back({codes::check_failed, "a check of the starter " + starter.name + " threw an exception.", "repair the check, or ask whoever wrote the starter.", where,
+                                {{"starter", starter.name, place_of(starter.at)}, {"check", where, where}}});
     }
 }
 

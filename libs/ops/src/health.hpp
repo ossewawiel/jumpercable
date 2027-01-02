@@ -37,7 +37,7 @@ struct every_health_setting { // One need in place of five.
 class health_board {
 public:
     health_board(const every_health_setting& settings, All<HealthCheck> checks, const collected_objects& objects, const Availability& state, EventLoops& loops, Logs& logs);
-    void start(); // Throws what is wrong with the settings and with the checks.
+    void start(); // Throws what is wrong with the checks, and with the names of checks in the settings.
     void stop() { work_.stop(); }
 
     // The handlers. None waits for a pool, and only a check does.

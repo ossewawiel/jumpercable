@@ -52,6 +52,9 @@ struct config_state {
 // Fills the object, and adds one fault for each thing that is wrong. It does not look for unknown keys.
 void bind_fields(const config_state& config, const shape& fields, void* object, std::string_view prefix, std::vector<Fault>& faults);
 
+// Whether a key belongs to the settings under a prefix. Both are plain keys.
+bool is_under(std::string_view key, std::string_view prefix) noexcept;
+
 // Every key that a part of the program knows. It finds the keys that nobody knows (CFG-04).
 class known_keys {
 public:

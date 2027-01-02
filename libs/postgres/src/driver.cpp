@@ -4,6 +4,7 @@
 #include "socket.hpp"
 #include "values.hpp"
 
+#include "sql/src/pool.hpp"
 #include "sql/src/statement.hpp"
 
 #ifndef _WIN32
@@ -440,6 +441,10 @@ Task<SqlOpened> postgres_driver::open(SqlAddress address) {
     co_return SqlOpened{std::move(made), std::nullopt};
 }
 
-void postgres_parts(StarterRegistry& starter) { starter.add<postgres_driver>().as<SqlDriver>(); }
+void postgres_parts(StarterRegistry& starter) {
+    // The starter `sql` binds the struct. The pool asks the driver again at the start, as it asks a driver from outside.
+    starter.check(deps<datasource_settings>{}, [](const datasource_settings& wanted) { return postgres_driver{}.check(wanted.address()); });
+    starter.add<postgres_driver>().as<SqlDriver>();
+}
 
 } // namespace jumper::detail

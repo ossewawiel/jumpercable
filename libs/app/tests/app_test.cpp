@@ -117,6 +117,117 @@ void settings_and_faults() {
     CHECK_EQ(CHECK_THROWS(StartupFailed, bad.start())->faults().size(), 4u);
 }
 
+// ---- The checks of starters (D-88).
+
+struct Mail {
+    int port = 25;
+    std::string user, password;
+};
+constexpr auto describe(type<Mail>) { return fields(field<&Mail::port>(at_least(1)), field<&Mail::user>(), field<&Mail::password>(secret)); }
+struct Disk {
+    std::string folder = "here";
+};
+constexpr auto describe(type<Disk>) { return fields(field<&Disk::folder>()); }
+struct Mailer {
+    explicit Mailer(const Mail&) { tell("built"); }
+};
+constexpr Code mail_refused{"SHOP-MAIL-0001"}, disk_refused{"SHOP-DISK-0001"}, both_refused{"SHOP-BOTH-0001"};
+void mail_parts(StarterRegistry& starter) {
+    starter.settings<Mail>("mail");
+    starter.settings<Disk>("mail.disk");
+    starter.check(deps<Mail>{}, [](const Mail& mail) {
+        tell("mail");
+        if (mail.user == "throws") throw std::runtime_error("the password is " + mail.password);
+        std::vector<Fault> faults;
+        if (!mail.user.empty() && mail.password.empty()) faults.push_back({mail_refused, "no password", "set mail.password", {}, {{"key", "mail.password", {}}}});
+        return faults;
+    });
+    starter.check(deps<Disk>{}, [](const Disk& disk) {
+        tell("disk");
+        std::vector<Fault> faults;
+        if (disk.folder == "here") return faults;
+        faults.push_back({disk_refused, "no folder", {}, {}, {}});
+        faults.push_back({disk_refused, "no disk", {}, {}, {}});
+        return faults;
+    });
+    starter.check(deps<Disk, Mail>{}, [](const Disk& disk, const Mail& mail) {
+        tell("both");
+        return std::vector<Fault>{{both_refused, disk.folder + std::to_string(mail.port), {}, {}, {}}};
+    }).when(property("check.both"), jumper::starter("another"));
+    starter.add<Mailer>(deps<Mail>{});
+}
+constexpr Starter mail{"mail", mail_parts};
+constexpr Starter another{"another", [](StarterRegistry& starter) {
+                              starter.settings<Shop>("shop");
+                              starter.check(deps<Shop>{}, [](const Shop&) {
+                                  tell("shop");
+                                  return std::vector<Fault>{};
+                              });
+                          }};
+std::string codes_of(const std::vector<Fault>& faults) {
+    std::string all;
+    for (const Fault& one : faults) all += (all.empty() ? "" : " ") + std::string(one.code.text());
+    return all;
+}
+void checks_of_a_starter() {
+    told();
+    CHECK_EQ(codes_of(Application(silent({{"mail.user", "me"}, {"mail.password", "x"}}), mail).check()), "");
+    CHECK_EQ(told(), "mail disk");
+
+    // A check finds them without building a component, and a start stops for the same ones.
+    Application wrong(silent({{"mail.user", "me"}, {"mail.disk.folder", "there"}}), mail);
+    const std::vector<Fault> faults = wrong.check();
+    CHECK_EQ(codes_of(faults), "SHOP-MAIL-0001 SHOP-DISK-0001 SHOP-DISK-0001");
+    CHECK_EQ(faults.front().detail("key")->value, "mail.password"); // As the function wrote it.
+    CHECK_EQ(codes_of(CHECK_THROWS(StartupFailed, wrong.start())->faults()), codes_of(faults));
+    CHECK_EQ(told(), "mail disk mail disk");
+
+    // The order follows the names of the starters, and never the list.
+    for (const bool turned : {false, true}) {
+        const Config with = silent({{"check.both", "true"}});
+        const std::vector<Fault> found = turned ? Application(with, another, mail).check() : Application(with, mail, another).check();
+        CHECK_EQ(told(), "shop mail disk both");
+        CHECK(found.size() == 1 && found.front().reason == "here25");
+    }
+    CHECK_EQ(codes_of(Application(silent({{"check.both", "false"}}), mail, another).check()), "");
+    CHECK_EQ(told(), "shop mail disk");
+}
+void a_check_reads_no_half_bound_struct() {
+    told();
+    CHECK_EQ(codes_of(Application(silent({{"mail.port", "0"}, {"mail.user", "me"}, {"mail.disk.folder", "there"}}), mail).check()), "JUMPER-CFG-0003 SHOP-DISK-0001 SHOP-DISK-0001");
+    CHECK_EQ(told(), "disk");
+    // A key that nobody knows, under the prefix of the struct. `mail.disk.x` stands under both.
+    CHECK_EQ(codes_of(Application(silent({{"Mail.users", "me"}, {"mail.disk.folder", "there"}}), mail).check()), "JUMPER-CFG-0001 SHOP-DISK-0001 SHOP-DISK-0001");
+    CHECK_EQ(told(), "disk");
+    CHECK_EQ(codes_of(Application(silent({{"mail.disk.x", "1"}}), mail).check()), "JUMPER-CFG-0001");
+    CHECK_EQ(told(), "");
+    CHECK_EQ(codes_of(Application(silent({{"shop.x", "1"}}), mail, another).check()), "JUMPER-CFG-0001");
+    CHECK_EQ(told(), "mail disk");
+}
+void a_check_that_throws() {
+    told();
+    const std::vector<Fault> faults = Application(silent({{"mail.user", "throws"}, {"mail.password", "s3cret"}, {"mail.disk.folder", "there"}}), mail).check();
+    CHECK_EQ(codes_of(faults), "JUMPER-CTR-0009 SHOP-DISK-0001 SHOP-DISK-0001"); // The others still run.
+    CHECK_EQ(faults.front().detail("starter")->value, "mail");
+    CHECK(faults.front().detail("check")->value.starts_with("app_test.cpp:"));
+    CHECK(Error(codes::startup_failed, "x", faults).report().find("s3cret") == std::string::npos);
+}
+void a_check_without_its_settings() {
+    told();
+    static constexpr Starter alone{"alone", [](StarterRegistry& starter) {
+                                       starter.check(deps<Mail>{}, [](const Mail&) {
+                                           tell("never");
+                                           return std::vector<Fault>{};
+                                       });
+                                   }};
+    const auto made = [](Registry& app) { app.add<Mail>(); }; // A component of that type is none that is bound.
+    for (const std::vector<Fault>& faults : {Application(silent(), alone).check(), Application(silent(), alone, made).check()}) {
+        CHECK_EQ(codes_of(faults), "JUMPER-CTR-0001");
+        CHECK(faults.front().detail("wanted_by")->value == "the starter alone");
+    }
+    CHECK_EQ(told(), "");
+}
+
 struct Ping {
     int number;
 };
@@ -233,6 +344,8 @@ void a_caller_with_the_id_of_a_stop_function() {
 int main(int argc, char** argv) {
     return check::run(argc, argv, {{"the_order_of_a_life", the_order_of_a_life}, {"a_failed_start_leaves_nothing_behind", a_failed_start_leaves_nothing_behind},
                                    {"a_constructor_that_throws", a_constructor_that_throws}, {"settings_and_faults", settings_and_faults},
+                                   {"checks_of_a_starter", checks_of_a_starter}, {"a_check_reads_no_half_bound_struct", a_check_reads_no_half_bound_struct},
+                                   {"a_check_that_throws", a_check_that_throws}, {"a_check_without_its_settings", a_check_without_its_settings},
                                    {"events_and_readiness", events_and_readiness}, {"what_is_stuck_is_kept", what_is_stuck_is_kept},
                                    {"a_stop_function_learns_its_time", a_stop_function_learns_its_time}, {"many_threads_stop_it", many_threads_stop_it},
                                    {"a_caller_with_the_id_of_a_stop_function", a_caller_with_the_id_of_a_stop_function}});

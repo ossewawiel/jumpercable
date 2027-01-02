@@ -30,12 +30,17 @@ std::size_t writer::settings(const settings_row& row) {
     list_->items.push_back(std::move(made));
     return list_->items.size() - 1;
 }
+std::size_t writer::check(const check_row& row) {
+    list_->checks.push_back({starter_, row, {}});
+    return is_check | (list_->checks.size() - 1);
+}
 void writer::gives(std::size_t row, type_id interface_type, void* (*cast)(void* object) noexcept) { list_->items.at(row).gives.emplace_back(interface_type, cast); }
 void writer::tag(std::size_t row, type_id tag) { list_->items.at(row).tag = tag; }
 void writer::when(std::size_t row, const condition_row& condition) {
     if (condition.asks == condition_row::asks_kind::present || condition.asks == condition_row::asks_kind::missing)
         not_in_the_slice("a condition with jumper::present or jumper::missing");
     if (row == whole_starter) list_->starters.at(starter_).conditions.push_back(condition);
+    else if ((row & is_check) != 0) list_->checks.at(row & ~is_check).conditions.push_back(condition);
     else list_->items.at(row).conditions.push_back(condition);
 }
 void writer::phase(std::size_t row, Phase phase) { list_->items.at(row).phase = phase; }
