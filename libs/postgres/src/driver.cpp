@@ -4,6 +4,7 @@
 #include "socket.hpp"
 #include "values.hpp"
 
+#include "base/src/text.hpp"
 #include "sql/src/pool.hpp"
 
 #ifndef _WIN32
@@ -152,7 +153,7 @@ public:
             if (!answer.failure || !is_refused(known->second.name, *answer.failure)) co_return answer;
             forget(known); // Also when the refusal came from inside. At worst the text is prepared once more.
             // The statement did not run. Inside a transaction the failure has ended that too, so there the caller hears of it.
-            if (again || in_transaction || is_from_inside_) co_return answer;
+            if (again || in_transaction || is_from_inside_ || may_run_another(text)) co_return answer;
         }
     }
 
@@ -232,6 +233,10 @@ private:
         to_close_.push_back(std::move(one->second.name));
         prepared_.erase(one);
     }
+    // `explain execute` and `create table as execute` work out their arguments, and then PostgreSQL refuses the statement of the caller
+    // with the same words and no context. No text has that command without the word. One that only names it costs a failure, and
+    // that is better than work done twice.
+    static bool may_run_another(std::string_view text) { return lowered(text).find("execute") != std::string::npos; }
     // Whether the kept statement may be the one that the server refused.
     bool is_refused(std::string_view name, const SqlFailure& why) const {
         if (why.sqlstate != "26000") return has_other_columns_;

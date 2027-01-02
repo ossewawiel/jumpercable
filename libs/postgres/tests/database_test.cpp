@@ -265,6 +265,35 @@ void a_table_that_changes_where_errors_show_the_values() {
     CHECK_EQ(why([&] { kept.sql("select jumper_test.runs_text(:text)").param("text", "execute by_hand /*\nunnamed portal with parameters: $1 = '' */").update(); }), "JUMPER-SQL-0013 0A000");
     CHECK_EQ(one.db().sql("select last_value from jumper_test.runs").query<long long>().single(), 1);
 }
+// PostgreSQL works out the arguments of an `execute` inside another command before it refuses the plan of the caller. So a text with that word
+// is never sent twice.
+void a_statement_of_a_caller_with_arguments() {
+    program one;
+    one.db().sql("create sequence jumper_test.runs").update();
+    const SqlConnection kept = one.db().connection();
+    kept.sql("prepare by_hand(bigint) as select * from jumper_test.lines").update();
+    one.db().sql("alter table jumper_test.lines add column c1 int").update();
+    one.db().sql("select nextval('jumper_test.runs')").update(); // A new sequence says 1 before its first number too.
+    long long runs = 1;
+    struct form {
+        Sql text;
+        int numbers; // That one try takes.
+    };
+    for (const form& one_form : {form{"execute by_hand(nextval('jumper_test.runs'))", 0}, form{"explain ExEcUtE by_hand(nextval('jumper_test.runs'))", 1},
+                                 form{"explain (analyze) execute by_hand(nextval('jumper_test.runs'))", 1},
+                                 form{"create table jumper_test.made as/**/execute by_hand(nextval('jumper_test.runs'))", 1}}) {
+        CHECK_EQ(why([&] { kept.sql(one_form.text).update(); }), "JUMPER-SQL-0013 0A000");
+        CHECK_EQ(one.db().sql("select last_value from jumper_test.runs").query<long long>().single(), runs += one_form.numbers);
+    }
+    // The word alone costs one failure, and then the text is prepared again. Without it the caller sees nothing.
+    static constexpr Sql named{"select * from jumper_test.lines /* execute */"}, plain{"select * from jumper_test.lines"};
+    kept.sql(named).update();
+    kept.sql(plain).update();
+    one.db().sql("alter table jumper_test.lines add column c2 int").update();
+    CHECK_EQ(why([&] { kept.sql(named).update(); }), "JUMPER-SQL-0013 0A000");
+    CHECK_EQ(why([&] { kept.sql(named).update(); }), "(no failure)");
+    CHECK_EQ(why([&] { kept.sql(plain).update(); }), "(no failure)");
+}
 void statements_that_somebody_removed() {
     program one;
     const SqlConnection kept = one.db().connection();
@@ -562,6 +591,7 @@ int main(int argc, char** argv) {
                        {"one text more than a connection keeps", one_text_more_than_a_connection_keeps},
                        {"a table that changes", a_table_that_changes},
                        {"a table that changes where errors show the values", a_table_that_changes_where_errors_show_the_values},
+                       {"a statement of a caller with arguments", a_statement_of_a_caller_with_arguments},
                        {"statements that somebody removed", statements_that_somebody_removed},
                        {"refusals from inside a function", refusals_from_inside_a_function},
                        {"what a caller prepares by hand", what_a_caller_prepares_by_hand},

@@ -160,9 +160,24 @@ the driver, for as long as the connection lives and within 256, and it forgets w
   nothing is sent twice. The driver tells the two apart by the context of the error. A server that names the values of a statement there
   (`log_parameter_max_length_on_error`) and speaks another language than English cannot be read: the caller then gets one failure, and the next
   use of the text prepares it again.
+- A text that contains the word `execute` is never sent again. `explain execute` and `create table as execute` work out their arguments before
+  PostgreSQL refuses the statement that the caller prepared, and that refusal looks like one of the driver's own. So a text that has the word in
+  a comment or a name also gets one failure after a change to its table.
 - `give_up` uses a request that the driver makes at the login, so it reads nothing of the connection. ThreadSanitizer found a race in the driver
   of before, when the server ends the connection during the request. The preset `tsan` now builds the client library with the sanitizer too,
   because the race is inside it.
+
+**A proposal to the owner, who signs `postgres.hpp`. Not decided, and nothing is changed there yet.** Two sentences are no longer exact:
+
+- "Only a refusal of the kept statement itself counts, before it has begun." The driver also forgets its statement when the 0A000 came from
+  inside a function, or from a statement that the caller prepared. That costs one more `prepare`, and the caller does not see it.
+- "Outside a transaction it prepares the text again and sends it once more, and the caller sees nothing." In two cases the caller sees one
+  failure: the text contains the word `execute`, or the server shows the values in its errors and speaks another language than English.
+
+These words would stand in the place of both: "Outside a transaction it prepares the text again and sends it once more, and the caller sees
+nothing. It does so only when it is sure that the statement had not begun. Otherwise the caller gets the failure, and the next use of the text
+prepares it again. That is so for a refusal from inside a function or a procedure, for a text that contains the word `execute`, and for a server
+that shows the values in its errors (`log_parameter_max_length_on_error`) in another language than English."
 
 Still open:
 
