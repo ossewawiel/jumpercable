@@ -152,18 +152,24 @@ the driver, for as long as the connection lives and within 256, and it forgets w
 
 ## 4. Not built yet
 
-- The driver in the repository still sends `discard all`. Experiment B was a copy outside the repository.
-- The driver stops preparing at 256 texts, and drops none. Inside a transaction it does not forget a statement that the database refused.
-- The driver does not look at the command of an answer for `prepare`, `deallocate` or `discard`.
-- The `give_up` of the driver calls `PQcancelCreate` while a statement is in flight. Nobody has read it for two threads.
+**Built (#30)**, with tests in `libs/postgres/tests/database_test.cpp` against PostgreSQL 17 and in `driver_test.cpp` against a server of our own:
+
+- The reset that keeps the prepared statements, and the whole `discard all` after a `prepare`, `deallocate` or `discard` of a caller.
+- The 256 statements of a connection. One more closes the one that was unused longest.
+- A statement that the database refused is forgotten, also inside a transaction. The driver acts only on a refusal of its own statement. The same
+  code from inside a function goes to the caller, and nothing is sent twice.
+- `give_up` uses a request that the driver makes at the login, so it reads nothing of the connection. ThreadSanitizer found a race in the driver
+  of before, when the server ends the connection during the request. The preset `tsan` does not build the client library for it. That run
+  needs `-DCMAKE_C_FLAGS=-fsanitize=thread` as well.
+
+Still open:
+
+- The driver sees a `prepare` of a caller by the command of the answer. One that runs inside a function or a `do` block has another command, so
+  the reset keeps what it prepared.
 - The pool calls each session on one event loop. No wait of `async.hpp` was ever run on a plain thread inside the repository.
 - Our own driver still keeps something that is bound to one loop: its `watched_socket` waits for the socket on the event loop of the session
   (`libs/postgres/src/socket.hpp`). It is right for as long as the pool uses one loop, and it is the first thing to read again before that changes.
-- The driver forgets on every 26000, also on one that came from inside a function.
-- Three parts of this record are words without a build: the 256 statements with the one unused longest dropped, the whole `discard all`
-  after a `prepare` of a caller, and the forgetting inside a transaction. If the build or the second measurement disagrees with one of them, that
-  part comes back to the owner.
-
+- The second measurement has not run. If it disagrees with a part of this record, that part comes back to the owner.
 
 ## 5. The rest
 

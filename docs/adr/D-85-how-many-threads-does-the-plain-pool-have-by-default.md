@@ -125,8 +125,9 @@ The 200 cap only the count that 0 gives. A number that is set is taken as it is,
 
 ## 5. Not built yet
 
-The slice still starts with 200 threads and a queue of 100, and it refuses `jumper.async.plain.threads=0`: its rule is `at_least(1)`. The header
-and the program differ until the repair is built. No test of the repository sets 0.
+Nothing of this record is left. **Built (#30):** 0 is the default, and the pool then has 20 threads for each processor that the program may use,
+200 at most. The queue is 1000. The count reads the processors of the computer and the CPU limit of the container (`cpu.max`), and a part of a
+processor counts as a whole one. `libs/async/tests/async_test.cpp` tests the calculation without a container.
 
 ## 6. The rest
 

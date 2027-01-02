@@ -95,8 +95,8 @@ and one without, are found at the start as before (JUMPER-BASE-0003).
 
 ## 5. Not built yet
 
-The writer of the slice does not read the mark: it writes `null`, `""` and `[]` for a marked field. The reference service still has its four
-structs. Until the writer is built, the example's own checks would fail: the examples are type-checked and do not run.
+Nothing of this record is left. **Built (#30):** the writer leaves out a marked field that is empty, and the reference service uses the mark in
+place of its four structs. The examples are still type-checked and do not run.
 
 ## 6. The rest
 

@@ -311,13 +311,12 @@ What the build found out about the words of section 7:
 
 WEB-12 (section 8) has no judge in `tests/acceptance` yet, so the score does not count it. Its check is `bench/limits/check.py`, run by hand.
 
-Not built yet:
+Built with issue #30, in the slice:
 
-- `jumper.datasource.max-answer-size`. The driver of the slice has a fixed 64 MB, reports `statement_refused`, and does not read
-  `SqlAddress::max_answer_size`. The setting is an unknown key to the slice, so a program that sets it does not start (CFG-04).
-- The driver of the slice counts a column with the size that the compiler gives, and not with the number 64.
-- **Built:** the 8 MB of the span queue. The one change in `libs/*/src` is a case for the new kind of failure in `libs/sql/src/client.cpp`,
-  which the build needs.
+- `jumper.datasource.max-answer-size`, with 24 bytes for a row and 64 for a column, and JUMPER-SQL-0018. The driver looks at the limit after each
+  part of 16 rows, so an answer that is refused can have taken the limit and one part more.
+
+Built before both: the 8 MB of the span queue.
 
 ## 10. The rest
 
