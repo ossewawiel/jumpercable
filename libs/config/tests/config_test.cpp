@@ -1,3 +1,5 @@
+#include "config/src/settings.hpp"
+
 #include "check.hpp"
 
 #include <jumper/config/config.hpp>
@@ -13,6 +15,7 @@
 
 using jumper::Config;
 using namespace std::chrono_literals;
+namespace inner = jumper::detail;
 
 namespace shop {
 struct Mail {
@@ -254,6 +257,14 @@ void a_file_that_cannot_be_read() {
     CHECK_EQ(Config::load().bind<shop::Orders>("orders").max_lines, 100);
 }
 
+void the_way_in_for_the_library() {
+    const Config config = Config::of({{"jumper.profiles.active", "dev"}, {"orders.max-lines", "7"}});
+    const inner::config_state& state = config.state();
+    CHECK(state.find("orders.maxlines") != nullptr && state.find("orders.maxlines")->value == "7");
+    CHECK_EQ(state.profiles.front(), "dev");
+    CHECK(&Config(config).state() == &state); // A copy shares it.
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -262,5 +273,5 @@ int main(int argc, char** argv) {
                                    {"variables_of_a_platform", variables_of_a_platform}, {"a_list_with_a_gap", a_list_with_a_gap},
                                    {"the_items_of_two_lists_are_not_mixed", the_items_of_two_lists_are_not_mixed},
                                    {"an_index_that_is_no_number", an_index_that_is_no_number},
-                                   {"a_file_that_cannot_be_read", a_file_that_cannot_be_read}});
+                                   {"a_file_that_cannot_be_read", a_file_that_cannot_be_read}, {"the_way_in_for_the_library", the_way_in_for_the_library}});
 }

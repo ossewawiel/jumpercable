@@ -71,17 +71,8 @@ void print(const Error& error) {
     std::_Exit(1);
 }
 
-// `run` is no friend of `Application`, and the constructor for a list that is made while the program runs is private.
-// So the application is made without a list and gets it here. See thin-slice.md, header faults.
-application_state& through_the_door(const Application& app);
-template <auto Member> struct application_door {
-    friend application_state& through_the_door(const Application& app) { return *(app.*Member); }
-};
-
 } // namespace
 } // namespace detail
-
-template struct detail::application_door<&Application::state_>;
 
 int detail::run(int argc, const char* const* argv, std::initializer_list<listed> list) {
     requests = 0;
@@ -96,8 +87,8 @@ int detail::run(int argc, const char* const* argv, std::initializer_list<listed>
     }
     try {
         Application app(Config::load(argc, argv));
-        application_state& state = through_the_door(app);
-        state.list = list;
+        application_state& state = *app.state_;
+        state.list = list; // Its length is known only now, and the public constructor takes one that the compiler knows.
         try {
             app.start();
         } catch (const StartupFailed& failure) {

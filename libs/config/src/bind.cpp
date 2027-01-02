@@ -232,10 +232,10 @@ void known_keys::find_unknown(const config_state& config, std::vector<Fault>& fa
 void bind(const Config& config, const shape& fields, list_mark mark, std::string_view type_name, void* object, std::string_view prefix) {
     check_mark(fields, mark, type_name);
     std::vector<Fault> faults;
-    bind_fields(state_of(config), fields, object, prefix, faults);
+    bind_fields(config.state(), fields, object, prefix, faults);
     known_keys known;
     known.add(fields, prefix);
-    known.find_unknown(state_of(config), faults);
+    known.find_unknown(config.state(), faults);
     if (faults.empty()) return;
     throw Error(codes::settings_refused, "the settings under `" + std::string(prefix) + "` cannot be used.", std::move(faults));
 }

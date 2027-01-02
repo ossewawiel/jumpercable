@@ -53,9 +53,9 @@ void* application_state::built_in(type_id type, const rows::item& wanted_by) {
 bool application_state::holds(const condition_row& condition) const {
     bool out = false;
     if (condition.asks == condition_row::asks_kind::profile) {
-        out = std::ranges::contains(state_of(config).profiles, std::string_view(condition.text));
+        out = std::ranges::contains(config.state().profiles, std::string_view(condition.text));
     } else {
-        const setting* const found = state_of(config).find(plain_key(condition.text));
+        const setting* const found = config.state().find(plain_key(condition.text));
         if (found == nullptr) out = condition.unset_too;
         else if (condition.value != nullptr) out = same_but_for_case(found->value, condition.value);
         else out = read_bool(found->value) != false;
@@ -89,7 +89,7 @@ void application_state::wire() {
     faults.insert(faults.begin(), before.begin(), before.end());
 
     // The settings: bound here, so that a check sees every fault in them, and a start has them before it builds anything.
-    const config_state& values = state_of(config);
+    const config_state& values = config.state();
     known_keys known;
     stopping = {};
     bind_fields(values, shape_of<stop_settings>(), &stopping, "jumper.stop", faults);

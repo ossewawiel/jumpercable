@@ -48,7 +48,6 @@ struct config_state {
     // The value of a key, from the highest source that has it.
     const setting* find(std::string_view plain) const;
 };
-const config_state& state_of(const Config& config);
 
 // Fills the object, and adds one fault for each thing that is wrong. It does not look for unknown keys.
 void bind_fields(const config_state& config, const shape& fields, void* object, std::string_view prefix, std::vector<Fault>& faults);
