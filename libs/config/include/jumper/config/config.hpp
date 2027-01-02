@@ -50,6 +50,7 @@ namespace jumper {
 class Config;
 
 namespace detail {
+struct config_state; // The values and their sources. Only the library sees inside.
 // Fills `object` through its field list, or throws jumper::Error with every fault.
 void bind(const Config& config, const shape& fields, list_mark mark, std::string_view type_name, void* object, std::string_view prefix);
 } // namespace detail
@@ -112,6 +113,8 @@ public:
     Config& operator=(const Config&) noexcept;
     Config& operator=(Config&&) noexcept;
     ~Config();
+
+    const detail::config_state& state() const noexcept; // For the library.
 
 private:
     struct State;

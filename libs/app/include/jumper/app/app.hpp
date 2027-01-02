@@ -303,6 +303,7 @@ public:
     }
 
 private:
+    friend int detail::run(int argc, const char* const* argv, std::initializer_list<detail::listed> list); // For `jumper::run`.
     template <class... L> static std::vector<detail::listed> listed_from(const L&... list) {
         constexpr bool fits = detail::can_be_listed<L...>;
         static_assert(fits, "jumper: after the settings, list your starters and modules. A module is a function: void orders(jumper::Registry& app). "

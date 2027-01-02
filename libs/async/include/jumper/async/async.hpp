@@ -253,6 +253,8 @@ public:
 
 private:
     detail::scope_state* state_;
+    detail::scope_state& state() const noexcept { return *state_; } // For the library.
+
 };
 
 /// Waits. A stop, a client that went away and a time limit end the wait at once, with jumper::Cancelled.
