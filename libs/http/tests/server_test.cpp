@@ -7,6 +7,7 @@
 #include <jumper/async/async.hpp>
 #include <jumper/http/http.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -349,6 +350,242 @@ void a_port_that_is_taken() {
     CHECK_EQ(none.check().size(), 2u); // No limit can be switched off. And what the slice cannot do is no known setting.
 }
 
+// ---- L8: the bodies of all requests together. After each way out of a request the count is 0 again.
+std::string post(std::string_view path, std::size_t size, std::string_view lines = {}) { // The header lines alone.
+    return "POST " + std::string(path) + " HTTP/1.1\r\nhost: a\r\n" + std::string(lines) + "content-length: " + std::to_string(size) + "\r\n\r\n";
+}
+std::string chunked(std::string_view path) { return "POST " + std::string(path) + " HTTP/1.1\r\nhost: a\r\ntransfer-encoding: chunked\r\n\r\n"; }
+std::string letters(std::size_t count) { return std::string(count, 'x'); }
+struct small_program : program {
+    explicit small_program(settings more = {}) : program(more), bodies(app.component<inner::server_state>().bodies) { fake_handler::hold = false; }
+    ~small_program() { fake_handler::hold = false; }
+    bool holds(std::size_t count) { return soon([&] { return bodies.held() == count; }); }
+    const inner::body_total& bodies;
+};
+#define ONE_HUNDRED {"server.max-request-body-size", "100B"}, {"server.max-total-request-body-size", "100B"}
+
+void bodies_that_fit_together() {
+    small_program one({ONE_HUNDRED});
+    raw_client client(one.port);
+    client.send(post("/a", 100) + letters(100)); // As large as one body may be, in an empty server.
+    CHECK_EQ(client.answer().body, "/a" + letters(100));
+    CHECK(one.holds(0));
+
+    fake_handler::hold = true;
+    raw_client first(one.port), second(one.port), third(one.port);
+    first.send(post("/held", 60) + letters(60));
+    CHECK(one.holds(60));
+    client.send(post("/b", 40) + letters(40));
+    CHECK_EQ(client.answer().body, "/b" + letters(40));
+    CHECK(one.holds(60));
+    second.send(post("/b", 41)); // Nothing of the body is sent, and the answer comes all the same.
+    const raw_answer full = second.answer();
+    CHECK(full.status == 503 && full.header("retry-after") == "1" && full.header("connection") == "close");
+    CHECK_EQ(full.body, "{\"title\":\"Service Unavailable\",\"status\":503,\"instance\":\"/b\"}");
+    third.send(post("/held", 40) + letters(40));
+    CHECK(one.holds(100));
+    // The limit is full. A request without a body fits, a body over both limits gets the answer of L2, and nobody is invited to send.
+    client.send(get("/none") + post("/zero", 0) + "POST /chunks HTTP/1.1\r\nhost: a\r\ntransfer-encoding: chunked\r\n\r\n0\r\n\r\n");
+    CHECK_EQ(client.answer().body, "/none");
+    CHECK_EQ(client.answer().body, "/zero");
+    CHECK_EQ(client.answer().body, "/chunks");
+    raw_client both(one.port), invited(one.port);
+    both.send(post("/b", 101));
+    const raw_answer too_large = both.answer();
+    CHECK(too_large.status == 413 && too_large.header("retry-after").empty());
+    invited.send(post("/b", 1, "expect: 100-continue\r\n"));
+    CHECK_EQ(invited.answer().status, 503); // And no 100 before it.
+    fake_handler::hold = false;
+    CHECK(first.answer().status == 200 && third.answer().status == 200);
+    CHECK(one.holds(0));
+    client.send(post("/b", 1, "expect: 100-continue\r\n"));
+    CHECK_EQ(client.answer().status, 100);
+    client.send("x");
+    CHECK_EQ(client.answer().body, "/bx");
+}
+
+void a_body_counts_as_it_arrives() {
+    small_program one({ONE_HUNDRED});
+    raw_client lengths(one.port), chunks(one.port), other(one.port);
+    lengths.send(post("/a", 90));
+    chunks.send(chunked("/b") + "50\r\n"); // 80 are promised, and none has come.
+    std::this_thread::sleep_for(50ms);
+    CHECK_EQ(one.bodies.held(), 0u);
+    lengths.send(letters(50));
+    CHECK(one.holds(50));
+    chunks.send(letters(20));
+    CHECK(one.holds(70));
+    chunks.send(letters(31)); // One more than what is left. It was let in, and is refused half way.
+    const raw_answer refused = chunks.answer();
+    CHECK(refused.status == 503 && refused.header("retry-after") == "1");
+    CHECK(one.holds(50)); // It gave back what it held, and what it still sends does not count.
+    chunks.send(letters(500));
+    std::this_thread::sleep_for(50ms);
+    CHECK_EQ(one.bodies.held(), 50u);
+    other.send(chunked("/c") + "32\r\n" + letters(50) + "\r\n0\r\n\r\n"); // The size lines do not count.
+    CHECK_EQ(other.answer().body, "/c" + letters(50));
+    lengths.send(letters(40));
+    CHECK_EQ(lengths.answer().body, "/a" + letters(90));
+    CHECK(one.holds(0));
+}
+
+void every_way_out_gives_the_body_back() {
+    small_program one({ONE_HUNDRED, {"server.body-timeout", "300ms"}, {"server.request-timeout", "300ms"}, {"jumper.stop.timeout", "3s"}});
+    { // A client that hangs up while plain code runs: the body is still there, so it still counts.
+        fake_handler::hold = true;
+        raw_client client(one.port);
+        client.send(post("/held", 70) + letters(70));
+        CHECK(one.holds(70));
+        CHECK(soon([] { return fake_handler::began == 1; }));
+        client.reset();
+        std::this_thread::sleep_for(500ms); // The time of the request is over too.
+        CHECK_EQ(one.bodies.held(), 70u);
+        fake_handler::hold = false;
+        CHECK(one.holds(0));
+    }
+    { // An answer that is read slowly: the work has ended, and the body is gone.
+        raw_client slow(one.port, 4096);
+        slow.send(post("/big", 70) + letters(70));
+        CHECK(soon([] { return fake_handler::began == 2; }));
+        CHECK(one.holds(0));
+        raw_client next(one.port);
+        next.send(post("/a", 100) + letters(100));
+        CHECK_EQ(next.answer().status, 200);
+        CHECK_EQ(slow.answer().body.size(), 30'000'000u); // It was still on its way.
+    }
+    { // 408, and the 503 of L5, which has no `retry-after`.
+        raw_client half(one.port), late(one.port);
+        half.send(post("/a", 50) + letters(20));
+        late.send(post("/slow", 30) + letters(30));
+        CHECK(one.holds(50));
+        CHECK_EQ(half.answer().status, 408);
+        const raw_answer over = late.answer();
+        CHECK(over.status == 503 && over.header("retry-after").empty());
+        CHECK(one.holds(0));
+    }
+    { // 413 half way, a broken chunk, and clients that vanish in the middle, politely or not.
+        raw_client large(one.port), broken(one.port), polite(one.port), rude(one.port);
+        large.send(chunked("/a") + "a\r\n" + letters(10) + "\r\n");
+        broken.send(chunked("/a") + "a\r\n" + letters(10));
+        polite.send(post("/a", 50) + letters(10));
+        rude.send(chunked("/a") + "a\r\n" + letters(10));
+        CHECK(one.holds(40));
+        large.send("5b\r\n");
+        CHECK_EQ(large.answer().status, 413);
+        CHECK(one.holds(30));
+        broken.send("xx");
+        CHECK_EQ(broken.answer().status, 400);
+        CHECK(one.holds(20));
+        polite.end_sending();
+        CHECK(one.holds(10));
+        rude.reset();
+        CHECK(one.holds(0));
+    }
+    { // The stop, with a body that is half here and one whose work still runs.
+        raw_client half(one.port), work(one.port);
+        half.send(post("/a", 50) + letters(20));
+        work.send(post("/late", 30) + letters(30));
+        CHECK(one.holds(50));
+        one.app.stop();
+        CHECK_EQ(one.bodies.held(), 0u);
+    }
+}
+
+void the_log_of_the_refusals() {
+    using std::chrono::system_clock;
+    inner::refusal_lines lines;
+    const system_clock::time_point start{1'000'000s};
+    CHECK(lines.refused(start) == 1u);
+    for (int at = 0; at < 5; ++at) CHECK(!lines.refused(start + 9999ms));
+    CHECK(lines.refused(start + 10s) == 6u);
+    CHECK(!lines.refused(start + 19s));
+    CHECK(lines.refused(start + 1h) == 2u);
+    CHECK(lines.refused(start) == 1u); // The time of day was set back.
+
+    written_lines written;
+    bool refused = false;
+    {
+        small_program one({ONE_HUNDRED, {"logging.level.root", "warn"}});
+        fake_handler::hold = true;
+        raw_client first(one.port), second(one.port), third(one.port);
+        first.send(post("/held", 60) + letters(60));
+        refused = one.holds(60);
+        second.send(post("/b", 41));
+        refused = refused && second.answer().status == 503;
+        third.send(post("/b", 41));
+        refused = refused && third.answer().status == 503;
+        fake_handler::hold = false;
+        refused = refused && first.answer().status == 200;
+    }
+    const std::string said = written.end();
+    CHECK(refused);
+    const std::size_t at = said.find("JUMPER-HTTP-0005");
+    CHECK(at != std::string::npos && said.find("JUMPER-HTTP-0005: the", said.find("JUMPER-HTTP-0005: the") + 1) == std::string::npos); // One line for the two.
+    CHECK(said.find("\"level\":\"warn\"") != std::string::npos && said.find("\"limit\":100") != std::string::npos && said.find("\"held\":60") != std::string::npos &&
+          said.find("\"refused\":1") != std::string::npos);
+}
+
+void a_total_that_is_too_small() {
+    Application small(Config::of({{"logging.level.root", "off"}, {"server.port", "0"}, {"server.max-request-body-size", "101B"}, {"server.max-total-request-body-size", "100B"}}), starters::async, server_only);
+    const auto failed = CHECK_THROWS(StartupFailed, small.start());
+    const Fault* found = nullptr;
+    for (const Fault& fault : failed->faults())
+        if (fault.code.text() == "JUMPER-CFG-0003") found = &fault;
+    CHECK(found != nullptr && found->detail("key")->value == "server.max-total-request-body-size" && found->detail("rule")->value == "at_least(101)");
+    Application none(Config::of({{"logging.level.root", "off"}, {"server.port", "0"}, {"server.max-total-request-body-size", "0"}}), starters::async, server_only);
+    CHECK_EQ(none.check().size(), 1u);
+}
+
+// Many connections that leave in every way at any moment, and the count is 0 at the end. The sanitizers look at it.
+void many_bodies_at_once() {
+    small_program one({{"server.max-request-body-size", "60000B"}, {"server.max-total-request-body-size", "150000B"}, {"server.body-timeout", "100ms"}, {"server.request-timeout", "200ms"},
+                       {"jumper.stop.timeout", "5s"}});
+    std::atomic<int> good = 0, full = 0, wrong = 0;
+    const auto round = [&](int seed) {
+        const std::size_t size = 1000 + static_cast<std::size_t>(seed * 7919 % 59000);
+        const int kind = seed % 9;
+        raw_client client(one.port, kind == 6 ? 4096 : 0);
+        const auto look = [&](std::initializer_list<int> allowed) {
+            const raw_answer answer = client.answer(20s);
+            if (answer.status == 200) ++good;
+            if (answer.status == 503 && answer.header("retry-after") == "1") {
+                ++full;
+                return;
+            }
+            if (std::find(allowed.begin(), allowed.end(), answer.status) == allowed.end()) ++wrong;
+        };
+        switch (kind) {
+        case 0: client.send(post("/a", size) + letters(size)), look({200}); break;
+        case 1: client.send(chunked("/a") + "3e8\r\n" + letters(1000) + "\r\n3e8\r\n" + letters(1000) + "\r\n0\r\n\r\n"), look({200}); break;
+        case 2: client.send(post("/a", size) + letters(size / 2)), client.reset(); break;
+        case 3: client.send(post("/a", size) + letters(size / 2)), look({408}); break;
+        case 4: client.send(chunked("/a") + "3e8\r\n" + letters(1001)), look({400}); break;
+        case 5: client.send(chunked("/a") + "3e8\r\n" + letters(1000) + "\r\nffff\r\n"), look({413}); break;
+        case 6: client.send(post("/big", size) + letters(size)), client.reset(); break;
+        case 7: client.send(post("/held_late", size) + letters(size)), client.end_sending(); break;
+        default: client.send(post("/slow", size) + letters(size)), look({503}); break;
+        }
+    };
+    {
+        std::vector<std::jthread> clients;
+        for (int at = 0; at < 24; ++at)
+            clients.emplace_back([&round, &wrong, at] {
+                for (int count = 0; count < 36; ++count) {
+                    try {
+                        round(at * 36 + count + at);
+                    } catch (const std::exception&) { ++wrong; }
+                }
+            });
+    }
+    CHECK_EQ(wrong.load(), 0);
+    CHECK(good > 0 && full > 0);
+    std::printf("     %d answers, %d refused by the limit of all bodies\n", good.load(), full.load());
+    CHECK(one.holds(0));
+    raw_client last(one.port);
+    last.send(post("/a", 60000) + letters(60000));
+    CHECK_EQ(last.answer().status, 200);
+}
+
 // Many connections that come, ask, and leave at any moment, while the server stops. The sanitizers look at it.
 void a_stop_under_load() {
     for (int round = 0; round < 5; ++round) {
@@ -389,5 +626,7 @@ int main(int argc, char** argv) {
                       {{"answers", answers}, {"refusals", refusals}, {"time_limits", time_limits}, {"after_a_time_limit", after_a_time_limit}, {"a_client_that_is_gone", a_client_that_is_gone},
                        {"one_connection_too_many", one_connection_too_many}, {"a_stop_with_every_kind_of_connection", a_stop_with_every_kind_of_connection},
                        {"a_handler_that_nothing_can_interrupt", a_handler_that_nothing_can_interrupt}, {"a_port_that_is_taken", a_port_that_is_taken},
-                       {"a_stop_under_load", a_stop_under_load}});
+                       {"a_stop_under_load", a_stop_under_load}, {"bodies_that_fit_together", bodies_that_fit_together}, {"a_body_counts_as_it_arrives", a_body_counts_as_it_arrives},
+                       {"every_way_out_gives_the_body_back", every_way_out_gives_the_body_back}, {"the_log_of_the_refusals", the_log_of_the_refusals},
+                       {"a_total_that_is_too_small", a_total_that_is_too_small}, {"many_bodies_at_once", many_bodies_at_once}});
 }

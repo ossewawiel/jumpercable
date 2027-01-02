@@ -154,6 +154,17 @@ void values_that_are_refused() {
         CHECK(broken.body.find("errors") == std::string::npos);
     }
     CHECK_EQ(one.ask("PUT /orders/a", json, "{}").status, 400); // An awaiting handler.
+    // The lists of one body hold 10,000 items together, and the handler never sees one more. No entry names a field.
+    const auto items = [](std::size_t count) {
+        std::string out = "{\"name\":\"a\",\"x\":[0";
+        for (std::size_t at = 1; at < count; ++at) out += ",0";
+        return out + "]}";
+    };
+    for (const std::string_view line : {"POST /orders", "PUT /orders/a"}) {
+        CHECK_EQ(one.ask(line, json, items(10'000)).status, 200);
+        const raw_answer many = one.ask(line, json, items(10'001));
+        CHECK(many.status == 400 && many.body.find("errors") == std::string::npos);
+    }
     const raw_answer no_json = one.ask("POST /orders", "content-type: text/plain\r\n", "{");
     CHECK(no_json.status == 415 && no_json.header("accept") == "application/json, application/*+json");
     CHECK_EQ(one.ask("POST /orders", "", "{").status, 415);

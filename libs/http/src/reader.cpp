@@ -232,6 +232,7 @@ void request_reader::head_ended() {
     if (lengths_ > 1 || wrong_length_) return refuse(400, bad_length);
     if (too_long_ || left_ > limits_.body) return refuse(413, long_body);
     if (!old_version_ && wrong_expect_) return refuse(417, "");
+    if (share_ != nullptr && !share_->would_fit(left_)) return refuse_full(); // Without a length `left_` is 0, which always fits.
     keep_ = !asked_to_close_ && (!old_version_ || asked_to_keep_);
     continue_ = wants_continue_ && !old_version_;
     counted_before_ = line_begin_;
@@ -240,10 +241,14 @@ void request_reader::head_ended() {
     made_->body.reserve(static_cast<std::size_t>(std::min<std::uint64_t>(left_, 65536))); // No more before it arrives.
 }
 
-// ---- S4 and L2: the body.
+// ---- S4, L2 and L8: the body.
 
 std::size_t request_reader::feed_data(std::string_view given) {
     const auto taken = static_cast<std::size_t>(std::min<std::uint64_t>(left_, given.size()));
+    if (share_ != nullptr && !share_->take(taken)) {
+        refuse_full();
+        return 0;
+    }
     made_->body.append(given.substr(0, taken));
     left_ -= taken;
     if (left_ == 0) part_ = part_ == part::length ? part::complete : part::chunk_end;

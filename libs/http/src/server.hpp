@@ -2,6 +2,7 @@
 // sources only.
 #pragma once
 
+#include "bodies.hpp"
 #include "message.hpp"
 #include "observer.hpp"
 #include "reader.hpp"
@@ -11,6 +12,7 @@
 #include "net/src/listener.hpp"
 #include "net/src/stream.hpp"
 
+#include <jumper/base/clock.hpp>
 #include <jumper/base/describe.hpp>
 
 #include <atomic>
@@ -30,7 +32,9 @@ struct server_settings {
     std::string address;
     int max_http_request_header_size = 8192;
     std::int64_t max_request_body_size = 1 << 20;
+    std::int64_t max_total_request_body_size = 8 << 20;
     int max_json_nesting = 1000;
+    int max_json_list_items = 10000;
     int max_connections = 8192;
     std::chrono::milliseconds header_timeout{10000}, body_timeout{30000}, request_timeout{30000}, idle_timeout{60000}, answer_timeout{60000};
 };
@@ -40,7 +44,9 @@ constexpr auto describe(type<server_settings>) {
                   field<&server_settings::address>("The address to listen on. Empty: every address."),
                   field<&server_settings::max_http_request_header_size>("The first line and the header lines of a request.", bytes, at_least(1), at_most(1 << 28)),
                   field<&server_settings::max_request_body_size>("The body of a request.", bytes, at_least(1), at_most(1 << 30)),
+                  field<&server_settings::max_total_request_body_size>("The bodies of all requests at one moment, together.", bytes, at_least(1), at_most(std::int64_t{1} << 40)),
                   field<&server_settings::max_json_nesting>("How many lists and objects a JSON value may sit inside.", at_least(1)),
+                  field<&server_settings::max_json_list_items>("How many items the lists of one JSON body may hold together.", at_least(1)),
                   field<&server_settings::max_connections>("Open connections. The next one waits.", at_least(1)),
                   field<&server_settings::header_timeout>("From the first byte of a request to the end of its header lines.", time),
                   field<&server_settings::body_timeout>("From the header lines to the last byte of the body.", time),
@@ -69,7 +75,7 @@ struct loop_share {
 };
 
 struct server_state {
-    server_state(const server_settings& wanted, EventLoops& loops, request_handler& handler, All<request_observer> observers, Logs& logs);
+    server_state(const server_settings& wanted, EventLoops& loops, request_handler& handler, All<request_observer> observers, Logs& logs, Clock& clock);
     void start();
     void stop(std::chrono::milliseconds limit);
 
@@ -78,6 +84,9 @@ struct server_state {
     request_handler& handler;
     const All<request_observer> observers;
     Logger& log;
+    Clock& clock;
+    body_total bodies;      // L8
+    refusal_lines refusals; // Of L8.
     std::chrono::milliseconds shortest; // Of the limits.
     std::atomic<int> port{0};
     std::atomic<bool> stopping{false};
