@@ -58,12 +58,14 @@
 //   - The waits go one way: plain code waits for an event loop, and an event loop for a pool. The other way round is
 //     refused with a code, because a pool could wait for itself.
 //
-// Settings of this module. Each is a proposal until it is measured, but those of the plain pool: D-85 has their measurement.
+// Settings of this module. Each is a proposal until it is measured, but those of the plain pool: D-85 has their
+// measurement, which was made on one processor only.
 //   - `jumper.async.loops`, 0: the event loops. 0 means one for each processor that the program may use.
 //   - `jumper.async.blocking.threads`, 16, and `jumper.async.blocking.queue`, 1000: the pool of `jumper::blocking`.
-//   - `jumper.async.plain.threads`, 0, and `jumper.async.plain.queue`, 1000: the pool of `jumper::plain_handler`. 0 means
-//     20 threads for each processor that the program may use, and 200 at most. A request that finds every thread at
-//     work waits in the queue, inside the time limit of its request.
+//   - `jumper.async.plain.threads`, 0, and `jumper.async.plain.queue`, 1000: the pool of `jumper::plain_handler`. 0
+//     means 20 threads for each processor that the program may use, and 200 at most. The 200 cap only that count: a
+//     number that is set, from 1 to 10000, is taken as it is. A request that finds every thread at work waits in the
+//     queue, inside the time limit of its request.
 //   - `jumper.async.blocked-after`, 100ms: how long one step of a task may hold up its event loop before the log line.
 #pragma once
 
