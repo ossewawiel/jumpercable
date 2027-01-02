@@ -13,6 +13,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -369,6 +370,34 @@ void in_an_application() {
     CHECK(inner::processors_for_this_program() >= 1);
 }
 
+// 0 is the default of the setting (D-85).
+void how_many_plain_threads() {
+    const auto within = [](int machine, const char* says) {
+        std::istringstream file(says);
+        return inner::processors_within(machine, file);
+    };
+    CHECK_EQ(within(8, "max 100000"), 8);
+    CHECK_EQ(within(8, ""), 8);
+    CHECK_EQ(within(8, "100000 100000"), 1);
+    CHECK_EQ(within(8, "150000 100000"), 2);
+    CHECK_EQ(within(8, "10000 100000"), 1);
+    CHECK_EQ(within(8, "9000000000000 1"), 8);
+    CHECK_EQ(within(8, "0 100000"), 8);
+    for (const auto& [processors, threads] : {std::pair{0, 20}, {1, 20}, {2, 40}, {4, 80}, {9, 180}, {10, 200}, {11, 200}, {1024, 200}}) CHECK_EQ(inner::plain_threads_for(processors), threads);
+
+    const auto limits = [](inner::plain_settings plain) {
+        const machine m({.loops = 1, .blocking = {}, .plain = plain, .blocked_after = 10s});
+        const jumper::Error full = m.state.plain.full({});
+        return full.faults().front().detail("threads")->value + " " + full.faults().front().detail("queue")->value;
+    };
+    CHECK_EQ(limits({}), std::to_string(inner::plain_threads_for(inner::processors_for_this_program())) + " 1000");
+    CHECK_EQ(limits({.threads = 300, .queue = 7}), "300 7"); // A number that is set is taken as it is.
+
+    const auto starts = [](std::string_view threads) { return jumper::Application(jumper::Config::of({{"jumper.async.plain.threads", threads}}), jumper::starters::async).check().empty(); };
+    CHECK(starts("0") && starts("10000"));
+    CHECK(!starts("-1") && !starts("10001"));
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -377,5 +406,5 @@ int main(int argc, char** argv) {
                        {"tasks_together", tasks_together}, {"the_first_wins", the_first_wins}, {"a_time_limit", a_time_limit}, {"the_blocking_pool", the_blocking_pool},
                        {"plain_waits_that_are_refused", plain_waits_that_are_refused}, {"a_blocked_loop_is_logged_once", a_blocked_loop_is_logged_once},
                        {"failures_are_logged", failures_are_logged}, {"the_context_stays", the_context_stays}, {"completions", completions},
-                       {"waits_against_a_stop", waits_against_a_stop}, {"in_an_application", in_an_application}});
+                       {"waits_against_a_stop", waits_against_a_stop}, {"in_an_application", in_an_application}, {"how_many_plain_threads", how_many_plain_threads}});
 }

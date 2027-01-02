@@ -102,13 +102,19 @@ void task_base::finished(task_base& task) noexcept {
 
 // ---- All loops, the pools and the watch.
 
+int processors_within(int machine, std::istream& cpu_max) {
+    double quota = 0, period = 0;
+    if (!(cpu_max >> quota >> period) || !(quota > 0) || !(period > 0)) return machine; // `max`, or no such file.
+    const double whole = std::ceil(quota / period);
+    return whole < machine ? std::max(1, static_cast<int>(whole)) : machine;
+}
+int plain_threads_for(int processors) noexcept { return processors < 10 ? 20 * std::max(processors, 1) : 200; }
 int processors_for_this_program() noexcept {
     int count = std::max(1, static_cast<int>(std::thread::hardware_concurrency())); // It knows the affinity.
 #if defined(__linux__)
     try {
-        std::ifstream limit("/sys/fs/cgroup/cpu.max"); // `100000 100000`, or `max 100000`.
-        double quota = 0, period = 0;
-        if (limit >> quota >> period && quota > 0 && period > 0) count = std::min(count, std::max(1, static_cast<int>(std::ceil(quota / period))));
+        std::ifstream limit("/sys/fs/cgroup/cpu.max");
+        count = processors_within(count, limit);
     } catch (...) { static_cast<void>(0); } // No such file: no limit is known.
 #endif
     return count;
@@ -116,7 +122,7 @@ int processors_for_this_program() noexcept {
 
 loops_state::loops_state(const async_settings& wanted, Logs& logs)
     : settings(wanted), log(logs.logger("jumper.async")), blocking(thread_kind::blocking, "blocking", wanted.blocking.threads, wanted.blocking.queue),
-      plain(thread_kind::plain, "plain", wanted.plain.threads, wanted.plain.queue) {
+      plain(thread_kind::plain, "plain", wanted.plain.threads > 0 ? wanted.plain.threads : plain_threads_for(processors_for_this_program()), wanted.plain.queue) {
     const int count = wanted.loops > 0 ? wanted.loops : processors_for_this_program();
     for (int at = 0; at < count; ++at) loops.push_back(std::make_unique<loop>(*this));
     try {

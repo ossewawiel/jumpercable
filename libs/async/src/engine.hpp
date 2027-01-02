@@ -25,6 +25,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
+#include <iosfwd>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -40,8 +41,8 @@ struct blocking_settings {
     int queue = 1000;
 };
 struct plain_settings {
-    int threads = 200;
-    int queue = 100;
+    int threads = 0; // 0: see `plain_threads_for`.
+    int queue = 1000;
 };
 struct async_settings {
     int loops = 0;
@@ -53,7 +54,8 @@ constexpr auto describe(type<blocking_settings>) {
     return fields(field<&blocking_settings::threads>(at_least(1), at_most(10000)), field<&blocking_settings::queue>(at_least(0), at_most(1000000)));
 }
 constexpr auto describe(type<plain_settings>) {
-    return fields(field<&plain_settings::threads>(at_least(1), at_most(10000)), field<&plain_settings::queue>(at_least(0), at_most(1000000)));
+    return fields(field<&plain_settings::threads>("The most plain handlers that run at one time. 0: 20 for each processor that the program may use, and 200 at most.", at_least(0), at_most(10000)),
+                  field<&plain_settings::queue>("How many requests wait for a thread.", at_least(0), at_most(1000000)));
 }
 constexpr auto describe(type<async_settings>) {
     return fields(field<&async_settings::loops>("The event loops. 0: one for each processor that the program may use.", at_least(0), at_most(1024)),
@@ -171,5 +173,8 @@ void log_failure(Logger& log, const std::exception_ptr& failure, const std::stri
 bool start_in(TaskScope& scope, Task<> task, loop& home);
 
 int processors_for_this_program() noexcept; // By the affinity of the process, and by the limit of its container.
+// The same, for a machine with so many, and with what the system says in `cpu.max`: `150000 100000`, or `max 100000`.
+int processors_within(int machine, std::istream& cpu_max);
+int plain_threads_for(int processors) noexcept; // What `jumper.async.plain.threads=0` means (D-85).
 
 } // namespace jumper::detail
