@@ -187,7 +187,7 @@ void the_nesting() {
     CHECK_EQ(refused<shop::Node>(nested(1001)), "0002 object"); // The innermost list sits inside 1000 others.
     CHECK_EQ(refused<shop::Node>(nested(1002)), "0005 1000");
     CHECK_EQ(refused<shop::Node>(std::string(1000000, '[')), "0005 1000");
-    CHECK_EQ(refused<shop::Node>(std::string(3000000, '['), {2000000}), "0005 2000000"); // The text costs no stack.
+    CHECK_EQ(refused<shop::Node>(std::string(3000000, '['), {2000000, 3000000}), "0005 2000000"); // The text costs no stack.
     // A struct that holds itself.
     std::string tree;
     for (int at = 0; at < 499; ++at) tree += "{\"name\":\"n\",\"children\":[";
@@ -202,7 +202,7 @@ void the_nesting() {
 #ifndef JUMPER_TEST_CANNOT_REPLACE_NEW
 template <class T> std::size_t costs(const std::string& text, std::size_t most) {
     const std::size_t before = most_held = held;
-    static_cast<void>(from_json<T>(text));
+    static_cast<void>(from_json<T>(text, {.list_items = text.size()})); // The limit of the items would hide what the reader keeps.
     check::that(most_held - before < most, (text.substr(0, 60) + " costs " + std::to_string(most_held - before) + " bytes").c_str(), __FILE__, __LINE__);
     return most_held - before;
 }
@@ -291,6 +291,73 @@ void a_list_with_many_nulls() {
     CHECK_EQ(refused<std::vector<std::optional<shop::Line>>>(text + "3]"), "0002 [101] object");
 }
 
+// The lists of one text hold 10,000 items together, and the reader stops at the next one.
+void how_many_items() {
+    const auto list = [](std::size_t count, const std::string& item) {
+        std::string out = "[";
+        for (std::size_t at = 0; at < count; ++at) out += (at == 0 ? "" : ",") + item;
+        return out + "]";
+    };
+    CHECK_EQ(refused<std::vector<int>>(list(10'000, "1")), "accepted");
+    CHECK_EQ(refused<std::vector<int>>(list(10'001, "1")), "0007 10000");
+    CHECK_EQ(refused<std::vector<int>>(list(10'001, "1"), {.list_items = 10'001}), "accepted");
+    CHECK_EQ(refused<std::vector<std::vector<int>>>("[[1,2],[3]]", {.list_items = 5}), "accepted");
+    CHECK_EQ(refused<std::vector<std::vector<int>>>("[[1,2],[3]]", {.list_items = 4}), "0007 4");
+    CHECK_EQ(refused<std::vector<int>>("[ ]", {.list_items = 0}), "accepted");
+    CHECK_EQ(refused<std::vector<int>>("[1", {.list_items = 0}), "0007 0"); // It stops there, and sees no end that is missing.
+    // A list that no field has, one of the wrong kind, and one of a member that comes again.
+    CHECK_EQ(refused<shop::Line>(R"({"sku":"a","x":)" + list(10'000, "{}") + "}"), "accepted");
+    CHECK_EQ(refused<shop::Line>(R"({"sku":"a","x":)" + list(10'001, "{}") + "}"), "0007 10000");
+    CHECK_EQ(refused<shop::Line>(R"({"sku":[1,2,3]})", {.list_items = 2}), "0007 2");
+    CHECK_EQ(refused<std::vector<shop::Line>>(list(10'001, "7")), "0007 10000");
+    CHECK_EQ(refused<shop::Order>(R"({"customer":"a","lines":[{"sku":"a"}],"lines":[{"sku":"b"}]})", {.list_items = 1}), "0007 1");
+    // The members of an object are no items, here.
+    std::string members = R"({"sku":"a")";
+    for (int at = 0; at < 20'000; ++at) members += R"(,"x":{})";
+    CHECK_EQ(refused<shop::Line>(members + "}"), "accepted");
+}
+
+std::string value_refused(std::string_view text, jumper::JsonLimits limits = {}) {
+    const auto read = jumper::Json::parse(text, limits);
+    if (read) return "accepted";
+    CHECK(read.error().code() == jumper::codes::json_refused);
+    return faults_of(read.error());
+}
+// `Json::parse` keeps every member, so there a member counts as an item.
+void a_value_of_any_form() {
+    using jumper::Json;
+    CHECK_EQ(value_refused(R"({"a":1,"b":{"c":2}})", {.list_items = 3}), "accepted");
+    CHECK_EQ(value_refused(R"({"a":1,"b":{"c":2}})", {.list_items = 2}), "0007 2");
+    CHECK_EQ(value_refused(R"({"a":1,"a":2})", {.list_items = 1}), "0007 1");
+    CHECK_EQ(value_refused(R"([{"a":[1]}])", {.list_items = 3}), "accepted");
+    CHECK_EQ(value_refused(R"([{"a":[1]}])", {.list_items = 2}), "0007 2");
+    std::string members = R"({"x":0)";
+    for (int at = 1; at < 10'000; ++at) members += R"(,"x":0)";
+    CHECK_EQ(value_refused(members + "}"), "accepted");
+    CHECK_EQ(value_refused(members + R"(,"x":0})"), "0007 10000");
+    CHECK_EQ(value_refused("[[1]]", {.nesting = 1}), "0005 1");
+    for (const std::string_view bad : {"", "{", "[1,]", R"({"a":1,})", R"({"a"})", "[1 2]", "nul", "1 2"}) CHECK_EQ(value_refused(bad).substr(0, 4), "0001");
+
+    const Json all = Json::parse(R"( {"id":7,"n\u0061me":"a\u00e9\n","list":[true,null,[1,2.5],{"x":false}],"id":8,"none":null,"big":1E400,"":"empty"} )").value();
+    CHECK(all.kind() == Json::Kind::object && all.size() == 7 && all["id"].as_number() == 8.0);
+    CHECK_EQ(all["name"].as_text().value(), "a\xC3\xA9\n");
+    CHECK_EQ(all[""].as_text().value(), "empty");
+    const Json list = all["list"];
+    CHECK(list.kind() == Json::Kind::list && list.size() == 4 && list[0].as_bool() == true && list[1].kind() == Json::Kind::null);
+    CHECK(list[2][1].as_number() == 2.5 && list[3]["x"].as_bool() == false && list[3]["x"].kind() == Json::Kind::boolean);
+    CHECK(all["none"].kind() == Json::Kind::null && all["absent"].kind() == Json::Kind::null && list[4].kind() == Json::Kind::null);
+    CHECK(all["big"].kind() == Json::Kind::number && !all["big"].as_number());
+    CHECK(!all["id"].as_text() && !all["name"].as_number() && !list.as_bool() && list["x"].kind() == Json::Kind::null && all[1].kind() == Json::Kind::null);
+    CHECK(Json().kind() == Json::Kind::null && Json().size() == 0 && Json()["a"][1].kind() == Json::Kind::null);
+    // A part keeps the whole alive, and a deep text costs no stack.
+    const Json part = Json::parse(R"({"a":[{"b":"kept"}]})").value()["a"][std::size_t{0}]["b"];
+    CHECK_EQ(part.as_text().value(), "kept");
+    const std::size_t depth = 200'000;
+    Json deep = Json::parse(std::string(depth, '[') + std::string(depth, ']'), {.nesting = depth, .list_items = depth}).value();
+    for (std::size_t at = 1; at < depth; ++at) deep = deep[std::size_t{0}];
+    CHECK(deep.kind() == Json::Kind::list && deep.size() == 0);
+}
+
 // Every prefix of a good text, and the text with one byte changed. The sanitizers look at it.
 void damaged_text() {
     const std::string good = R"({"id":-7,"customer":"a\u00e9\ud83d\ude00\n","lines":[{"sku":"x","quantity":2},{}],"timeToPay":1.5e1,"pin":null,"is_paid":false})";
@@ -316,5 +383,6 @@ int main(int argc, char** argv) {
                                    {"what_a_text_costs", what_a_text_costs},
 #endif
                                    {"members_that_no_field_has", members_that_no_field_has}, {"members_that_come_again", members_that_come_again},
-                                   {"a_list_with_many_nulls", a_list_with_many_nulls}});
+                                   {"a_list_with_many_nulls", a_list_with_many_nulls},
+                                   {"how_many_items", how_many_items}, {"a_value_of_any_form", a_value_of_any_form}});
 }

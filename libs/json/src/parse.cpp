@@ -37,30 +37,37 @@ bool same_name(const member& of, std::string_view name) {
 // Reads with a loop and a stack of its own, so the nesting of the text costs no stack of the thread.
 class parser {
 public:
-    parser(std::size_t nesting, const shape& fields, parsed_json& out) : text_(out.text), nesting_(nesting), out_(out), tokens_(out.tokens), wanted_(&fields) {}
+    parser(const JsonLimits& limits, const shape* fields, parsed_json& out)
+        : text_(out.text), limits_(limits), keeps_all_(fields == nullptr), out_(out), tokens_(out.tokens), wanted_(fields) {}
 
     std::optional<Fault> run() {
         std::vector<around> open; // The lists and the objects around the place that is read.
         for (;;) {
             // A value begins here.
-            if (open.size() > nesting_) return too_deep();
+            if (open.size() > limits_.nesting) return too_deep();
             space();
             if (at_ == text_.size()) return broken();
             const char first = text_[at_];
-            if (!open.empty() && open.back().is_list) wanted_ = open.back().next_item(first);
+            if (!open.empty() && open.back().is_list) {
+                if (!counted()) return too_many();
+                wanted_ = open.back().next_item(first);
+            }
             if (first == '[' || first == '{') {
                 ++at_;
                 open.push_back(begin(first == '['));
                 space();
                 if (at_ < text_.size() && text_[at_] == (first == '[' ? ']' : '}')) ++at_, close(open);
                 else {
-                    if (first == '{' && !name(open.back())) return broken();
+                    if (first == '{') {
+                        if (!name(open.back())) return broken();
+                        if (keeps_all_ && !counted()) return too_many();
+                    }
                     continue;
                 }
             } else {
                 const std::size_t before = tokens_.size();
                 if (!scalar(first)) return broken();
-                if (wanted_ == nullptr) tokens_.resize(before);
+                if (wanted_ == nullptr && !keeps_all_) tokens_.resize(before);
             }
             // A value has ended here.
             for (;;) {
@@ -74,6 +81,7 @@ public:
                     if (!in_list) {
                         space();
                         if (!name(open.back())) return broken();
+                        if (keeps_all_ && !counted()) return too_many();
                     }
                     break;
                 }
@@ -106,6 +114,7 @@ private:
         }
     };
     around begin(bool is_list) {
+        if (keeps_all_) return {is_list, true, add(is_list ? token_kind::list : token_kind::object)};
         if (wanted_ == nullptr) return {is_list};
         const shape* const type = bare(wanted_);
         const bool fits = type->kind == (is_list ? field_kind::list : field_kind::object);
@@ -114,8 +123,15 @@ private:
 
     Fault broken() const { return {codes::malformed_json, "the text is no JSON.", {}, {}, {{"at", std::to_string(at_), {}}}}; }
     Fault too_deep() const {
-        return {codes::nested_too_deep, "a value sits inside more than " + std::to_string(nesting_) + " lists and objects.", {}, {}, {{"limit", std::to_string(nesting_), {}}}};
+        const std::string limit = std::to_string(limits_.nesting);
+        return {codes::nested_too_deep, "a value sits inside more than " + limit + " lists and objects.", {}, {}, {{"limit", limit, {}}}};
     }
+    Fault too_many() const {
+        const std::string limit = std::to_string(limits_.list_items);
+        return {codes::too_many_items, std::string(keeps_all_ ? "the lists and objects" : "the lists") + " hold more than " + limit + " items together.", {}, {}, {{"limit", limit, {}}}};
+    }
+    // One more item, or one more member that is kept. False: it is over the limit.
+    bool counted() noexcept { return items_++ < limits_.list_items; }
     std::uint32_t add(token_kind kind) {
         const auto place = static_cast<std::uint32_t>(tokens_.size());
         tokens_.push_back({kind, false, static_cast<std::uint32_t>(at_), static_cast<std::uint32_t>(at_), 1});
@@ -135,6 +151,7 @@ private:
         space();
         if (at_ == text_.size() || text_[at_] != ':') return false;
         ++at_;
+        if (keeps_all_) return true;
         json_token& made_name = tokens_[made];
         if (object.type == nullptr) wanted_ = nullptr;
         else wanted_ = made_name.escaped ? member_of(*object.type, out_.words(made_name), made_name.size) : member_of(*object.type, out_.letters(made_name), made_name.size);
@@ -246,7 +263,9 @@ private:
     }
 
     std::string_view text_;
-    std::size_t nesting_;
+    const JsonLimits limits_;
+    const bool keeps_all_;
+    std::size_t items_ = 0; // Of all lists together.
     const parsed_json& out_;
     std::vector<json_token>& tokens_;
     const shape* wanted_; // Of the value that is read. Null: nobody reads it later, so it gets no token.
@@ -289,11 +308,11 @@ std::string parsed_json::words(const json_token& of) const {
     return out;
 }
 
-std::optional<Fault> parse_json(std::string_view text, const JsonLimits& limits, const shape& fields, parsed_json& out) {
+std::optional<Fault> parse_json(std::string_view text, const JsonLimits& limits, const shape* fields, parsed_json& out) {
     if (text.size() >= std::numeric_limits<std::uint32_t>::max()) throw std::length_error("a JSON text of 4 GB or more");
     out.text = text;
     out.tokens.clear();
-    return parser(limits.nesting, fields, out).run();
+    return parser(limits, fields, out).run();
 }
 
 } // namespace jumper::detail
