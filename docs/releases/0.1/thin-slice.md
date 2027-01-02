@@ -16,7 +16,7 @@ fact in each sentence. A sentence with **not measured** says that nobody took th
 ## For the decision in step 6
 
 The full run of 2027-01-02 on a quiet PC counts (section 8, "The full run"). The earlier figures come from a busier PC of another kind. The
-owner decides.
+owner decided on the same day: D-84.
 
 | Rule | The full run, as a ratio to Axum | The earlier first look | Under the rule |
 |---|---|---|---|
@@ -532,15 +532,16 @@ ratio of a single round.
 - The peak of the slice moves from round to round, and those of the rivals do not. By the first look, each small
   wait makes more plain threads, and they stay. The full run did not count the threads.
 - In round 4 the slowest answer took 1,056 ms. One pause of that length refuses about 750 requests, as the next part shows, and this run refused
-  1,397. About 600 answers took longer than 547 ms, and the slice holds 300 requests at once. So it was held up for longer, or more than once.
-  The file has no times of single requests. The cause is **not known**: the log of the system names nothing. userver met a wait of the same
-  length in the warm-up of one run with a batch delay of 5 s. It refused nothing, and its peak was 106 MiB.
+  1,397. About 600 answers took longer than 547 ms, and the slice holds 300 requests at once. So it was held up more than once, or slowed for
+  a longer time without a full stop.
+  The file has no times of single requests. The cause is **not known**: the log of the system names nothing. userver met a wait of about a
+  second in the warm-up of one run with a batch delay of 5 s. It refused nothing, and its peak was 106 MiB.
 
 **The batch delay of userver** moves its peak. Three runs each, with the times of the full run, just before it:
 
 | `max-batch-delay` | `memory_peak`, MiB | `memory_pss`, MiB |
 |---|---|---|
-| 100 ms, the default of userver | 25.3 (25.2 to 25.4) | 51.7 (51.6 to 51.8) |
+| 100 ms, the default of userver | 25.3 (25.2 to 25.4) | 51.6 (51.6 to 51.8) |
 | 1.5 s, as in `bench/` | 28.6 (28.5 to 28.8) | 54.5 (54.5 to 55.0) |
 | 5 s | 37.7 (36.9 to 106.0) | 61.2 (61.1 to 76.3) |
 

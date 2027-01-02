@@ -1,6 +1,7 @@
 # Programme for 0.1: behaves like Spring
 
-Status: approved by the owner on 2026-12-24, up to the decision in step 6. Steps 7 and 8 start only after that decision.
+Status: approved by the owner on 2026-12-24, up to the decision in step 6. That decision fell on 2027-01-02 (D-84): go on. Step 7 starts
+after the header changes of issue #26 and a second full measurement.
 Work items and their status live in GitHub Issues, milestone `0.1`.
 
 ## 1. Goal and proof
@@ -74,7 +75,8 @@ alone.
 
 ## 6. Budget
 
-No amount is agreed. Step 6 sets the budget for steps 7 and 8 (D-10).
+The budget comes in two parts (D-10, D-84). The first part is the header changes of issue #26 and the first five modules of section 3. Each records
+its tokens, time and retries. Then work stops, and the owner sets the amount for the rest.
 
 GitHub's standard test machines cost nothing in a public repository, and minutes are limited in a private one. The workflows
 run on pull requests and on `main`: a newer push to a pull request cancels its older `check` run, and each merge to

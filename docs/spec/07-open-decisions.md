@@ -4,7 +4,7 @@ Status: every design question from before the headers is closed. Of the records 
 closed in part, and D-37, D-42, D-46 and D-47 are still proposals. Of those of jumper-async, D-48 to D-52, D-54, D-56 and D-57 are closed in part,
 and D-53 and D-55 are still proposals. Of those of the web modules, D-58 to D-64 and D-66 are closed in part, and D-65 is still a proposal. Those
 of the data modules, D-67, D-68 and D-70 to D-74 are closed in part, and D-69 is still a proposal. Those of the operations and test
-modules, D-75 to D-82, and D-83 on a time and bytes are closed: see section 1. This file is the index.
+modules, D-75 to D-82, D-83 on a time and bytes, and D-84 on what follows after the thin slice are closed: see section 1. This file is the index.
 Each decision has one record in `docs/adr/`, with the owner's words, the reason, what it rules out and what would reopen it. Only the owner closes or
 reopens a decision.
 
@@ -56,6 +56,7 @@ reopens a decision.
 | [D-81](../adr/D-81-what-does-a-test-get-from-jumper-test.md) | What does a test get from jumper-test? | `jumper::TestApplication`: an application with a free port, a client, and a record of log lines, spans and sums. `app.request` makes a request with the application's address. A failed start names its faults in `what()`. A slice is a shorter list. No test framework |
 | [D-82](../adr/D-82-what-is-not-in-the-operations-and-test-headers-and-what-do-they-need.md) | What is not in the operations and test headers, and what do they need? | Seven sentences in signed headers, which the owner signed: `sql.hpp`, `config.hpp`, `web.hpp`, `log.hpp`, and two sentences of the compiler in `container.hpp` and `app.hpp`. Nothing else there changes. 26 things are left out, each with what a user does today |
 | [D-83](../adr/D-83-how-does-a-struct-hold-a-moment-in-time-and-raw-bytes.md) | How does a struct hold a moment in time and raw bytes? | `std::chrono::system_clock::time_point` as RFC 3339 text, and `std::vector<std::byte>` as Base64. No date yet. Digits below a microsecond are cut off, and nothing is rounded |
+| [D-84](../adr/D-84-what-follows-after-the-thin-slice.md) | What follows after the thin slice? | Go on. Repair the headers and measure again before step 7. A budget in two parts, the first up to the fifth module |
 
 ## 2. Waiting for the owner
 
