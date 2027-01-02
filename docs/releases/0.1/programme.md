@@ -66,7 +66,7 @@ fail early. That code is a probe and does not ship in 0.1.
 ## 4. Roles
 
 `.claude/agents/` holds the five roles. The architect uses Fable 5.2. The oracle author, the implementer and the reviewer use Opus 5.6. The
-scout uses Haiku 5.5. The thin slice records tokens, retries and faults per role, and step 6 adjusts the split.
+scout uses Haiku 5.5. The thin slice records tokens, retries and faults per role, and step 6 left the split as it is (D-84).
 
 ## 5. Gates that bind
 
@@ -76,7 +76,7 @@ alone.
 ## 6. Budget
 
 The budget comes in two parts (D-10, D-84). The first part is the header changes of issue #26 and the first five modules of section 3. It has
-no amount, only this scope. Each module records its tokens, time and retries. Then work stops, and the owner sets the amount for the rest.
+no amount, only this scope. Each module records its tokens, time and retries. After the fifth module work stops, and the owner sets the amount for the rest.
 
 GitHub's standard test machines cost nothing in a public repository, and minutes are limited in a private one. The workflows
 run on pull requests and on `main`: a newer push to a pull request cancels its older `check` run, and each merge to

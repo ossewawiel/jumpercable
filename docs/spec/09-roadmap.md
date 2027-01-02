@@ -2,7 +2,7 @@
 
 Status: draft. The owner closed the shape of releases 0.1 to 1.0 in D-26. D-35 set the finish line. The order of the
 releases after 1.0 is still a proposal.
-Dates are absent on purpose. They wait for the cost of the first five modules (D-10, D-84).
+Dates are absent on purpose. They wait until the header changes and the first five modules give the price of the rest (D-10, D-84).
 
 ## 1. Rules
 
@@ -31,7 +31,7 @@ Dates are absent on purpose. They wait for the cost of the first five modules (D
 ## 3. Up to 1.0
 
 **First, the thin slice.** One agent builds one small path through the whole system. It measured the first cost.
-The five modules after it give the price of 0.1 (D-10, D-84).
+After it, the header changes and the first five modules give the price of the rest (D-10, D-84).
 
 | Release | Proof | New in this release | Exit gate |
 |---|---|---|---|
